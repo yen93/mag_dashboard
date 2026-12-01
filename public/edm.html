@@ -252,7 +252,7 @@
         <!-- Contact segmentation (horizontal stacked bar) -->
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
-            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="Current ActiveCampaign snapshot of all contacts by engagement. Engaged = subscribed and opened/clicked ≤90 days; Subscribed = subscribed with no engagement band; Quiet = no open 91–180 days; Dormant = no open 180 days+; those four = the Active contacts. Not tagged = non-active (unsubscribed, bounced or unconfirmed); all five = Total. It has no history, so it can't be scoped to a date range or a past financial year." data-src="ActiveCampaign contact count + engagement tags"></span></h3>
+            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="A current snapshot of every contact by how recently they engaged. Engaged = opened or clicked in the last 90 days; Quiet = no open for 91–180 days; Dormant = no open for 180 days or more; Not tagged = everyone else — subscribed contacts with no recent open or click, plus people we can't email (unsubscribed, bounced or unconfirmed). The four add up to the total. It's a live snapshot, so it can't be scoped to a date range or a past financial year." data-src="New contacts (ActiveCampaign)"></span></h3>
             <div class="chart-cap" id="segCap"></div>
           </div>
           <div id="segBody">
@@ -743,15 +743,16 @@
       var engaged = seg.active || 0;
       var quiet = seg.quiet || 0;
       var dormant = seg.dormant || 0;
-      var subscribed = Math.max(activeCard - engaged - quiet - dormant, 0);
-      var notTagged = Math.max(total - activeCard, 0);
+      var subscribed = Math.max(activeCard - engaged - quiet - dormant, 0);   // subscribed, no engagement band
+      // "Subscribed but not in an engagement band" now folds into Not tagged, alongside the
+      // non-active contacts (unsubscribed / bounced / unconfirmed).
+      var notTagged = Math.max(total - activeCard, 0) + subscribed;
 
       var SEG = [
         { label: 'Engaged',      count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
-        { label: 'Subscribed',   count: subscribed, color: '#8b5cf6',         desc: 'Subscribed but not in an engagement band (no recent open/click tagged)' },
         { label: 'Quiet 90d',    count: quiet,      color: 'var(--edm-warn)', desc: 'No open for 90–180 days — the re-engagement audience' },
         { label: 'Dormant 180d', count: dormant,    color: 'var(--edm-dorm)', desc: 'No open for 180+ days — re-engage or sunset' },
-        { label: 'Not tagged',   count: notTagged,  color: 'var(--edm-rest)', desc: 'Non-active — unsubscribed, bounced or unconfirmed (not a sendable audience)' }
+        { label: 'Not tagged',   count: notTagged,  color: 'var(--edm-rest)', desc: 'No engagement tag — subscribed contacts with no recent open or click, plus non-active (unsubscribed, bounced or unconfirmed)' }
       ];
       var sum = SEG.reduce(function (a, s) { return a + s.count; }, 0) || 1;
       SEG.forEach(function (s) { s.pct = Math.round(s.count / sum * 1000) / 10; });
@@ -769,8 +770,9 @@
         }).join('');
       }
       if (note) {
-        note.textContent = 'Engaged + Subscribed + Quiet + Dormant = ' + activeCard.toLocaleString('en-AU') +
-          ' Active contacts. Not tagged = non-active (unsubscribed, bounced or unconfirmed).';
+        note.textContent = 'Engaged + Quiet + Dormant are the engagement-tagged contacts. ' +
+          'Not tagged = everyone else — subscribed contacts with no recent open/click, plus non-active ' +
+          '(unsubscribed, bounced or unconfirmed).';
       }
     }
 
