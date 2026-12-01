@@ -1,0 +1,36 @@
+# EDM (edm.html, key `edm`) — Marketing sub-tab
+
+ONE page (redesigned 2026-12-01 per prompts/011226_update_marketing_edm_tab.txt; the old two
+collapsible Contact / Campaigns sections are gone). Live via GET /api/marketing/edm ->
+server/metrics/edm-report.js (SELECT latest row of public.edm_report_metrics, append-only,
+filled weekly by the `edm-sync` Claude routine via the ActiveCampaign MCP). Only edm.html changed
+in the redesign (no app.js/server/DB change, no app.js?v= bump).
+
+LAYOUT (top -> bottom)
+- Controls card: #fySeg (All years + FY22-27, default FY27), #cmpSeg (vs last year / vs previous
+  period), shared renderDateRange(), fresh-note.
+- "By type" toggle #ctBar: All / One-off / Automated / Split test. typeGroup(): single->oneoff;
+  single_automated|recurring|responder|reminder|activerss->automated; split->split; else oneoff.
+  Re-slices the campaign side only (KPIs, charts, table). Per-type summary recomputed send-weighted
+  via campSummaryOf(); KPI deltas hidden when a type is selected (no per-type comparison).
+- One KPI row #edmKpis (auto-fit): Campaigns sent, Emails sent, Open, Click, Bounce, Unsub rate,
+  Enquiries from EDMs. Enquiries is LIVE (2026-12-01): server ENQ_SQL in edm-report.js counts
+  public.ac_new_contacts_src where lower(src_lead_channel)='email', bucketed by FY of cdate, into
+  payload enquiries:{total,byFy}; frontend enqCount() picks the selected FY (total for All/custom
+  range; null -> "—" if query fails). i_query = ac_new_contacts_src where src_lead_channel='Email'.
+  (Data is sparse: 1 row FY27 at build time — channel tagging on the mirror is new.)
+- .edm-grid (2 cols, align stretch): One-off vs automated vs split table (wide) | Click rate by
+  month line (half; FY vs prior FY, fyMonthlyClickRate by last-send month) + Clicks by campaign
+  top-5 horizontal bar (half) share ONE row | List health (wide; active/non-active split bar +
+  per-list bars from top_lists) | Contact segmentation (wide; single horizontal stacked bar,
+  5 segments Engaged/Subscribed/Quiet/Dormant/Not tagged from `segmentation`, reconciles to Active)
+  | All campaigns (wide; renderSortableTable, honours type toggle).
+
+DATA RULES
+- Campaign KPIs/tables use precomputed campaign_windows (fy22-27/30d/90d/12m/all) when present, else
+  legacy lastSent filter + campSummaryOf. Custom range w/o matching window -> "not available".
+- Contact side (list health, segmentation) = current snapshot; greys out for past FY / custom range.
+- KPI delta chips show "%" (not "pp"); they are really percentage-point differences.
+- Tooltips follow DESIGN_GUIDE sec 6 plain-language rule (no technical terms).
+
+Deploy: needs manual Cloud Run redeploy (static file change).

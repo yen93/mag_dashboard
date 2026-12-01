@@ -1,0 +1,7 @@
+## main task:
+- update "Enquiries from EDMs" card in edm.html
+- get its source data from i_query
+
+**i_query:**
+select * from ac_new_contacts_src
+where src_lead_channel = 'Email'

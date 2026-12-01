@@ -56,6 +56,7 @@ per-page `.txt` the single source of truth for that page.
 | Monthly Log (`monthly_log.html`) | `context/marketing/monthly-log.txt` |
 | Nurture & Events (`nurture_events.html`) | `context/marketing/nurture-events.txt` |
 | Social Platforms (`social_platforms.html`) | `context/marketing/social-platforms.txt` |
+| EDM (`edm.html`) | `context/marketing/edm.txt` |
 | ROI (`roi.html`) | `context/marketing/roi.txt` |
 | ROAS (`roas.html`) | `context/marketing/roas.txt` |
 | Ad Platforms (`ad_platforms.html`) | `context/marketing/ad-platforms.txt` |

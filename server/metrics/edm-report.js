@@ -33,10 +33,26 @@ const HISTORY_SQL = `
   FROM public.edm_report_metrics
   ORDER BY captured_at::date ASC, captured_at DESC`;
 
+// "Enquiries from EDMs" KPI — new ActiveCampaign contacts whose captured lead channel is
+// Email, counted by the Australian financial year of the contact's creation date (cdate).
+// Mirrors social-enquiries.js. Straight from public.ac_new_contacts_src (the AC new-contact
+// source mirror); i_query = ac_new_contacts_src where src_lead_channel = 'Email'.
+const ENQ_SQL = `
+  SELECT
+    (CASE WHEN cdate IS NULL THEN NULL
+          ELSE extract(year from cdate)::int
+               + CASE WHEN extract(month from cdate) >= 7 THEN 1 ELSE 0 END
+     END) AS fy_end,
+    count(*)::int AS n
+  FROM public.ac_new_contacts_src
+  WHERE lower(src_lead_channel) = 'email'
+  GROUP BY 1`;
+
 function pending(note) {
   return {
     contact: { total: null, active: null, nonactive: null, lists: [], segmentation: [] },
     campaigns: { summary: null, rows: [] },
+    enquiries: { total: 0, byFy: {} },
     capturedAt: null,
     meta: { status: 'pending', source: SRC, note },
   };
@@ -57,6 +73,22 @@ export async function getEdmReport() {
     }));
   } catch (err) {
     console.error('[edm-report] history failed:', err.message);   // deltas just degrade to "no data"
+  }
+
+  // EDM-sourced enquiries (lead channel = Email), bucketed by financial year.
+  let enquiries = { total: 0, byFy: {} };
+  try {
+    for (const er of await q(ENQ_SQL)) {
+      const nn = Number(er.n) || 0;
+      enquiries.total += nn;
+      if (er.fy_end != null) {
+        const fy = Number(er.fy_end);
+        enquiries.byFy[fy] = (enquiries.byFy[fy] || 0) + nn;
+      }
+    }
+  } catch (err) {
+    console.error('[edm-report] enquiries failed:', err.message);   // card degrades to "—"
+    enquiries = null;
   }
 
   return {
@@ -96,6 +128,8 @@ export async function getEdmReport() {
       },
       rows: r.campaigns || [],
     },
+    // EDM-sourced enquiries: { total, byFy:{<fyEnd>:n} } or null if the query failed.
+    enquiries,
     // Per-window precomputed campaign data (fy22–fy27, 30d, 90d, 12m, all).
     // Each key maps to { summary, campaigns, from, to }. When present, the
     // frontend reads the matching window directly instead of filtering the

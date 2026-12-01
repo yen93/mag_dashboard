@@ -198,7 +198,7 @@
 
       <!-- Combined KPI cards -->
       <div class="edm-kpi-grid" id="edmKpis"></div>
-      <p class="edm-enq-note" id="enqNote"><b>Enquiries from EDMs — how it’s tracked:</b> every EDM link is UTM-tagged with the UTM Link Builder (<code>utm_source=activecampaign</code>, <code>utm_medium=email</code>, campaign <code>edm-YYYY-MM-N</code>). An enquiry counts as EDM-sourced when its ActiveCampaign <b>Src UTM source = activecampaign</b>. The tile fills once the enquiry form’s Src UTM fields are joined into the dashboard.</p>
+      <!-- <p class="edm-enq-note" id="enqNote"><b>Enquiries from EDMs — how it’s tracked:</b> every EDM link is UTM-tagged with the UTM Link Builder (<code>utm_source=activecampaign</code>, <code>utm_medium=email</code>, campaign <code>edm-YYYY-MM-N</code>). An enquiry counts as EDM-sourced when its ActiveCampaign <b>Src UTM source = activecampaign</b>. The tile fills once the enquiry form’s Src UTM fields are joined into the dashboard.</p> -->
       <div class="chart-cap" id="campPeriodCap" style="margin:4px 2px 0"></div>
 
       <!-- Charts + tables -->
@@ -489,6 +489,17 @@
     function rate(n) { return (n == null || isNaN(n)) ? '—' : (Math.round(Number(n) * 100) / 100) + '%'; }
     function pctOfInt(a, t) { return (a == null || !t) ? 0 : Math.round((a / t) * 100); }
 
+    // Enquiries from EDMs — pick the selected FY's count (or the all-FY total for "All years" /
+    // a custom date range, which these FY buckets can't scope to). null = query unavailable.
+    function enqCount(enq) {
+      if (!enq) return null;
+      if (dateRangeActive()) return enq.total;
+      var k = selFyKey();
+      if (k === 'all') return enq.total;
+      var e = fyEndOf(k);
+      return (enq.byFy && enq.byFy[e]) || 0;
+    }
+
     function kpiCard(label, value, sub, info, cmp, good) {
       return '<div class="edm-kpi">' +
         '<div class="label">' + esc(label) + (info || '') + '</div>' +
@@ -518,7 +529,8 @@
       var ps = resolvedComparisonSummary(), lab = cmpLabel();
       var dl = function (cur, prev, opts) { return ps ? deltaChip(cur, prev, lab, opts) : ''; };
 
-      var enq = (EDM && EDM.enquiries) || null;   // reserved for the EDM-sourced join (pending)
+      var enq = (EDM && EDM.enquiries) || null;   // { total, byFy } from ac_new_contacts_src (lead channel = Email)
+      var enqVal = enqCount(enq);
       host.innerHTML = [
         kpiCard('Campaigns sent', num(s.count), periodLabel(),
           infoTip('Email campaigns whose last send falls in the selected period and type.', 'ActiveCampaign all-campaigns report'),
@@ -538,9 +550,10 @@
         kpiCard('Unsubscribe rate', rate(s.unsubscribeRate), num(s.totalUnsubscribes) + ' unsubscribes',
           infoTip('Share of delivered emails that led to an unsubscribe.', 'ActiveCampaign all-campaigns report'),
           dl(s.unsubscribeRate, ps && ps.unsubscribeRate, { pp: true, invert: true })),
-        kpiCard('Enquiries from EDMs', (enq && enq.count != null) ? num(enq.count) : '—',
-          (enq && enq.count != null) ? 'traced to an email' : 'awaiting Src UTM → dashboard join',
-          infoTip('Enquiries we can trace to an email — a minimum, not a total. EDM-sourced when the enquiry\'s ActiveCampaign Src UTM source = activecampaign.', 'ActiveCampaign Src UTM (pending join)'),
+        kpiCard('Enquiries from EDMs', enqVal == null ? '—' : num(enqVal),
+          enqVal == null ? 'not available yet'
+                         : (dateRangeActive() ? 'all financial years' : periodLabel()) + ' · traceable minimum',
+          infoTip('People who enquired after reaching us through an email, counted in the financial year they first came in. It\'s a traceable minimum — only enquiries we can link back to an email are counted, so the real number is usually higher.', 'New enquiries (ActiveCampaign)'),
           '')
       ].join('');
     }

@@ -1,0 +1,52 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-01
+Session: Rebuild EDM tab as one page per prompts/011226_update_marketing_edm_tab.txt; gcloud reauth/project switch; pp->% on KPI deltas; plain-language tooltip rules + social enquiries tooltips.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Run the prompt file: update edm.html — add a by-type toggle, change Contact segmentation from pie to horizontal bar (keep name), replace KPI cards with the reference artifact's, merge into one page (no separate Contact/Campaign sections), add One-off vs automated vs split tests + Click rate by month (bigger) + Clicks by campaign, restyle List health, keep All campaigns table.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read edm.html and server/metrics/edm-report.js. The reference artifact's rendered page was empty (store-backed dashboard type), so read its stored files/index.html and datasets via ArtifactData and extracted the EDMs panel. Rewrote public/edm.html as one page: by-type toggle (All/One-off/Automated/Split test, typeGroup mapping of AC campaign types), combined 7-card KPI row incl. pending Enquiries from EDMs, type-comparison table, Click rate by month line chart (FY vs prior FY), Clicks by campaign top-5 bar, List health split + per-list bars, Contact segmentation as one horizontal stacked bar, retained All campaigns table. Live /api/marketing/edm and campaign_windows wiring kept. Syntax-checked. Updated edm-tab-feature memory.
+
+--------------------------------------------------------------------------------
+USER:
+Asked whether `gcloud auth login` is the reauth command; ran it (logged in; default project was ai-and-business-automation). Shared an error file showing a suspended project 654973590578; asked how to switch projects.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Confirmed the command and full gcloud path; explained the deploy hit the wrong, suspended project; gave `gcloud config set project claudegwscli-502400`. User ran it successfully. Reminded that deploys are manual by the user.
+
+--------------------------------------------------------------------------------
+USER:
+Click rate by month and Clicks by campaign should share one horizontal row, equal width; List health its own row.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Made both charts half-width cards in the same grid row (align-items: stretch), removed the tall chart box, and made List health a full-width row.
+
+--------------------------------------------------------------------------------
+USER:
+Replace "pp" with "%" in all marketing KPI cards that have it.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Changed the rendered ' pp' delta suffix to '%' in edm.html, roi.html, website_search.html; noted it is technically percentage points.
+
+--------------------------------------------------------------------------------
+USER:
+Update tooltip notes in the design md (non-technical, no DB tables/technical details; audience = non-technical MAG office workers), then update "Enquiries traced to social" tooltips on all marketing tabs with that card.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Rewrote DESIGN_GUIDE.md section 6 copy rule (bans tables/columns/sync jargon plus UTM/attribution/endpoint wording; source line names product not plumbing; ship test). Rewrote the Enquiries traced to social tooltip descriptions and Source line for all five platform tabs in social_platforms.html, and cleaned the visible '· UTM-tagged' / 'CRM attribution unavailable' labels. Syntax-checked.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit command. Assistant returned a feat(marketing) git commit -am line. Then /dcp.
+
+================================================================================
+END OF EXPORT
+================================================================================

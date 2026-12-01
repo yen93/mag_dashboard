@@ -1881,3 +1881,12 @@ AUTOMATIONS / ROUTINES
   sequencing, proposal routing) write into the Supabase tables this dashboard
   reads; they are external to this repo.
 ================================================================================
+
+--------------------------------------------------------------------------------
+UPDATE 2026-12-01
+- public/edm.html rebuilt as a single page (by-type toggle, combined KPI row, type comparison table,
+  Click rate by month + Clicks by campaign row, List health, horizontal-bar Contact segmentation,
+  All campaigns table). Detail: context/marketing/edm.txt.
+- KPI delta suffix "pp" -> "%" in edm.html, roi.html, website_search.html.
+- social_platforms.html: "Enquiries traced to social" tooltips rewritten in plain language.
+- DESIGN_GUIDE.md sec 6: tooltip copy rule strengthened (non-technical MAG office staff).
