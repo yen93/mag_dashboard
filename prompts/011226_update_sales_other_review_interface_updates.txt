@@ -1,0 +1,100 @@
+## main task: update alternate_leads.html kpi cards
+- cards should be: To review, For enrichment, For dispatch, Intro sent, Skipped, Send intro rate
+
+
+**for_enrichment_query:**
+select * from alternate_leads
+where status = 'Send intro'
+and email is null
+
+## main task:
+"for enrichment" leads should be from for_enrichment_query
+
+
+**************************************************************
+
+
+**for_dispatch_query:**
+select * from alternate_leads
+where (
+  status = 'Send intro'
+  or sheet_remark = 'Send intro'
+)
+and email is not null
+and email_1st_date_sent is null
+
+**intro_sent_query:**
+select * from alternate_leads
+where email_1st_date_sent is not null
+
+## main task:
+1. "for dispatch" leads should be from for_dispatch_query
+2. "intro sent" leads should be from intro_sent_query
+
+
+****************************************************************
+
+
+- apply the same updates to education_leads.html and insta_leads.html
+- see last git commit and alternate_leads.html as reference
+
+
+****************************************************************
+
+
+**insta_intro_sent_query:**
+select * from insta_stories
+where outreach_status = 'started'
+
+**insta_for_dispatch_query:**
+select * from insta_stories
+where outreach_status = 'Send intro'
+and poc_email is not null
+
+**insta_for_enrichment_query:**
+select * from insta_stories
+where outreach_status = 'Send intro'
+and poc_email is null
+
+## main task:
+- see last git commit or last updates done to insta_leads.html for reference and update insta_leads.html the same way.
+- see insta_intro_sent_query, insta_for_dispatch_query, insta_for_enrichment_query
+
+
+****************************************************************
+
+**update_done:**
+ALTER TABLE auto_found_educ_leads
+  ADD COLUMN IF NOT EXISTS poc text,
+  ADD COLUMN IF NOT EXISTS poc_email text,
+  ADD COLUMN IF NOT EXISTS poc_position text,
+  ADD COLUMN IF NOT EXISTS enrichment_date timestamptz,
+  ADD COLUMN IF NOT EXISTS outreach_status text;
+
+**educ_intro_sent_query:**
+select * from auto_found_educ_leads
+where outreach_status = 'started'
+
+**educ_for_dispatch_query:**
+select * from auto_found_educ_leads
+where status = 'Send intro'
+and poc_email is not null
+
+**educ_for_enrichment_query:**
+select * from auto_found_educ_leads
+where status = 'Send intro'
+and poc_email is null
+
+## main task: update education_leads.html
+- note i did update_done
+- see educ_intro_sent_query, educ_for_dispatch_query, educ_for_enrichment_query
+
+
+*********************************************************
+
+
+
+
+
+
+

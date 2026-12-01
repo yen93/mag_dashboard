@@ -28,6 +28,7 @@
     .al-select.is-skip { border-color: #e03e3e; color: #e03e3e; font-weight: 600; }
     .al-viewonly { font-size: 12px; color: var(--text-muted); }
     .al-note { font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px; }
+    .al-queue-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; font-style: italic; }
     .al-link { font-size: 12px; color: var(--accent); text-decoration: none; }
     .al-link:hover { text-decoration: underline; }
   </style>
@@ -59,9 +60,11 @@
         <div class="spacer"></div>
         <span class="ctl-label">Show</span>
         <div class="segmented" id="viewSeg">
-          <button type="button" class="active" data-view="all">All</button>
+          <button type="button" class="active" data-view="queue">In queue</button>
           <button type="button" data-view="pending">To review</button>
-          <button type="button" data-view="send">Send intro</button>
+          <button type="button" data-view="enrich">For enrichment</button>
+          <button type="button" data-view="dispatch">For dispatch</button>
+          <button type="button" data-view="sent">Intro sent</button>
           <button type="button" data-view="skip">Skipped</button>
         </div>
         <span class="muted" id="elAsOf" style="font-size:13px"></span>
@@ -89,17 +92,30 @@
   <script src="app.js?v=25"></script>
   <script>
     var DATA = null;
-    var VIEW = 'all';           // all | pending (untagged) | send | skip
+    var VIEW = 'queue';         // queue (intro not sent) | pending | enrich (Send intro, no email) | dispatch (Send intro, email) | sent (outreach started) | skip
     var TABLE_STATE = {};
 
     function numfmt(n) { return (n == null) ? '—' : fmt(n, 'count'); }
     function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
     function canReview() { return !!(DATA && DATA.canReview); }
 
+    // THREE-STAGE funnel: approval tag is `status`='Send intro' (review==='send'); an email found by
+    // enrichment (poc_email) makes it mailable (For dispatch); outreach_status 'started' = intro sent.
+    function hasEmail(l) { return !!(l && l.pocEmail); }
+    function introSent(l) { return (l && (l.outreachStatus || '')).trim().toLowerCase() === 'started'; }
+    // Editable until the intro is actually sent; enrichment- and dispatch-stage leads stay editable.
+    function editableRow(l) { return !introSent(l); }
+
     function allLeads() { return (DATA && DATA.leads) || []; }
+    function activeLeads() { return allLeads().filter(function (l) { return !introSent(l); }); }   // the queue
     function viewRows() {
-      var ls = allLeads();
-      return VIEW === 'all' ? ls : ls.filter(function (l) { return l.review === VIEW; });
+      if (VIEW === 'sent') return allLeads().filter(introSent);
+      if (VIEW === 'skip') return allLeads().filter(function (l) { return l.review === 'skip'; });
+      var ls = activeLeads();
+      if (VIEW === 'queue') return ls;
+      if (VIEW === 'enrich') return ls.filter(function (l) { return l.review === 'send' && !hasEmail(l); });
+      if (VIEW === 'dispatch') return ls.filter(function (l) { return l.review === 'send' && hasEmail(l); });
+      return ls.filter(function (l) { return l.review === 'pending'; });
     }
 
     function kpiCard(o) {
@@ -112,18 +128,24 @@
 
     function computeCards() {
       var all = allLeads();
-      var c = { pending: 0, send: 0, skip: 0 }, regions = {}, oldest = null;
+      // sendAll = every lead approved for intro (Send intro tag OR already sent) — for the rate.
+      var c = { pending: 0, forEnrich: 0, forDispatch: 0, sent: 0, skip: 0, sendAll: 0, skipAll: 0 };
+      var regions = {}, oldest = null;
       all.forEach(function (l) {
-        if (l.review === 'send') c.send++;
-        else if (l.review === 'skip') c.skip++;
-        else {
-          c.pending++; if (l.region) regions[l.region] = 1;
-          if (l.foundAt && (!oldest || l.foundAt < oldest)) oldest = l.foundAt;
-        }
+        if (l.review === 'send' || introSent(l)) c.sendAll++;
+        else if (l.review === 'skip') c.skipAll++;
+
+        if (introSent(l)) { c.sent++; return; }                        // outreach started — intro sent
+        if (l.review === 'skip') { c.skip++; return; }
+        if (l.review === 'send') { hasEmail(l) ? c.forDispatch++ : c.forEnrich++; return; }
+        c.pending++;
+        if (l.region) regions[l.region] = 1;
+        if (l.foundAt && (!oldest || l.foundAt < oldest)) oldest = l.foundAt;
       });
       c.regions = Object.keys(regions).length; c.oldest = oldest;
-      var decided = c.send + c.skip;
-      c.sendRate = decided > 0 ? Math.round((c.send / decided) * 1000) / 10 : null;
+      var decided = c.sendAll + c.skipAll;
+      c.decided = decided;
+      c.sendRate = decided > 0 ? Math.round((c.sendAll / decided) * 1000) / 10 : null;
       return c;
     }
 
@@ -133,18 +155,23 @@
         { label: 'To review', value: numfmt(c.pending), view: 'pending',
           sub: c.pending ? (c.regions + ' regions' + (c.oldest ? ' · oldest ' + fmtDate(c.oldest) : '')) : 'All caught up 🎉',
           info: 'Leads not yet tagged — waiting for Liv or Julienne to choose Send intro or Skip.' },
-        { label: 'Send intro', value: numfmt(c.send), view: 'send', sub: 'approved for outreach',
-          info: 'Organisations tagged Send intro — approved to pursue.' },
+        { label: 'For enrichment', value: numfmt(c.forEnrich), view: 'enrich', sub: 'Send intro — no email yet',
+          info: 'Organisations tagged Send intro with no contact email yet (status = \'Send intro\' AND poc_email IS NULL). Enrichment needs to find an email before outreach can start; once it does they move to For dispatch.' },
+        { label: 'For dispatch', value: numfmt(c.forDispatch), view: 'dispatch', sub: 'email found — awaiting outreach',
+          info: 'Organisations tagged Send intro that have a contact email (status = \'Send intro\' AND poc_email IS NOT NULL). They wait on the outreach automation, which sends the intro and moves them to Intro sent.' },
+        { label: 'Intro sent', value: numfmt(c.sent), view: 'sent', sub: 'outreach started',
+          info: 'Organisations where the intro has been sent — outreach_status = \'started\'. Read-only; these have left the queue.' },
         { label: 'Skipped', value: numfmt(c.skip), view: 'skip', sub: 'not pursued',
           info: 'Organisations tagged Skip — not a fit.' },
-        { label: 'Send-intro rate', value: c.sendRate == null ? '—' : c.sendRate + '%', sub: 'of reviewed leads',
-          info: 'Send intro ÷ (Send intro + Skipped), across every reviewed org. A low rate may mean the finder is surfacing the wrong organisations.' },
+        { label: 'Send-intro rate', value: c.sendRate == null ? '—' : c.sendRate + '%',
+          sub: c.decided ? (numfmt(c.sendAll) + ' of ' + numfmt(c.decided) + ' reviewed') : 'of reviewed leads',
+          info: 'All Send intro (incl. already sent) ÷ (all Send intro + all Skipped), across every reviewed org. A low rate may mean the finder is surfacing the wrong organisations.' },
       ];
       document.getElementById('kpis').innerHTML = cards.map(kpiCard).join('');
       document.querySelectorAll('#kpis .kpi-click').forEach(function (el) {
         el.addEventListener('click', function () {
           var v = el.getAttribute('data-view');
-          setView(VIEW === v ? 'all' : v);
+          setView(VIEW === v ? 'queue' : v);
         });
       });
     }
@@ -163,13 +190,26 @@
       var who = row.reviewedBy ? ' title="' + esc('By ' + row.reviewedBy + (row.reviewedAt ? ' · ' + fmtDate(row.reviewedAt) : '')) + '"' : '';
       return '<span class="pill ' + cls + '"' + who + '>' + esc(reviewLabel(r)) + '</span>';
     }
+    // Which funnel stage the lead is at (mirrors the cards).
+    function stageNote(row) {
+      if (introSent(row)) return '<div class="al-queue-note">✓ Intro sent — outreach ' + esc(row.outreachStatus || 'started') + '</div>';
+      if (row.review === 'send') {
+        return hasEmail(row)
+          ? '<div class="al-queue-note">✓ Email found — awaiting outreach</div>'
+          : '<div class="al-queue-note">⏳ Awaiting enrichment (no email yet)</div>';
+      }
+      return '';
+    }
     function decisionCell(v, row) {
-      if (!canReview()) return reviewPill(row.review, row);
+      // Read-only once the intro is sent; enrichment- and dispatch-stage leads stay editable.
+      if (!editableRow(row)) return reviewPill(row.review, row) + stageNote(row);
+      if (!canReview()) return reviewPill(row.review, row) + stageNote(row);
       var sel = row.review === 'send' ? 'send' : row.review === 'skip' ? 'skip' : '';
       return '<select class="al-select' + (sel ? ' is-' + sel : '') + '" data-id="' + row.id + '">' +
         '<option value=""' + (sel === '' ? ' selected' : '') + '>— choose —</option>' +
         '<option value="send"' + (sel === 'send' ? ' selected' : '') + '>Send intro</option>' +
-        '<option value="skip"' + (sel === 'skip' ? ' selected' : '') + '>Skip</option></select>';
+        '<option value="skip"' + (sel === 'skip' ? ' selected' : '') + '>Skip</option></select>' +
+        stageNote(row);
     }
     function orgCell(v, row) {
       var site = row.website
@@ -185,13 +225,19 @@
       var ctry = row.country ? '<div class="muted" style="font-size:12px">' + esc(row.country) + '</div>' : '';
       return txt(row.region) + ctry;
     }
+    function contactCell(v, row) {
+      var email = row.pocEmail
+        ? '<div><a class="al-link" href="mailto:' + esc(row.pocEmail) + '">' + esc(row.pocEmail) + '</a></div>'
+        : '';
+      return txt(row.pocName) + email;
+    }
 
     function renderTable() {
       var rows = viewRows();
       renderSortableTable('leadsRows', rows, [
         { key: 'review', label: 'Decision', render: decisionCell, text: function (v, r) { return reviewLabel(r.review); } },
         { key: 'org', label: 'Organisation', render: orgCell, text: function (v, r) { return (r.org || '') + ' ' + (r.domain || ''); } },
-        { key: 'pocName', label: 'Contact', render: txt },
+        { key: 'pocName', label: 'Contact', render: contactCell, text: function (v, r) { return (r.pocName || '') + ' ' + (r.pocEmail || ''); } },
         { key: 'pocRole', label: 'Role', render: txt },
         { key: 'kind', label: 'Type', render: kindPill, text: function (v) { return v || ''; } },
         { key: 'region', label: 'Region', render: regionCell, text: function (v, r) { return (r.region || '') + ' ' + (r.country || ''); } },
@@ -203,7 +249,12 @@
         pageSize: 25,
         stateStore: TABLE_STATE,
         rowClass: function (r) { return r.review === 'send' ? 'al-send-row' : r.review === 'skip' ? 'al-skip-row' : 'al-pending-row'; },
-        emptyText: VIEW === 'pending' ? 'Nothing to review — all caught up.' : 'No leads match this filter.',
+        emptyText: VIEW === 'queue' ? 'Queue is empty — every lead has had its intro sent.'
+          : VIEW === 'pending' ? 'Nothing to review — all caught up.'
+          : VIEW === 'enrich' ? 'Nothing waiting — no Send intro orgs without a contact email.'
+          : VIEW === 'dispatch' ? 'Nothing waiting — no emailable Send intro orgs awaiting outreach.'
+          : VIEW === 'sent' ? 'No intros sent yet — no orgs have outreach_status = started.'
+          : 'No leads match this filter.',
         onCount: function (shown, total) {
           var el = document.getElementById('elCount');
           if (el) el.textContent = shown === total ? (total + ' leads') : (shown + ' of ' + total + ' leads');

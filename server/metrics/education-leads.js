@@ -24,6 +24,7 @@ const SQL = `
     l.id, l.org_name, l.school_or_association, l.country, l.region, l.website,
     l.domain, l.category, l.sector, l.status,
     l.poc_firstname, l.poc_lastname, l.poc_role,
+    l.poc_email, l.outreach_status, l.enrichment_date,
     COALESCE(l.created_at, l.updated_at) AS found_at,
     rv.set_by AS reviewed_by, rv.created_at AS reviewed_at
   FROM public.auto_found_educ_leads l
@@ -53,6 +54,9 @@ function classify(r) {
     sector: r.sector || '',
     pocName,
     pocRole: (r.poc_role || '').trim(),
+    pocEmail: (r.poc_email || '').trim(),             // found by enrichment → mailable (For dispatch)
+    outreachStatus: (r.outreach_status || '').trim(), // 'started' once the intro has been sent
+    enrichmentDate: r.enrichment_date || null,
     foundAt: r.found_at,
     review,                                           // pending | send | skip (tag, for pills)
     reviewedBy: r.reviewed_by || null,
@@ -92,8 +96,11 @@ export async function setEducationLeadReview(id, decision, by) {
   // status is NOT NULL on auto_found_educ_leads; a reset restores the finder's default 'new'.
   const status = decision === 'send' ? REMARK_SEND : decision === 'skip' ? REMARK_SKIP : 'new';
   const logged = decision === 'send' ? REMARK_SEND : decision === 'skip' ? REMARK_SKIP : null;
+  // Editable until the intro is actually sent (outreach_status 'started'); enrichment- and
+  // dispatch-stage 'Send intro' leads stay editable so a reviewer can still change/undo a decision.
   const rows = await q(
-    `UPDATE public.auto_found_educ_leads SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
+    `UPDATE public.auto_found_educ_leads SET status = $2, updated_at = now()
+       WHERE id = $1 AND coalesce(lower(btrim(outreach_status)), '') <> 'started' RETURNING id`,
     [id, status]
   );
   if (!rows.length) return null;
