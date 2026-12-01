@@ -1075,16 +1075,14 @@
             }
           });
         }
-        var src = 'Live (Supabase): new ActiveCampaign contacts whose captured UTM source is ' +
-          'linkedin / facebook / instagram (public.ac_new_contacts_src), counted by the contact\'s ' +
-          'creation financial year.';
+        var src = 'New enquiries (ActiveCampaign), grouped by the social channel each one came from.';
         return kpiTile(
           'Enquiries traced to social',
           val == null ? PENDING_CHIP : fmt(val, 'count'),
           val == null
-            ? '<div class="delta">CRM attribution unavailable</div>'
+            ? '<div class="delta">Not available yet</div>'
             : (fy == null
-                ? '<div class="delta">All financial years · UTM-tagged</div>'
+                ? '<div class="delta">All financial years · traceable minimum</div>'
                 : deltaHtmlFromPair(val, prior)),
           info,
           src
@@ -1456,7 +1454,7 @@
           ) +
           enquiriesTile(
             ['linkedin', 'facebook', 'instagram'],
-            'New CRM contacts whose UTM source is a social channel — LinkedIn, Facebook or Instagram — counted by the financial year the contact was created.'
+            'People who reached us through social media — LinkedIn, Facebook or Instagram — and then enquired, counted in the financial year they first came in. It\'s a traceable minimum: only enquiries we could link back to a social post are counted, so the real social influence is usually higher.'
           ) +
           kpiTile(
             'Video hours',
@@ -1658,7 +1656,7 @@
           ) +
           enquiriesTile(
             ['linkedin'],
-            'New CRM contacts whose UTM source is LinkedIn. UTM source does not separate the two LinkedIn accounts, so JC\'s and MAG\'s LinkedIn tabs show the same figure.'
+            'People who reached us through LinkedIn and then enquired, counted in the financial year they first came in. We can\'t tell the two LinkedIn accounts apart, so JC\'s and MAG\'s LinkedIn tabs show the same figure. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
           kpiTile(
             'Newsletter subscribers',
@@ -1811,7 +1809,7 @@
           ) +
           enquiriesTile(
             ['linkedin'],
-            'New CRM contacts whose UTM source is LinkedIn. UTM source does not separate the two LinkedIn accounts, so the MAG and JC LinkedIn tabs show the same figure.'
+            'People who reached us through LinkedIn and then enquired, counted in the financial year they first came in. We can\'t tell the two LinkedIn accounts apart, so the MAG and JC LinkedIn tabs show the same figure. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
           kpiTile(
             'Members reached',
@@ -2089,7 +2087,7 @@
           ) +
           enquiriesTile(
             ['facebook'],
-            'New CRM contacts whose UTM source is Facebook, counted by the financial year the contact was created.'
+            'People who reached us through Facebook and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
         '</div>';
 
@@ -2259,7 +2257,7 @@
           ) +
           enquiriesTile(
             ['instagram'],
-            'New CRM contacts whose UTM source is Instagram, counted by the financial year the contact was created.'
+            'People who reached us through Instagram and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
           kpiTile(
             'Reached beyond followers',

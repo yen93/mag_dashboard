@@ -314,17 +314,30 @@ either arg may be empty). Use it for **every** widget:
 migrate those to `infoTip` so the hover card is consistent and legible. **Don't** leave a
 widget with no info tool, and **don't** duplicate the description as visible body text.
 
-**Writing the copy — business language, never internals ⭐:** the ⓘ text is read by
-non-technical staff, so write it from a **business perspective** and explain what the number
-*means* and how to use it — not how it's computed. **Never name a database table, column,
-view, pipeline id, field id, SQL, status code or edge function** in `desc` **or** `source`
-(e.g. not `ac_indirect_deals`, `"group"='3'`, `status=1`, `invoice_tracking`). Describe the
-real-world thing instead: "deals that reach us through speaker bureaus or agencies", "won
-revenue", "the agreed deal value". For the **Source** line, name the *system or document* in
-plain terms — "Sales deals (ActiveCampaign)", "Billed fees (Xero)", "Monthly P&L (Xero)" —
-not the table it lands in. Prefer a couple of plain sentences that say what it shows + how to
-read it over a terse label. Reference: the two "Direct vs Indirect" cards on
-`sales_overview.html` (share of income / # of leads).
+**Writing the copy — business language, never internals ⭐:** every ⓘ tooltip is read by
+**non-technical MAG office staff** (sales, marketing and operations people — not engineers),
+so write it the way you'd explain the number to a colleague over their shoulder: say what it
+*means* in real-world terms and how to use it, **never how it's built**. Plain, friendly,
+jargon-free sentences — no acronyms a new office hire wouldn't know.
+
+- **Never put anything technical in `desc` OR `source`.** That means no database table,
+  column, view, pipeline/field id, SQL, status code, edge function, cron/sync/routine,
+  cache, API/webhook, JSON, "join", "query" — **and no marketing-tech jargon like "UTM",
+  "UTM source/tag", "attribution join", "endpoint" or a file/route name**. If a term would
+  make a non-technical reader pause, it doesn't belong in a tooltip.
+- **Describe the real-world thing instead.** Not `ac_indirect_deals` → "deals that reach us
+  through speaker bureaus or agencies". Not "whose UTM source is linkedin" → "people who
+  reached us through LinkedIn". Not `status=1` / "won bool" → "deals we won".
+- **Source line = the system or document in plain terms**, never the table/route it lands
+  in: "Sales deals (ActiveCampaign)", "Billed fees (Xero)", "Monthly P&L (Xero)", "New
+  enquiries (ActiveCampaign)". Naming the *product* (ActiveCampaign, Xero, Google Analytics)
+  is fine and wanted; naming *our plumbing* is not.
+- Prefer a couple of plain sentences (what it shows + how to read it, including caveats like
+  "this is a traceable minimum, so the real figure is usually higher") over a terse label.
+
+Quick test before you ship a tooltip: *would a MAG office worker who has never seen the
+codebase understand every word?* If not, rewrite it. Reference: the two "Direct vs Indirect"
+cards on `sales_overview.html` (share of income / # of leads).
 
 **Scope:** this is NOT just for new pages — **every card, every table and every chart/graph on
 every tab must carry one, with no exceptions** (marketing / leads_bookings / spend_roi /

@@ -1,0 +1,12 @@
+## main task: update edm.html
+1. add a by type toggle on top just like the one in artifact_link
+2. change the "Contact segmentation" graph design from pie to horizontal bar just like the "Contact activity" in artifact_link. keep the "Contact segmentation"  name.
+4. replace all KPI cards in the dashboard with the KPI cards in artifact_link
+5. so there should no longer be a separate section for contact performance and Campaigns Performance. it should now just be one page.
+6. add the "One-off EDMs vs automated sequences vs split tests" and "Click rate by month" and "Clicks by campaign"
+7. click rate by month should be bigger
+8. update List health graph and design it like the List health graph in artifact_link
+9. retain the All campaigns table in the dashboard
+
+**artifact_link:**
+https://claude.ai/artifact/TbjE87oNez9NFifs6iYwhb?sk=MmFhTMvD8hWYZkVOLGJzQA > EDMs

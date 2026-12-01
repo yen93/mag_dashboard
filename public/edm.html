@@ -8,11 +8,13 @@
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
   <style>
     /* ============================================================
-       EDM — ActiveCampaign Contact Performance + All Campaigns
-       Performance. LIVE via /api/marketing/edm (weekly snapshot
-       cache edm_report_metrics + live new-contacts-by-month from
-       the activecampaign_contacts mirror). Follows DESIGN_GUIDE.md
-       and the other Marketing data pages.
+       EDM — ONE page. ActiveCampaign all-campaigns performance +
+       contact/list health, LIVE via /api/marketing/edm (weekly
+       snapshot cache edm_report_metrics + live new-contacts-by-month
+       from the activecampaign_contacts mirror). A "by type" toggle
+       (All / One-off / Automated / Split test) re-slices the campaign
+       KPIs, Clicks by campaign, Click rate by month and All campaigns
+       table. Follows DESIGN_GUIDE.md and the other Marketing pages.
        ============================================================ */
     :root {
       --mkt-accent: var(--accent);
@@ -20,6 +22,10 @@
       --mkt-accent-soft: #eef2fe;
       --mkt-shadow:      0 1px 2px rgba(20,30,60,.05), 0 12px 32px -14px rgba(20,30,60,.22);
       --mkt-shadow-lift: 0 1px 2px rgba(20,30,60,.06), 0 20px 44px -18px rgba(20,30,60,.30);
+      --edm-ok:   #12a884;
+      --edm-warn: #f0a63b;
+      --edm-dorm: #e8742e;
+      --edm-rest: #4b8fd4;
     }
     html[data-theme='dark'] {
       --mkt-accent-2: #9b7dff;
@@ -50,84 +56,91 @@
     .segmented button.active { background: linear-gradient(135deg, var(--mkt-accent), var(--mkt-accent-2)); color: #fff; box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--mkt-accent) 60%, transparent); }
     .range-na { color: var(--text-muted); font-size: 13px; padding: 10px 2px; }
 
-    /* Collapsible section headers */
-    .edm-section { margin: 22px 0 8px; }
-    .edm-sec-head {
-      display: flex; align-items: center; gap: 12px;
-      margin: 0 2px 14px;
+    /* ---- "By type" toggle (campaign type) ---- */
+    .ct-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin: 0 0 16px;
     }
-    .edm-sec-toggle {
-      display: inline-flex; align-items: center; gap: 9px;
-      background: none; border: 0; cursor: pointer;
-      font: inherit; color: var(--text); padding: 2px 0;
+    .ct-bar .ct {
+      appearance: none; cursor: pointer; font: inherit; font-weight: 600; font-size: 13.5px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+      border-radius: 999px; padding: 8px 16px;
+      transition: color .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
     }
-    .edm-sec-toggle h2 {
-      margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em;
+    .ct-bar .ct:hover { color: var(--text); border-color: color-mix(in srgb, var(--mkt-accent) 45%, var(--border)); }
+    .ct-bar .ct.active {
+      background: linear-gradient(135deg, var(--mkt-accent), var(--mkt-accent-2)); color: #fff;
+      border-color: transparent; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--mkt-accent) 65%, transparent);
     }
-    .edm-chev {
-      display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
-      border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
-      color: var(--text-muted); font-size: 12px; transition: transform .18s ease;
-    }
-    .edm-sec-toggle[aria-expanded="false"] .edm-chev { transform: rotate(-90deg); }
-    .edm-sec-sub { font-size: 13px; color: var(--text-muted); }
-    .edm-sec-body[hidden] { display: none; }
 
     /* KPI cards */
     .edm-kpi-grid {
-      display: grid; gap: 16px; margin: 0 0 16px;
-      grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+      display: grid; gap: 16px; margin: 0 0 10px;
+      grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
     }
-    @media (max-width: 960px) { .edm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 520px) { .edm-kpi-grid { grid-template-columns: 1fr; } }
     .edm-kpi {
       background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-      padding: 20px 22px 18px; box-shadow: var(--mkt-shadow);
+      padding: 18px 20px 16px; box-shadow: var(--mkt-shadow);
       transition: transform .2s ease, box-shadow .2s ease;
     }
     .edm-kpi:hover { transform: translateY(-2px); box-shadow: var(--mkt-shadow-lift); }
-    .edm-kpi .label { font-size: 13px; color: var(--text-muted); font-weight: 500; display: flex; align-items: center; gap: 6px; }
-    .edm-kpi .value { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 8px 0 6px; color: var(--text); }
-    .edm-kpi .sub { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .edm-kpi .label { font-size: 12.5px; color: var(--text-muted); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+    .edm-kpi .value { font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 8px 0 6px; color: var(--text); }
+    .edm-kpi .value.good { color: var(--pos); }
+    .edm-kpi .sub { font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
     /* Compare delta chip (driven by the #cmpSeg toggle) */
     .edm-kpi .edm-delta { font-size: 12px; font-weight: 600; margin-top: 5px; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--text-muted); }
     .edm-kpi .edm-delta.pos { color: var(--pos); }
     .edm-kpi .edm-delta.neg { color: var(--neg); }
 
-    /* Chart + side tables row */
-    .edm-row2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: stretch; }
-    @media (max-width: 900px) { .edm-row2 { grid-template-columns: 1fr; } }
+    .edm-enq-note {
+      border-left: 3px solid var(--edm-warn); padding: 8px 12px; line-height: 1.55;
+      margin: 2px 0 6px; font-size: 12.5px; color: var(--text-muted);
+      background: color-mix(in srgb, var(--edm-warn) 7%, transparent); border-radius: 0 8px 8px 0;
+    }
+    .edm-enq-note b { color: var(--text); }
+
+    /* Card grid (half / wide) */
+    .edm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; margin-top: 16px; }
+    .edm-grid .wide { grid-column: 1 / -1; }
+    @media (max-width: 900px) { .edm-grid { grid-template-columns: 1fr; } }
 
     .edm-chart-card { padding: 20px 22px 16px; display: flex; flex-direction: column; }
     .edm-chart-box { position: relative; flex: 1; min-height: 260px; }
-    .edm-chart-box.tall { min-height: 320px; }
+    .edm-chart-box.tall { min-height: 340px; }
 
-    /* List health — per-list active/total bars */
-    .lh-headline { font-size: 14px; font-weight: 600; color: var(--text); margin-top: 2px; }
-    .lh-legend { font-size: 12px; color: var(--text-muted); margin-top: 8px; display: flex; align-items: center; }
-    .lh-legend .lh-key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
-    .lh-legend .lh-key:not(:first-child) { margin-left: 14px; }
-    .lh-key.active { background: var(--mkt-accent); }
-    .lh-key.rest { background: var(--surface-2); border: 1px solid var(--border); }
-    .lh-bars { margin-top: 6px; }
-    .lh-row { margin-top: 14px; }
-    .lh-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 5px; }
-    .lh-name { font-size: 13.5px; font-weight: 600; color: var(--text); }
-    .lh-fig { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .lh-bar { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
-    .lh-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mkt-accent); transition: width .3s ease; }
+    /* Data table (type comparison) */
+    table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table.data th, table.data td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.data th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 700; }
+    table.data td { color: var(--text); font-variant-numeric: tabular-nums; }
+    table.data tbody tr:last-child td { border-bottom: 0; }
 
-    /* Contact segmentation — single donut */
-    .seg-donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; flex: 1; }
-    .seg-donut-box { position: relative; width: 100%; max-width: 300px; height: 230px; }
-    .seg-legend { width: 100%; display: flex; flex-direction: column; gap: 10px; }
-    .seg-leg-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); }
-    .seg-leg-dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-    .seg-leg-pct { color: var(--text-muted); margin-left: 2px; }
-    .seg-note { width: 100%; font-size: 13px; color: var(--text-muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 12px; }
+    /* ---- List health — overall split + per-list bars ---- */
+    .lh-headline { font-size: 14px; font-weight: 600; color: var(--text); margin: 2px 0 12px; }
+    .edm-split { position: relative; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); display: flex; }
+    .edm-split i { display: block; height: 100%; background: var(--mkt-accent); }
+    .edm-split-legend { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text-muted); margin: 8px 0 4px; }
+    .edm-split-legend span:first-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--mkt-accent); margin-right: 6px; vertical-align: -1px; }
+    .edm-split-legend span:last-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); margin-right: 6px; vertical-align: -1px; }
+    .edm-row { margin-top: 14px; }
+    .edm-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+    .edm-row-head span { font-size: 13.5px; font-weight: 600; color: var(--text); }
+    .edm-row-head b { font-size: 12.5px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .edm-track { position: relative; height: 11px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+    .edm-track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mkt-accent); transition: width .3s ease; }
+
+    /* ---- Contact segmentation — single horizontal stacked bar (like Contact activity) ---- */
+    .ca-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin: 6px 0 14px; }
+    .ca-bar i { display: block; height: 100%; transition: width .3s ease; }
+    .ca-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; }
+    .ca-legend span { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+    .ca-legend i { flex: none; width: 11px; height: 11px; border-radius: 3px; position: relative; top: 2px; }
+    .ca-legend b { color: var(--text); font-weight: 600; }
+    .seg-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
 
     /* Campaigns table card */
-    .edm-campaigns-card { padding: 22px 24px; margin-top: 16px; }
+    .edm-campaigns-card { padding: 22px 24px; }
   </style>
 </head>
 <body>
@@ -151,7 +164,7 @@
     <nav class="subtabs" id="marketingNav"></nav>
 
     <main class="content">
-      <!-- Controls: FY toggle + shared custom date range -->
+      <!-- Controls: FY toggle + compare + shared custom date range -->
       <div class="card" style="margin-bottom:16px">
         <div class="mkt-controls">
           <span class="ctl-label">Financial year</span>
@@ -175,97 +188,123 @@
         </div>
       </div>
 
-      <!-- ============ Section 1: Contact Performance ============ -->
-      <section class="edm-section">
-        <div class="edm-sec-head">
-          <button class="edm-sec-toggle" id="toggleContact" aria-expanded="true" aria-controls="contactBody">
-            <span class="edm-chev">▾</span>
-            <h2>Contact Performance</h2>
-          </button>
-          <span class="head-info" data-info="Health of the email database: how many contacts, how many are active (subscribed), and how it's grown." data-src="ActiveCampaign (contacts &amp; lists)"></span>
-          <span class="edm-sec-sub">Click the title to show or hide this section</span>
-        </div>
-        <div class="edm-sec-body" id="contactBody">
-          <!-- 3 KPI cards -->
-          <div class="chart-cap" id="contactCmpRange" style="margin:0 2px 10px"></div>
-          <div class="edm-kpi-grid" style="--cols:3" id="contactKpis"></div>
+      <!-- "By type" toggle -->
+      <div class="ct-bar" id="ctBar" role="tablist" aria-label="Campaign type">
+        <button class="ct active" data-ct="all" role="tab">All campaigns</button>
+        <button class="ct" data-ct="oneoff" role="tab">One-off</button>
+        <button class="ct" data-ct="automated" role="tab">Automated</button>
+        <button class="ct" data-ct="split" role="tab">Split test</button>
+      </div>
 
-          <!-- List health (left) + contact segmentation (right) -->
-          <div class="edm-row2">
-            <div class="card edm-chart-card">
-              <div class="card-head block-head">
-                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-                  <h3 id="lhHeading">List health <span class="head-info" data-info="Our biggest lists and how much of each is still active (subscribed) vs the full size." data-src="ActiveCampaign (lists)"></span></h3>
-                  <span class="chart-cap" id="lhCap"></span>
-                </div>
-                <div class="lh-headline" id="lhHeadline">Loading…</div>
-                <div class="lh-legend"><span class="lh-key active"></span>Active<span class="lh-key rest"></span>Non-active</div>
-              </div>
-              <div class="lh-bars" id="lhBars"></div>
-            </div>
+      <!-- Combined KPI cards -->
+      <div class="edm-kpi-grid" id="edmKpis"></div>
+      <p class="edm-enq-note" id="enqNote"><b>Enquiries from EDMs — how it’s tracked:</b> every EDM link is UTM-tagged with the UTM Link Builder (<code>utm_source=activecampaign</code>, <code>utm_medium=email</code>, campaign <code>edm-YYYY-MM-N</code>). An enquiry counts as EDM-sourced when its ActiveCampaign <b>Src UTM source = activecampaign</b>. The tile fills once the enquiry form’s Src UTM fields are joined into the dashboard.</p>
+      <div class="chart-cap" id="campPeriodCap" style="margin:4px 2px 0"></div>
 
-            <div class="card edm-chart-card">
-              <div class="card-head block-head">
-                <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="Current ActiveCampaign snapshot of all contacts. Engaged = subscribed and opened/clicked ≤90 days; Quiet = no open 91–180 days; Dormant = no open 180 days+; Subscribed = subscribed with no engagement band. Those four = the Active contacts card. Not tagged = non-active (unsubscribed, bounced or unconfirmed); all five = Total. It has no history, so it can't be scoped to a date range or a past financial year." data-src="ActiveCampaign contact count + engagement tags"></span></h3>
-                <div class="chart-cap" id="segCap"></div>
-              </div>
-              <div class="seg-donut-wrap">
-                <div class="seg-donut-box"><canvas id="segCanvas"></canvas></div>
-                <div class="seg-legend" id="segLegend"></div>
-                <div class="seg-note" id="segNote"></div>
-              </div>
-            </div>
+      <!-- Charts + tables -->
+      <div class="edm-grid">
+        <!-- One-off vs automated vs split -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <h3>One-off EDMs vs automated sequences vs split tests <span class="head-info" data-info="Why the types are kept apart: automated sequences (gift opt-in, nurture, review) reach fewer people but earn higher open and click rates and lower churn than one-off broadcasts; split tests are small A/B sends used to pick the best version before a full broadcast. Send-weighted from the selected period's campaigns." data-src="ActiveCampaign all-campaigns report (by campaign type)"></span></h3>
+            <div class="chart-cap" id="typeTableCap"></div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data">
+              <thead><tr><th>Metric</th><th style="text-align:right">One-off EDMs</th><th style="text-align:right">Automated sequences</th><th style="text-align:right">Split tests</th></tr></thead>
+              <tbody id="typeTableBody"></tbody>
+            </table>
           </div>
         </div>
-      </section>
 
-      <!-- ============ Section 2: Campaigns Performance ============ -->
-      <section class="edm-section">
-        <div class="edm-sec-head">
-          <button class="edm-sec-toggle" id="toggleCampaigns" aria-expanded="true" aria-controls="campaignsBody">
-            <span class="edm-chev">▾</span>
-            <h2>Campaigns Performance</h2>
-          </button>
-          <span class="head-info" data-info="How emails are performing overall — total sent and the open, click, bounce and unsubscribe rates, with each campaign below." data-src="ActiveCampaign all-campaigns performance report"></span>
-          <span class="edm-sec-sub">Click the title to show or hide this section</span>
-        </div>
-        <div class="edm-sec-body" id="campaignsBody">
-          <!-- top cards -->
-          <div class="edm-kpi-grid" style="--cols:6" id="campaignKpis"></div>
-          <div class="chart-cap" id="campPeriodCap" style="margin:-8px 2px 12px"></div>
-
-          <!-- campaigns table (mirror AC columns, no preview) -->
-          <div class="card edm-campaigns-card">
-            <div class="card-head block-head">
-              <h3 id="campTableHeading">All campaigns <span class="head-info" data-info="Every email sent with its full stats — sends, opens, clicks, click-to-open, bounces, unsubscribes. Sort, search, filter." data-src="ActiveCampaign all-campaigns performance report"></span></h3>
-              <div class="muted" style="font-size:12px;margin-top:4px" id="campTableCount"></div>
+        <!-- Click rate by month (half — shares a row with Clicks by campaign) -->
+        <div class="card edm-chart-card">
+          <div class="card-head block-head">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+              <h3>Click rate by month <span class="head-info" data-info="Send-weighted click rate each month (Jul–Jun), the selected financial year vs the one before — whether engagement is climbing. Re-slices by the campaign type toggle. Derived from each campaign's last-send month." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
+              <span class="chart-cap" id="clickMonthCap"></span>
             </div>
-            <div id="campTableRows"></div>
+          </div>
+          <div class="edm-chart-box"><canvas id="clickMonthCanvas"></canvas></div>
+        </div>
+
+        <!-- Clicks by campaign -->
+        <div class="card edm-chart-card">
+          <div class="card-head block-head">
+            <h3>Clicks by campaign <span class="head-info" data-info="Top campaigns by unique clicks for the selected type and period. One-off broadcasts and automated sequences earn clicks very differently." data-src="ActiveCampaign all-campaigns report"></span></h3>
+            <div class="chart-cap" id="clickCampCap"></div>
+          </div>
+          <div class="edm-chart-box"><canvas id="clickCampCanvas"></canvas></div>
+        </div>
+
+        <!-- List health (own full-width row) -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+              <h3 id="lhHeading">List health <span class="head-info" data-info="Our biggest lists and how much of each is still active (subscribed) vs the full size. Real figures from ActiveCampaign." data-src="ActiveCampaign (lists)"></span></h3>
+              <span class="chart-cap" id="lhCap"></span>
+            </div>
+            <div class="lh-headline" id="lhHeadline">Loading…</div>
+          </div>
+          <div id="lhBody"></div>
+        </div>
+
+        <!-- Contact segmentation (horizontal stacked bar) -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="Current ActiveCampaign snapshot of all contacts by engagement. Engaged = subscribed and opened/clicked ≤90 days; Subscribed = subscribed with no engagement band; Quiet = no open 91–180 days; Dormant = no open 180 days+; those four = the Active contacts. Not tagged = non-active (unsubscribed, bounced or unconfirmed); all five = Total. It has no history, so it can't be scoped to a date range or a past financial year." data-src="ActiveCampaign contact count + engagement tags"></span></h3>
+            <div class="chart-cap" id="segCap"></div>
+          </div>
+          <div id="segBody">
+            <div class="ca-bar" id="segBar"></div>
+            <div class="ca-legend" id="segLegend"></div>
+            <div class="seg-note" id="segNote"></div>
           </div>
         </div>
-      </section>
+
+        <!-- All campaigns table (retained) -->
+        <div class="card wide edm-campaigns-card">
+          <div class="card-head block-head">
+            <h3 id="campTableHeading">All campaigns <span class="head-info" data-info="Every email sent with its full stats — sends, opens, clicks, click-to-open, bounces, unsubscribes. Filters with the type toggle above. Sort, search, filter." data-src="ActiveCampaign all-campaigns performance report"></span></h3>
+            <div class="muted" style="font-size:12px;margin-top:4px" id="campTableCount"></div>
+          </div>
+          <div id="campTableRows"></div>
+        </div>
+      </div>
     </main>
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
   <script src="app.js?v=31"></script>
   <script>
-    /* EDM — LIVE. Contact KPIs / list health / engagement segmentation / campaign report
-       come from the daily snapshot (public.edm_report_metrics, filled by the edm-sync
-       routine via the ActiveCampaign MCP). Served by /api/marketing/edm.
-       The Campaigns section uses precomputed per-window data from campaign_windows (each
-       FY + 30d/90d/12m + all-time, with AC's own date-scoped summaryData). Falls back to
-       legacy lastSent filtering when no precomputed window exists. The Contact section is
-       a current snapshot, so it greys out for a past FY or a custom date range. */
+    /* EDM — LIVE, ONE page. Contact figures / list health / engagement segmentation /
+       campaign report come from the daily snapshot (public.edm_report_metrics, filled by
+       the edm-sync routine via the ActiveCampaign MCP). Served by /api/marketing/edm.
+       The campaign KPIs / tables use precomputed per-window data from campaign_windows
+       (each FY + 30d/90d/12m + all-time, with AC's own date-scoped summaryData); they
+       fall back to legacy lastSent filtering when no precomputed window exists.
+       The "by type" toggle re-slices the campaign side (One-off / Automated / Split test).
+       The Contact snapshot has no history, so list health + segmentation grey out for a
+       past FY or a custom date range. */
 
     var EDM = null;
     var CAMP_TABLE_STATE = {};
     var CUR_FY = 'fy27';   // the financial year containing "today" (Jul 2026 – Jun 2027)
     var CMP = 'yoy';       // Compare basis: 'yoy' (vs last year) | 'prev' (vs previous period)
+    var CT  = 'all';       // Campaign type: 'all' | 'oneoff' | 'automated' | 'split'
 
     function selFyKey() { var b = document.querySelector('#fySeg button.active'); return b ? b.getAttribute('data-fy') : 'fy27'; }
     function fyEndOf(k) { return k === 'all' ? null : 2000 + parseInt(k.slice(2), 10); }
     function fyWindow(k) { var e = fyEndOf(k); return e ? { from: (e - 1) + '-07-01', to: e + '-06-30' } : null; }
+
+    /* ---- Campaign type grouping ---- */
+    function selCt() { var b = document.querySelector('#ctBar button.active'); return b ? b.getAttribute('data-ct') : 'all'; }
+    function typeGroup(t) {
+      if (t === 'split') return 'split';
+      if (t === 'single') return 'oneoff';
+      if (t === 'single_automated' || t === 'recurring' || t === 'responder' || t === 'reminder' || t === 'activerss') return 'automated';
+      return 'oneoff';   // broadcasts / unknown default to one-off
+    }
 
     // A campaign is "in" the active period by its last-send date (YYYY-MM-DD).
     // Used ONLY as a fallback when no precomputed campaign_windows data exists.
@@ -289,7 +328,6 @@
     }
     // Account-level summary recomputed from a set of campaign rows (send-weighted rates,
     // matching how ActiveCampaign derives its summary totals).
-    // ONLY used as a fallback when no precomputed window exists.
     function campSummaryOf(rows) {
       var t = { sends: 0, uOpens: 0, uClicks: 0, bounces: 0, unsubs: 0 };
       rows.forEach(function (c) {
@@ -305,15 +343,7 @@
       };
     }
 
-    /* ---- Precomputed campaign windows (campaign_windows JSONB) ----
-       The edm-sync routine now calls run_campaign_performance_report with
-       date params for each FY, 30d, 90d, 12m, and all-time, storing AC's
-       own windowed summaryData + data[] rows. When a matching window key
-       exists, we use it directly — no client-side lifetime-sum filtering.
-       Fallback: if the key is missing (old snapshot), use the legacy
-       lastSent filter + lifetime-sum approach. */
-
-    // Map the current UI selection to a campaign_windows key, or null.
+    /* ---- Precomputed campaign windows (campaign_windows JSONB) ---- */
     function windowKey() {
       if (dateRangeActive()) {
         var quick = document.querySelector('#drQuick button.active');
@@ -323,12 +353,8 @@
           if (days === '90') return '90d';
           if (days === '365') return '12m';
         }
-        // Typed/picked dates clear the quick button — still match a precomputed
-        // window if the range lines up with one (±1 day, e.g. 27/10 vs 26/10).
         var r = getDateRange(), cw = (EDM && EDM.campaignWindows) || {};
-        var near = function (a, b) {
-          return !!a && !!b && Math.abs(new Date(a) - new Date(b)) <= 864e5;
-        };
+        var near = function (a, b) { return !!a && !!b && Math.abs(new Date(a) - new Date(b)) <= 864e5; };
         for (var wk in cw) {
           if (cw[wk] && cw[wk].summary && cw[wk].from && near(r.from, cw[wk].from) && near(r.to, cw[wk].to)) return wk;
         }
@@ -336,61 +362,57 @@
       }
       return selFyKey();   // 'all', 'fy22', 'fy23', …
     }
-
-    // Look up the precomputed window; returns { summary, campaigns, from, to }
-    // or null if not available.
     function windowData(key) {
       if (!key || !EDM || !EDM.campaignWindows) return null;
       var w = EDM.campaignWindows[key];
       return (w && w.summary) ? w : null;
     }
 
-    // Get the summary + rows for the current selection.
-    // Prefers precomputed window data; falls back to legacy filtering.
-    function resolvedCampaignData() {
+    // Resolve the current window BEFORE the type filter (summary + full rows for all types).
+    function resolvedWindow() {
       var key = windowKey();
       var w = windowData(key);
-      if (w) return { summary: w.summary, rows: w.campaigns || [], windowed: true, key: key, from: w.from, to: w.to };
-      // Fallback: legacy lastSent filter + lifetime-sum (inaccurate for date-bounded views)
+      if (w) return { summaryAll: w.summary, rowsAll: w.campaigns || [], windowed: true, key: key, from: w.from, to: w.to };
       var rows = filteredCampaigns();
-      return { summary: campSummaryOf(rows), rows: rows, windowed: false, key: key, from: null, to: null };
+      return { summaryAll: campSummaryOf(rows), rowsAll: rows, windowed: false, key: key, from: null, to: null };
     }
-
-    // Get the comparison summary for the current selection (for delta chips).
-    // Returns the precomputed window summary if both current and comparison
-    // windows are available, otherwise null (graceful skip).
+    // Apply the "by type" toggle. For a specific type we always recompute the summary
+    // from that type's rows (precomputed windows aren't split by type).
+    function resolvedCampaignData() {
+      var W = resolvedWindow();
+      var ct = selCt();
+      if (ct === 'all') return { summary: W.summaryAll, rows: W.rowsAll, windowed: W.windowed, key: W.key, from: W.from, to: W.to, ct: ct };
+      var rows = W.rowsAll.filter(function (r) { return typeGroup(r.type) === ct; });
+      return { summary: campSummaryOf(rows), rows: rows, windowed: W.windowed, key: W.key, from: W.from, to: W.to, ct: ct };
+    }
+    // Comparison summary for the KPI deltas — precomputed window, only for the whole
+    // account ("All campaigns"); a per-type comparison isn't precomputed, so deltas are
+    // hidden while a type is selected.
     function resolvedComparisonSummary() {
+      if (selCt() !== 'all') return null;
       var key = windowKey();
       if (!key) return null;
-      // For FY mode "vs last year": comparison is the prior FY
       if (!dateRangeActive() && key !== 'all') {
         var fyEnd = fyEndOf(key);
         if (!fyEnd) return null;
         var cmpKey = CMP === 'yoy' ? 'fy' + String(fyEnd - 1).slice(-2) : null;
-        // "vs previous period" on a partial FY can't be precomputed — skip
         if (!cmpKey) return null;
         var cmpW = windowData(cmpKey);
         return cmpW ? cmpW.summary : null;
       }
-      return null;   // rolling/custom/all — no precomputed comparison
+      return null;
     }
     function periodLabel() {
       if (dateRangeActive()) { var r = getDateRange(); return (r.from || '…') + ' → ' + (r.to || '…'); }
       var k = selFyKey();
       return k === 'all' ? 'All years' : k.toUpperCase();
     }
+    function ctLabel() {
+      return { all: 'All campaigns', oneoff: 'One-off', automated: 'Automated', split: 'Split test' }[selCt()] || 'All campaigns';
+    }
 
     /* ============================================================
        Compare toggle (#cmpSeg) — "vs last year" / "vs previous period".
-       Drives a delta chip under each campaign KPI (open rate, click rate, …).
-       The comparison window is derived from the current period's effective
-       [from,to] (mirrors marketing.html): "vs last year" is the same window one
-       year earlier, "vs previous period" the equal-length window immediately
-       before. For an FY the current window is the FY, with its end CLAMPED TO TODAY
-       so the partial CURRENT FY (FY27) compares like-for-like windows and the two
-       bases genuinely diverge; a full PAST FY keeps its whole 12-month window, so
-       the two bases coincide (both = the prior FY). Same divergence for a CUSTOM
-       date range. The contact snapshot has no history, so it's never compared.
        ============================================================ */
     function selCmp() { var b = document.querySelector('#cmpSeg button.active'); return b ? b.getAttribute('data-cmp') : 'yoy'; }
     function _addDays(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -398,10 +420,6 @@
     function _daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
     function _todayIso() { return new Date().toISOString().slice(0, 10); }
 
-    // The current period's effective [from,to]. Custom range → the range itself;
-    // FY → the FY window with 'to' clamped to today (so a partial current FY yields
-    // a partial window, making "previous period" differ from "last year"). null = no
-    // comparable current period ('all years', or an incomplete custom range).
     function currentPeriodBounds() {
       if (dateRangeActive()) {
         var r = getDateRange();
@@ -412,10 +430,6 @@
       var w = fyWindow(k), today = _todayIso();
       return { from: w.from, to: w.to < today ? w.to : today };
     }
-
-    // The campaign set to compare the current period against, honoring the Compare
-    // basis: "vs last year" = the same window one year earlier; "vs previous period"
-    // = the equal-length window immediately before. null = no comparison.
     function comparisonBounds() {
       var cur = currentPeriodBounds();
       if (!cur) return null;
@@ -424,23 +438,13 @@
       else { cf = _shiftYears(cur.from, -1); ct = _shiftYears(cur.to, -1); }
       return { from: cf, to: ct };
     }
-    function comparisonCampaigns() {
-      var rows = (EDM && EDM.campaigns && EDM.campaigns.rows) || [];
-      var b = comparisonBounds();
-      if (!b) return null;
-      return rows.filter(function (c) { var d = c.lastSent; return d && d >= b.from && d <= b.to; });
-    }
 
-    // ----- "Showing [range] · vs [range]" line beside the Compare toggle (mirrors marketing.html) -----
-    // Built from the SAME windows the campaign KPI deltas are computed over (currentPeriodBounds /
-    // comparisonBounds), so the dates can never disagree with the chips under the cards.
     var _MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    function daySpan(from, to) {   // 'YYYY-MM-DD' pair → "1 Jul – 25 Nov 2026" (year once if shared)
+    function daySpan(from, to) {
       var a = from.split('-'), b = to.split('-');
       var start = (+a[2]) + ' ' + _MON[+a[1] - 1] + (a[0] === b[0] ? '' : ' ' + a[0]);
       return start + ' – ' + (+b[2]) + ' ' + _MON[+b[1] - 1] + ' ' + b[0];
     }
-    function dayFmt(d) { var p = d.split('-'); return (+p[2]) + ' ' + _MON[+p[1] - 1] + ' ' + p[0]; }
     function compareRangeLabel() {
       var cur = currentPeriodBounds();
       if (!cur) return (!dateRangeActive() && selFyKey() === 'all') ? 'All financial years' : '';
@@ -449,38 +453,7 @@
     }
     function renderCmpRange() {
       var el = document.getElementById('cmpRange');
-      if (el) el.textContent = compareRangeLabel();
-    }
-
-    // ----- Contact KPI deltas: the contact figures are snapshots, so the comparison is the latest
-    // snapshot vs an earlier one (prev = ~28 days before, else the oldest earlier snapshot; yoy =
-    // nearest to a year before ±21 days — none until a year of history exists). -----
-    function contactBase() {
-      var h = (EDM && EDM.contact && EDM.contact.history) || [];
-      if (h.length < 2) return null;
-      var latest = h[h.length - 1], lt = Date.parse(latest.d + 'T00:00:00Z'), DAY = 86400000;
-      var older = h.filter(function (s) { return s.d < latest.d; });
-      if (!older.length) return null;
-      if (CMP === 'prev') {
-        var far = older.filter(function (s) { return Date.parse(s.d + 'T00:00:00Z') <= lt - 28 * DAY; });
-        return far.length ? far[far.length - 1] : older[0];
-      }
-      var best = null, gap = 21 * DAY + 1;
-      older.forEach(function (s) {
-        var g = Math.abs(Date.parse(s.d + 'T00:00:00Z') - (lt - 365 * DAY));
-        if (g < gap) { best = s; gap = g; }
-      });
-      return best;
-    }
-    function renderContactCmpRange() {
-      var el = document.getElementById('contactCmpRange');
-      if (!el) return;
-      var h = (EDM && EDM.contact && EDM.contact.history) || [];
-      if (!contactLive() || !h.length) { el.textContent = ''; return; }
-      var base = contactBase(), latest = h[h.length - 1];
-      el.textContent = base
-        ? 'Showing ' + dayFmt(latest.d) + ' · vs ' + dayFmt(base.d) + ' (contact snapshots)'
-        : 'Showing ' + dayFmt(latest.d) + ' · no ' + (CMP === 'prev' ? 'earlier' : 'year-ago') + ' snapshot to compare yet';
+      if (el) el.textContent = selCt() === 'all' ? compareRangeLabel() : '';
     }
     function cmpLabel() {
       if (CMP === 'prev') return 'vs prev period';
@@ -488,8 +461,7 @@
       return 'vs same period last year';
     }
 
-    // One delta chip. opts: {pp} percentage-point (rate values already in %), else percent;
-    // {invert} = lower is better (down = good/green).
+    // One delta chip. opts: {pp} percentage-point; {invert} = lower is better.
     function deltaChip(cur, prev, label, opts) {
       opts = opts || {};
       if (cur == null || prev == null || isNaN(cur) || isNaN(prev)) return '';
@@ -498,14 +470,14 @@
       if (opts.pp) {
         var dp = Math.round((cur - prev) * 100) / 100;
         if (dp === 0) return wrap(0, '▬ no change');
-        return wrap((opts.invert ? dp < 0 : dp > 0) ? 1 : -1, (dp > 0 ? '▲ +' : '▼ −') + esc(Math.abs(dp).toFixed(2)) + ' pp');
+        return wrap((opts.invert ? dp < 0 : dp > 0) ? 1 : -1, (dp > 0 ? '▲ +' : '▼ −') + esc(Math.abs(dp).toFixed(2)) + '%');
       }
       if (prev === 0) { if (cur === 0) return ''; return wrap(opts.invert ? -1 : 1, '▲ new'); }
       var d = cur - prev, pct = Math.round((d / prev) * 1000) / 10;
       return wrap((opts.invert ? d < 0 : d >= 0) ? 1 : -1, (d >= 0 ? '▲ ' : '▼ ') + esc(Math.abs(pct)) + '%');
     }
-    // The contact snapshot is "as of now" — only meaningful for the current FY or All years,
-    // and never for a custom date range.
+
+    // The contact snapshot is "as of now" — only meaningful for the current FY or All years.
     function contactLive() { return !dateRangeActive() && (selFyKey() === 'all' || selFyKey() === CUR_FY); }
     function contactNaMsg() {
       return dateRangeActive()
@@ -515,64 +487,41 @@
 
     function num(n)  { return (n == null || isNaN(n)) ? '—' : fmt(Number(n), 'count'); }
     function rate(n) { return (n == null || isNaN(n)) ? '—' : (Math.round(Number(n) * 100) / 100) + '%'; }
-    function pctOf(part, whole) {
-      if (part == null || !whole) return '';
-      return Math.round((part / whole) * 1000) / 10 + '% of total';
-    }
+    function pctOfInt(a, t) { return (a == null || !t) ? 0 : Math.round((a / t) * 100); }
 
-    function kpiCard(label, value, sub, info, cmp) {
+    function kpiCard(label, value, sub, info, cmp, good) {
       return '<div class="edm-kpi">' +
         '<div class="label">' + esc(label) + (info || '') + '</div>' +
-        '<div class="value">' + value + '</div>' +
+        '<div class="value' + (good ? ' good' : '') + '">' + value + '</div>' +
         '<div class="sub">' + (sub || '&nbsp;') + '</div>' +
         (cmp || '') +
       '</div>';
     }
 
-    function renderContactKpis() {
-      renderContactCmpRange();
-      var host = document.getElementById('contactKpis');
-      if (!contactLive()) { host.innerHTML = '<div class="range-na" style="grid-column:1/-1">' + esc(contactNaMsg()) + '</div>'; return; }
-      var c = (EDM && EDM.contact) || {};
-      var b = contactBase(), lab = cmpLabel() || 'vs same period last year';
-      var dl = function (cur, prev, opts) { return b ? deltaChip(cur, prev, lab, opts) : ''; };
-      host.innerHTML = [
-        kpiCard('Total Contacts', num(c.total), 'Everyone in ActiveCampaign',
-          infoTip('Everyone in ActiveCampaign, whatever their status.', 'ActiveCampaign (contacts)'),
-          dl(c.total, b && b.total)),
-        kpiCard('Active Contacts', num(c.active), pctOf(c.active, c.total),
-          infoTip('Contacts who are subscribed and can be emailed.', 'ActiveCampaign (contacts)'),
-          dl(c.active, b && b.active)),
-        kpiCard('Non-Active Contacts', num(c.nonactive), pctOf(c.nonactive, c.total),
-          infoTip('Contacts we can\'t email — unconfirmed, unsubscribed or bounced.', 'ActiveCampaign (contacts)'),
-          dl(c.nonactive, b && b.nonactive, { invert: true }))
-      ].join('');
-    }
-
-    function renderCampaignKpis() {
+    /* ---- Combined KPI row ---- */
+    function renderKpis() {
       renderCmpRange();
+      var host = document.getElementById('edmKpis');
       var d = resolvedCampaignData();
       if (!d.windowed && dateRangeActive()) {
-        // No AC-exact numbers for this custom range — don't show misleading lifetime sums.
-        document.getElementById('campaignKpis').innerHTML =
-          '<div class="range-na" style="grid-column:1/-1">Not available for this custom range — pick FY, 30d, 90d, 12m or 1 Oct (this quarter).</div>';
+        host.innerHTML = '<div class="range-na" style="grid-column:1/-1">Not available for this custom range — pick FY, 30d, 90d, 12m or 1 Oct (this quarter).</div>';
         var pc0 = document.getElementById('campPeriodCap'); if (pc0) pc0.textContent = '';
         return;
       }
       var s = d.summary;
       var pc = document.getElementById('campPeriodCap');
-      var pLabel = periodLabel();
-      if (d.windowed && d.from && d.to) {
-        pLabel += ' · ' + d.from + ' → ' + d.to;
-      }
+      var pLabel = ctLabel() + ' · ' + periodLabel();
+      if (d.windowed && d.from && d.to) pLabel += ' · ' + d.from + ' → ' + d.to;
       if (pc) pc.textContent = pLabel + ' · ' + num(s.count) + ' campaign' + (s.count === 1 ? '' : 's') +
         (d.windowed ? '' : ' · ⚠ approximate (old snapshot — run edm-sync for accurate data)');
-      // Compare deltas — use precomputed comparison window when available.
+
       var ps = resolvedComparisonSummary(), lab = cmpLabel();
       var dl = function (cur, prev, opts) { return ps ? deltaChip(cur, prev, lab, opts) : ''; };
-      document.getElementById('campaignKpis').innerHTML = [
+
+      var enq = (EDM && EDM.enquiries) || null;   // reserved for the EDM-sourced join (pending)
+      host.innerHTML = [
         kpiCard('Campaigns sent', num(s.count), periodLabel(),
-          infoTip('Email campaigns whose last send falls in the selected period.', 'ActiveCampaign all-campaigns report'),
+          infoTip('Email campaigns whose last send falls in the selected period and type.', 'ActiveCampaign all-campaigns report'),
           dl(s.count, ps && ps.count)),
         kpiCard('Emails sent', num(s.totalSends), 'total delivered',
           infoTip('Total individual emails delivered this period.', 'ActiveCampaign all-campaigns report'),
@@ -582,167 +531,237 @@
           dl(s.openRate, ps && ps.openRate, { pp: true })),
         kpiCard('Click rate', rate(s.clickRate), num(s.totalUniqueClicks) + ' unique clicks',
           infoTip('Share of delivered emails where a link was clicked — the most reliable engagement signal.', 'ActiveCampaign all-campaigns report'),
-          dl(s.clickRate, ps && ps.clickRate, { pp: true })),
+          dl(s.clickRate, ps && ps.clickRate, { pp: true }), true),
         kpiCard('Bounce rate', rate(s.bounceRate), num(s.totalBounces) + ' bounces',
           infoTip('Share of emails that couldn\'t be delivered.', 'ActiveCampaign all-campaigns report'),
           dl(s.bounceRate, ps && ps.bounceRate, { pp: true, invert: true })),
         kpiCard('Unsubscribe rate', rate(s.unsubscribeRate), num(s.totalUnsubscribes) + ' unsubscribes',
           infoTip('Share of delivered emails that led to an unsubscribe.', 'ActiveCampaign all-campaigns report'),
-          dl(s.unsubscribeRate, ps && ps.unsubscribeRate, { pp: true, invert: true }))
+          dl(s.unsubscribeRate, ps && ps.unsubscribeRate, { pp: true, invert: true })),
+        kpiCard('Enquiries from EDMs', (enq && enq.count != null) ? num(enq.count) : '—',
+          (enq && enq.count != null) ? 'traced to an email' : 'awaiting Src UTM → dashboard join',
+          infoTip('Enquiries we can trace to an email — a minimum, not a total. EDM-sourced when the enquiry\'s ActiveCampaign Src UTM source = activecampaign.', 'ActiveCampaign Src UTM (pending join)'),
+          '')
       ].join('');
     }
 
-    function pctOfInt(a, t) { return (a == null || !t) ? 0 : Math.round((a / t) * 100); }
+    /* ---- One-off vs automated vs split table ---- */
+    function renderTypeTable() {
+      var W = resolvedWindow();
+      var cap = document.getElementById('typeTableCap');
+      var body = document.getElementById('typeTableBody');
+      if (!W.windowed && dateRangeActive()) {
+        if (cap) cap.textContent = '';
+        if (body) body.innerHTML = '<tr><td colspan="4"><div class="range-na">Not available for this custom range — pick FY, 30d, 90d, 12m or this quarter.</div></td></tr>';
+        return;
+      }
+      if (cap) cap.textContent = periodLabel() + ' · send-weighted';
+      var groups = { oneoff: [], automated: [], split: [] };
+      W.rowsAll.forEach(function (r) { var g = typeGroup(r.type); if (groups[g]) groups[g].push(r); });
+      var sums = { oneoff: campSummaryOf(groups.oneoff), automated: campSummaryOf(groups.automated), split: campSummaryOf(groups.split) };
+      var cols = ['oneoff', 'automated', 'split'];
+      function row(label, fn) {
+        return '<tr><td>' + label + '</td>' + cols.map(function (c) {
+          return '<td style="text-align:right">' + fn(sums[c]) + '</td>';
+        }).join('') + '</tr>';
+      }
+      body.innerHTML = [
+        row('Emails delivered', function (s) { return num(s.totalSends); }),
+        row('Open rate',        function (s) { return rate(s.openRate); }),
+        row('Click rate',       function (s) { return rate(s.clickRate); }),
+        row('Bounce rate',      function (s) { return rate(s.bounceRate); }),
+        row('Unsubscribe rate', function (s) { return rate(s.unsubscribeRate); }),
+        row('Campaigns',        function (s) { return num(s.count); })
+      ].join('');
+    }
 
-    // List health — the largest lists as active/total horizontal bars + the account headline.
+    /* ---- Click rate by month (Chart.js line, this FY vs last) ---- */
+    var _clickMonthChart = null;
+    var FY_MON = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+    function fyMonthlyClickRate(rows, end) {
+      var slots = []; for (var i = 0; i < 12; i++) slots.push({ s: 0, c: 0 });
+      rows.forEach(function (r) {
+        var d = r.lastSent; if (!d || d.length < 7) return;
+        var Y = +d.slice(0, 4), M = +d.slice(5, 7), pos = -1;
+        if (Y === end - 1 && M >= 7) pos = M - 7;
+        else if (Y === end && M <= 6) pos = M + 5;
+        if (pos < 0) return;
+        slots[pos].s += r.sends || 0; slots[pos].c += r.uClicks || 0;
+      });
+      return slots.map(function (x) { return x.s ? Math.round(x.c / x.s * 10000) / 100 : null; });
+    }
+    function renderClickMonth() {
+      var el = document.getElementById('clickMonthCanvas');
+      var cap = document.getElementById('clickMonthCap');
+      if (_clickMonthChart) { _clickMonthChart.destroy(); _clickMonthChart = null; }
+      if (!el) return;
+      var all = (EDM && EDM.campaigns && EDM.campaigns.rows) || [];
+      var ct = selCt();
+      var rows = ct === 'all' ? all : all.filter(function (r) { return typeGroup(r.type) === ct; });
+      var end = fyEndOf(selFyKey()) || fyEndOf(CUR_FY);
+      var cur = fyMonthlyClickRate(rows, end);
+      var prev = fyMonthlyClickRate(rows, end - 1);
+      if (cap) cap.textContent = 'FY' + String(end).slice(-2) + ' vs FY' + String(end - 1).slice(-2) + ' · click %';
+      var tc = themeColors();
+      _clickMonthChart = new Chart(el.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: FY_MON,
+          datasets: [
+            { label: 'FY' + String(end).slice(-2), data: cur, borderColor: tc.accent || '#3b6ef0',
+              backgroundColor: 'transparent', borderWidth: 2.5, tension: .3, spanGaps: false,
+              pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: tc.accent || '#3b6ef0' },
+            { label: 'FY' + String(end - 1).slice(-2), data: prev, borderColor: tc.muted || '#9aa',
+              backgroundColor: 'transparent', borderWidth: 2, borderDash: [5, 4], tension: .3, spanGaps: false,
+              pointRadius: 2, pointHoverRadius: 4, pointBackgroundColor: tc.muted || '#9aa' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: true, position: 'top', align: 'end', labels: { color: tc.muted, usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + (c.parsed.y == null ? '—' : c.parsed.y + '%'); } } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 12 } } },
+            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 12 }, callback: function (v) { return v + '%'; } } }
+          }
+        }
+      });
+    }
+
+    /* ---- Clicks by campaign (Chart.js horizontal bar, top 5) ---- */
+    var _clickCampChart = null;
+    function shorten(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+    function renderClicksByCampaign() {
+      var el = document.getElementById('clickCampCanvas');
+      var cap = document.getElementById('clickCampCap');
+      if (_clickCampChart) { _clickCampChart.destroy(); _clickCampChart = null; }
+      var d = resolvedCampaignData();
+      if (!d.windowed && dateRangeActive()) {
+        if (cap) cap.textContent = '';
+        if (el) el.parentNode.innerHTML = '<div class="range-na">Not available for this custom range.</div>';
+        return;
+      }
+      if (!el) return;
+      var top = (d.rows || []).slice().sort(function (a, b) { return (b.uClicks || 0) - (a.uClicks || 0); }).slice(0, 5);
+      if (cap) cap.textContent = 'Top ' + top.length + ' by clicks · ' + ctLabel();
+      var tc = themeColors();
+      _clickCampChart = new Chart(el.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: top.map(function (c) { return shorten(c.name, 34); }),
+          datasets: [{ data: top.map(function (c) { return c.uClicks || 0; }),
+            backgroundColor: tc.accent || '#3b6ef0', borderRadius: 5, barThickness: 'flex', maxBarThickness: 26 }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: {
+              title: function (its) { return (top[its[0].dataIndex] || {}).name || its[0].label; },
+              label: function (c) { return fmt(c.parsed.x, 'count') + ' unique clicks'; }
+            } }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 12 } } },
+            y: { grid: { display: false }, ticks: { color: tc.text, font: { size: 12 } } }
+          }
+        }
+      });
+    }
+
+    /* ---- List health — overall split + per-list bars ---- */
     function renderListHealth() {
       var c = (EDM && EDM.contact) || {};
       var lists = c.lists || [];
       var head = document.getElementById('lhHeadline');
       var cap = document.getElementById('lhCap');
-      var bars = document.getElementById('lhBars');
+      var body = document.getElementById('lhBody');
       if (!contactLive()) {
         if (cap) cap.textContent = '';
         if (head) head.textContent = '—';
-        if (bars) bars.innerHTML = '<div class="range-na">' + esc(contactNaMsg()) + '</div>';
+        if (body) body.innerHTML = '<div class="range-na">' + esc(contactNaMsg()) + '</div>';
         return;
       }
       if (cap) cap.textContent = 'Real figures from ActiveCampaign';
+      var actPct = pctOfInt(c.active, c.total);
       if (head) {
-        head.innerHTML = (c.active == null)
-          ? '—'
-          : '<strong>' + num(c.active) + '</strong> active of ' + num(c.total) + ' contacts (' + pctOfInt(c.active, c.total) + '%)';
+        head.innerHTML = (c.active == null) ? '—'
+          : '<strong>' + num(c.active) + '</strong> active of ' + num(c.total) + ' contacts (' + actPct + '%)';
       }
-      if (!bars) return;
-      if (!lists.length) { bars.innerHTML = '<div class="muted" style="padding:8px 2px">No data.</div>'; return; }
-      bars.innerHTML = lists.map(function (l) {
+      if (!body) return;
+      var split = '<div class="edm-split"><i style="width:' + actPct + '%"></i></div>' +
+        '<div class="edm-split-legend"><span>Active ' + num(c.active) + ' (' + actPct + '%)</span>' +
+        '<span>Non-active ' + num(c.nonactive) + ' (' + (100 - actPct) + '%)</span></div>';
+      if (!lists.length) { body.innerHTML = split + '<div class="muted" style="padding:10px 2px">No per-list data.</div>'; return; }
+      body.innerHTML = split + lists.map(function (l) {
         var p = pctOfInt(l.active, l.total);
-        return '<div class="lh-row">' +
-          '<div class="lh-top"><span class="lh-name">' + esc(l.name) + '</span>' +
-          '<span class="lh-fig">' + num(l.active) + ' of ' + num(l.total) + ' active (' + p + '%)</span></div>' +
-          '<div class="lh-bar"><div class="lh-fill" style="width:' + p + '%"></div></div>' +
+        return '<div class="edm-row">' +
+          '<div class="edm-row-head"><span>' + esc(l.name) + '</span>' +
+          '<b>' + num(l.active) + ' / ' + num(l.total) + ' · ' + p + '%</b></div>' +
+          '<div class="edm-track"><i style="width:' + p + '%"></i></div>' +
         '</div>';
       }).join('');
     }
 
-    // Contact segmentation — a single donut. The total in the centre is the real
-    // ActiveCampaign contact count. The split reconciles with the contact cards:
-    // Engaged + Subscribed = the "Active contacts" card; + Non-active = Total.
-    var _segChart = null;
-
-    // Draws the big total + "contacts" label in the hole of the donut.
-    var segCenterText = {
-      id: 'segCenterText',
-      afterDraw: function (chart) {
-        var o = chart.$segCenter;
-        if (!o) return;
-        var a = chart.chartArea, ctx = chart.ctx;
-        var cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2;
-        ctx.save();
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = o.textColor;
-        ctx.font = '700 28px Inter, system-ui, -apple-system, sans-serif';
-        ctx.fillText(o.big, cx, cy - 8);
-        ctx.fillStyle = o.mutedColor;
-        ctx.font = '500 13px Inter, system-ui, -apple-system, sans-serif';
-        ctx.fillText('contacts', cx, cy + 16);
-        ctx.restore();
-      }
-    };
-
+    /* ---- Contact segmentation — single horizontal stacked bar ---- */
     function renderSegmentation() {
       var c = (EDM && EDM.contact) || {};
       var cap = document.getElementById('segCap');
+      var bar = document.getElementById('segBar');
       var legend = document.getElementById('segLegend');
       var note = document.getElementById('segNote');
-      var el = document.getElementById('segCanvas');
-      var box = el ? el.parentNode : null;   // .seg-donut-box
-      if (_segChart) { _segChart.destroy(); _segChart = null; }
 
-      // Segmentation is a CURRENT ActiveCampaign snapshot — it has no history,
-      // so it can't be scoped to a date range or a past FY. Mirror the contact
-      // KPIs: show the "not available" note instead of a misleading split.
       if (!contactLive()) {
-        if (box) box.style.display = 'none';
         if (cap) cap.textContent = '';
+        if (bar) bar.style.display = 'none';
         if (legend) legend.innerHTML = '<div class="range-na">' + esc(contactNaMsg()) + '</div>';
         if (note) note.textContent = '';
         return;
       }
-      if (box) box.style.display = '';
+      if (bar) bar.style.display = '';
 
-      // Reconciles with the contact cards. The engagement tags (Engaged/Quiet/
-      // Dormant) are bands WITHIN the subscribed audience; Subscribed = the rest
-      // of the Active-contacts card with no engagement band. So:
-      //   Engaged + Subscribed + Quiet + Dormant = the "Active contacts" card,
-      //   and + Not tagged (the non-active contacts) = Total contacts.
       var total = Number(c.total) || 0;
-      var activeCard = Number(c.active) || 0;   // "Active contacts" card = Subscribed status
+      var activeCard = Number(c.active) || 0;
       var seg = {};
       ((c.segmentation) || []).forEach(function (s) { seg[s.key] = Number(s.count) || 0; });
-      var engaged = seg.active || 0;            // opened/clicked ≤90d
-      var quiet = seg.quiet || 0;               // no open 91–180d
-      var dormant = seg.dormant || 0;           // no open 180d+
-      var subscribed = Math.max(activeCard - engaged - quiet - dormant, 0);   // subscribed, no engagement band
-      var notTagged = Math.max(total - activeCard, 0);   // non-active (unsubscribed/bounced/unconfirmed)
+      var engaged = seg.active || 0;
+      var quiet = seg.quiet || 0;
+      var dormant = seg.dormant || 0;
+      var subscribed = Math.max(activeCard - engaged - quiet - dormant, 0);
+      var notTagged = Math.max(total - activeCard, 0);
 
       var SEG = [
-        { label: 'Engaged',                      count: engaged,    color: '#12a884', desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
-        { label: 'Subscribed',                   count: subscribed, color: '#8b5cf6', desc: 'Subscribed but not in an engagement band (no recent open/click tagged)' },
-        { label: 'Quiet (91–180d)',              count: quiet,      color: '#3b82f6', desc: 'No open for 90–180 days — the re-engagement audience' },
-        { label: 'Dormant (no engagement 180d+)', count: dormant,   color: '#e8742e', desc: 'No open for 180+ days — re-engage or sunset' },
-        { label: 'Not tagged',                   count: notTagged,  color: '#ef4444', desc: 'Non-active — unsubscribed, bounced or unconfirmed (not a sendable audience)' }
+        { label: 'Engaged',      count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
+        { label: 'Subscribed',   count: subscribed, color: '#8b5cf6',         desc: 'Subscribed but not in an engagement band (no recent open/click tagged)' },
+        { label: 'Quiet 90d',    count: quiet,      color: 'var(--edm-warn)', desc: 'No open for 90–180 days — the re-engagement audience' },
+        { label: 'Dormant 180d', count: dormant,    color: 'var(--edm-dorm)', desc: 'No open for 180+ days — re-engage or sunset' },
+        { label: 'Not tagged',   count: notTagged,  color: 'var(--edm-rest)', desc: 'Non-active — unsubscribed, bounced or unconfirmed (not a sendable audience)' }
       ];
-      var counts = SEG.map(function (s) { return s.count; });
-      var sum = counts.reduce(function (a, b) { return a + b; }, 0) || 1;
+      var sum = SEG.reduce(function (a, s) { return a + s.count; }, 0) || 1;
       SEG.forEach(function (s) { s.pct = Math.round(s.count / sum * 1000) / 10; });
 
       if (cap) cap.textContent = 'Current ActiveCampaign snapshot · ' + total.toLocaleString('en-AU') + ' total contacts';
-
+      if (bar) {
+        bar.innerHTML = SEG.map(function (s) {
+          return '<i style="width:' + s.pct + '%;background:' + s.color + '" title="' + esc(s.label) + ' · ' + s.count.toLocaleString('en-AU') + ' (' + s.pct + '%)"></i>';
+        }).join('');
+      }
       if (legend) {
         legend.innerHTML = SEG.map(function (s) {
-          return '<div class="seg-leg-row"><span class="seg-leg-dot" style="background:' + s.color + '"></span>' +
-            esc(s.label) + '<span class="seg-leg-pct">· ' + s.count.toLocaleString('en-AU') + ' (' + s.pct + '%)</span></div>';
+          return '<span><i style="background:' + s.color + '"></i><span><b>' + esc(s.label) + '</b> — ' +
+            esc(s.desc) + ' · ' + s.count.toLocaleString('en-AU') + ' (' + s.pct + '%)</span></span>';
         }).join('');
       }
       if (note) {
         note.textContent = 'Engaged + Subscribed + Quiet + Dormant = ' + activeCard.toLocaleString('en-AU') +
           ' Active contacts. Not tagged = non-active (unsubscribed, bounced or unconfirmed).';
       }
-
-      if (!el) return;
-      var tc = themeColors();
-      _segChart = new Chart(el.getContext('2d'), {
-        type: 'doughnut',
-        data: {
-          labels: SEG.map(function (s) { return s.label; }),
-          datasets: [{
-            data: counts,
-            backgroundColor: SEG.map(function (s) { return s.color; }),
-            borderColor: tc.surface || '#fff', borderWidth: 3
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, cutout: '68%',
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: {
-              title: function (its) { return (SEG[its[0].dataIndex] || {}).label || its[0].label; },
-              label: function (ctx) { var v = ctx.parsed || 0; return v.toLocaleString('en-AU') + ' contacts (' + (SEG[ctx.dataIndex] || {}).pct + '%)'; },
-              afterLabel: function (ctx) { return (SEG[ctx.dataIndex] || {}).desc || ''; }
-            } }
-          }
-        },
-        plugins: [segCenterText]
-      });
-      _segChart.$segCenter = {
-        big: total.toLocaleString('en-AU'),
-        textColor: tc.text || '#222',
-        mutedColor: tc.muted || '#888'
-      };
-      _segChart.update();
     }
 
+    /* ---- All campaigns table ---- */
     var CAMP_TYPE = { single: 'One-off', single_automated: 'Automated', recurring: 'Recurring', responder: 'Autoresponder', reminder: 'Reminder', special: 'Special', text: 'SMS/Text', activerss: 'RSS', split: 'Split test' };
     function campType(t) { return CAMP_TYPE[t] || (t ? esc(t) : '—'); }
 
@@ -772,7 +791,7 @@
         emptyText: 'No campaigns match the selected filters.',
         pageSize: 25,
         onCount: function (shown, total) {
-          if (cnt) cnt.textContent = (shown === total ? total : shown + ' of ' + total) + ' campaign' + (total === 1 ? '' : 's');
+          if (cnt) cnt.textContent = ctLabel() + ' · ' + (shown === total ? total : shown + ' of ' + total) + ' campaign' + (total === 1 ? '' : 's');
         }
       });
     }
@@ -788,26 +807,23 @@
       }
     }
 
-    function renderAll() {
-      renderContactKpis();
+    // Campaign-side renders (react to FY, date range, compare AND the type toggle).
+    function renderCampaignSide() {
+      renderKpis();
+      renderTypeTable();
+      renderClickMonth();
+      renderClicksByCampaign();
+      renderCampTable();
+    }
+    // Contact-side renders (react to FY / date range gating only).
+    function renderContactSide() {
       renderListHealth();
       renderSegmentation();
-      renderCampaignKpis();
-      renderCampTable();
-      setFreshNote();
     }
-
-    function wireCollapse(btnId, bodyId) {
-      var btn = document.getElementById(btnId);
-      var body = document.getElementById(bodyId);
-      if (!btn || !body) return;
-      btn.addEventListener('click', function () {
-        var open = btn.getAttribute('aria-expanded') !== 'false';
-        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-        body.hidden = open;
-        // charts need a reflow after being un-hidden
-        if (!open) { renderSegmentation(); }
-      });
+    function renderAll() {
+      renderCampaignSide();
+      renderContactSide();
+      setFreshNote();
     }
 
     function wireSeg(id, onChange) {
@@ -815,10 +831,22 @@
       if (!seg) return;
       seg.querySelectorAll('button').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (seg.classList.contains('seg-disabled')) return;   // disabled while a custom range is active
+          if (seg.classList.contains('seg-disabled')) return;
           seg.querySelectorAll('button').forEach(function (x) { x.classList.remove('active'); });
           b.classList.add('active');
           if (onChange) onChange();
+        });
+      });
+    }
+    function wireCt() {
+      var bar = document.getElementById('ctBar');
+      if (!bar) return;
+      bar.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          bar.querySelectorAll('button').forEach(function (x) { x.classList.remove('active'); });
+          b.classList.add('active');
+          CT = selCt();
+          renderCampaignSide();   // type toggle only affects the campaign side
         });
       });
     }
@@ -826,11 +854,7 @@
     // Re-render everything the FY toggle / date-range controls affect.
     function applyControls() {
       setFySegDisabled(dateRangeActive());
-      renderContactKpis();
-      renderListHealth();
-      renderSegmentation();
-      renderCampaignKpis();
-      renderCampTable();
+      renderAll();
     }
 
     function load() {
@@ -839,7 +863,7 @@
         renderAll();
       }).catch(function (err) {
         console.error('edm', err);
-        document.getElementById('contactKpis').innerHTML = '<div class="muted" style="padding:8px 2px">Failed to load EDM report.</div>';
+        document.getElementById('edmKpis').innerHTML = '<div class="muted" style="padding:8px 2px">Failed to load EDM report.</div>';
         document.getElementById('freshNote').textContent = '';
       });
     }
@@ -848,14 +872,13 @@
     renderMarketingHead(true);            // live page — shared Marketing head, no "sample data" badge
     renderMarketingSidebar('edm');
     renderDateRange();                    // inject the shared custom date-range control after #fySeg
-    fillHeadInfo();                       // static section/chart/table ⓘ info tools (DESIGN_GUIDE §6)
-    wireCollapse('toggleContact', 'contactBody');
-    wireCollapse('toggleCampaigns', 'campaignsBody');
-    wireSeg('fySeg', applyControls);      // FY toggle re-renders campaigns + contact gating
-    wireSeg('cmpSeg', function () { CMP = selCmp(); renderContactKpis(); renderCampaignKpis(); });   // Compare basis drives campaign KPI deltas
+    fillHeadInfo();                       // static card ⓘ info tools (DESIGN_GUIDE §6)
+    wireCt();
+    wireSeg('fySeg', applyControls);      // FY toggle re-renders both sides (gating + campaign windows)
+    wireSeg('cmpSeg', function () { CMP = selCmp(); renderKpis(); });   // Compare basis drives KPI deltas
     wireDateRange({ onChange: applyControls });   // custom range overrides the FY toggle
     load();
-    window.onThemeChange = function () { renderSegmentation(); };
+    window.onThemeChange = function () { renderClickMonth(); renderClicksByCampaign(); };
   </script>
 </body>
 </html>

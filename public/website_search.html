@@ -1118,7 +1118,7 @@
         var dp = Math.round((cur - prev) * 100) / 100;
         if (dp === 0) return '<div class="ws-delta">▬ no change ' + cmp + '</div>';
         return '<div class="ws-delta ' + (dp > 0 ? 'pos' : 'neg') + '">' +
-          (dp > 0 ? '▲ +' : '▼ −') + esc(Math.abs(dp).toFixed(2)) + ' pp ' + cmp + '</div>';
+          (dp > 0 ? '▲ +' : '▼ −') + esc(Math.abs(dp).toFixed(2)) + '% ' + cmp + '</div>';
       }
       if (prev === 0) {
         if (cur === 0) return '';
