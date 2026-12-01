@@ -23,7 +23,8 @@ LAYOUT (top -> bottom)
   month line (half; FY vs prior FY, fyMonthlyClickRate by last-send month) + Clicks by campaign
   top-5 horizontal bar (half) share ONE row | List health (wide; active/non-active split bar +
   per-list bars from top_lists) | Contact segmentation (wide; single horizontal stacked bar,
-  5 segments Engaged/Subscribed/Quiet/Dormant/Not tagged from `segmentation`, reconciles to Active)
+  4 segments Active/Quiet/Dormant/Not tagged, sum to total contacts; Active = opened/clicked in last
+  90d (was "Engaged"); "Subscribed but not in an engagement band" is folded into Not tagged)
   | All campaigns (wide; renderSortableTable, honours type toggle).
 
 DATA RULES

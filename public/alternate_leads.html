@@ -60,7 +60,9 @@
         <div class="segmented" id="viewSeg">
           <button type="button" class="active" data-view="queue">In queue</button>
           <button type="button" data-view="pending">To review</button>
-          <button type="button" data-view="send">Send intro</button>
+          <button type="button" data-view="enrich">For enrichment</button>
+          <button type="button" data-view="dispatch">For dispatch</button>
+          <button type="button" data-view="sent">Intro sent</button>
           <button type="button" data-view="skip">Skipped</button>
         </div>
         <span class="muted" id="alAsOf" style="font-size:13px"></span>
@@ -68,13 +70,13 @@
 
       <div class="section-head">
         <span class="step">1</span><h2>At a glance</h2>
-        <span class="sub">The queue holds every lead not yet processed by the batch mailer. Click a card to filter.</span>
+        <span class="sub">The queue holds every lead whose intro email hasn't been sent yet. Click a card to filter.</span>
       </div>
       <div class="kpi-grid" id="kpis"></div>
 
       <div class="section-head">
         <span class="step">2</span><h2>Leads</h2>
-        <span class="head-info" data-info="Every lead still in the queue (is_processed = null). A tagged lead stays here, marked 'pending batch mailer execution', until the mailer runs; once processed it drops off this tab. Liv, Julienne and James can tag, everyone else is view-only." data-src="Supabase → alternate_leads (+ reviewer from alternate_leads_review_log)"></span>
+        <span class="head-info" data-info="Every lead whose intro email hasn't been sent yet. An approved lead moves through enrichment (email/phone lookup — it becomes read-only once enriched) and then the batch mailer, which sends the intro; once sent it moves to Intro sent. Liv, Julienne and James can tag, everyone else is view-only." data-src="Supabase → alternate_leads (+ reviewer from alternate_leads_review_log)"></span>
         <div class="spacer"></div>
         <span class="muted" id="alCount" style="font-size:13px"></span>
       </div>
@@ -88,26 +90,43 @@
   <script src="app.js?v=25"></script>
   <script>
     var DATA = null;
-    var VIEW = 'queue';         // queue (all unprocessed) | pending (untagged) | send | skip
+    var VIEW = 'queue';         // queue (intro not sent) | pending (untagged) | enrich (approved, not enriched) | dispatch (enriched, awaiting mailer) | sent (intro email sent) | skip
     var TABLE_STATE = {};
 
     function numfmt(n) { return (n == null) ? '—' : fmt(n, 'count'); }
     function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
     function canReview() { return !!(DATA && DATA.canReview); }
 
-    // Processed leads (the batch mailer has run) drop off the tab entirely. Everything
-    // else stays visible — tagged or not — while alternate_leads.is_processed is null.
-    // Filter on `processed`, NOT review: a tagged lead reads review='send'/'skip' even
-    // after it's processed, so review alone would keep processed-and-tagged leads in.
+    // THREE distinct pipeline stages — do NOT conflate them:
+    //  • review ('send'/'skip'/'pending') = Liv's decision (alternate_leads.status / sheet_remark).
+    //  • processed (alternate_leads.is_processed) = the ENRICHMENT step has run (email/phone looked
+    //    up). It is NOT "intro sent". The server also locks editing once is_processed is set.
+    //  • introSent (alternate_leads.email_1st_date_sent) = the intro email has ACTUALLY been sent by
+    //    the batch mailer. This is the real "Intro sent" signal.
+    function introSent(l) { return !!(l && l.introEmailAt); }
+    // Enrichment has found an email address — the lead is now mailable (ready for dispatch).
+    function hasEmail(l) { return !!(l && l.email); }
+    // The Decision dropdown stays editable until the lead is in flight: locked once the intro is
+    // sent, or once it's enriched WITH an email (For dispatch). Enrichment-stage leads (no email
+    // yet) stay editable even when is_processed is set. Mirrors the server's UPDATE guard.
+    function editableRow(l) { return !introSent(l) && !(l.processed && hasEmail(l)); }
+
+    // The queue = every lead whose intro email hasn't gone out yet (approved-awaiting, enriched-
+    // awaiting, to-review and skipped all stay visible). Once the intro is sent it leaves the queue.
     function activeLeads() {
-      return ((DATA && DATA.leads) || []).filter(function (l) { return !l.processed; });
+      return ((DATA && DATA.leads) || []).filter(function (l) { return !introSent(l); });
     }
     function viewRows() {
-      // 'send' spans ALL send-tagged leads incl. processed (read-only); the rest are
-      // scoped to the queue (unprocessed).
-      if (VIEW === 'send') return ((DATA && DATA.leads) || []).filter(function (l) { return l.review === 'send'; });
+      // 'sent' = leads whose intro email has actually been sent; read-only, outside the queue.
+      if (VIEW === 'sent') return ((DATA && DATA.leads) || []).filter(introSent);
+      // Everything else is scoped to the queue (intro not sent yet).
       var ls = activeLeads();
-      return VIEW === 'queue' ? ls : ls.filter(function (l) { return l.review === VIEW; });
+      if (VIEW === 'queue') return ls;
+      // enrich = raw status 'Send intro' with no email yet (enrichment backlog — pipeline is status-driven).
+      // dispatch = ANY 'Send intro' (status OR legacy sheet_remark) with an email, intro not sent (ls is !introSent).
+      if (VIEW === 'enrich') return ls.filter(function (l) { return l.statusSendIntro && !hasEmail(l); });
+      if (VIEW === 'dispatch') return ls.filter(function (l) { return l.review === 'send' && hasEmail(l); });
+      return ls.filter(function (l) { return l.review === VIEW; });   // pending | skip
     }
 
     function kpiCard(o) {
@@ -120,14 +139,17 @@
 
     function computeCards() {
       var all = (DATA && DATA.leads) || [];
-      // sendAll / skipAll span every tagged lead incl. processed; pending + skip (shown
-      // on their cards) are the unprocessed queue only.
-      var c = { pending: 0, send: 0, skip: 0, sendAll: 0, skipAll: 0 }, orgs = {}, oldest = null;
+      // sendAll / skipAll span every tagged lead (for the Send-intro rate). The queue-scoped
+      // counts (pending / forEnrich / forDispatch / skip) exclude leads whose intro has already been sent;
+      // `sent` is the real send count (email_1st_date_sent set), NOT the enrichment flag.
+      var c = { pending: 0, forEnrich: 0, forDispatch: 0, sent: 0, skip: 0, sendAll: 0, skipAll: 0 }, orgs = {}, oldest = null;
       all.forEach(function (l) {
         if (l.review === 'send') { c.sendAll++; }
         else if (l.review === 'skip') { c.skipAll++; }
-        if (l.processed) return;                    // queue counts exclude processed
+        if (introSent(l)) { c.sent++; return; }       // intro email actually sent — leaves the queue
         if (l.review === 'skip') c.skip++;
+        else if (hasEmail(l) && l.review === 'send') c.forDispatch++;   // any 'Send intro' (incl legacy sheet_remark) + email → dispatch
+        else if (l.statusSendIntro) c.forEnrich++;                      // status 'Send intro', no email → enrichment
         else if (l.review === 'pending') {
           c.pending++; if (l.org) orgs[l.org] = 1;
           if (l.foundAt && (!oldest || l.foundAt < oldest)) oldest = l.foundAt;
@@ -145,8 +167,12 @@
         { label: 'To review', value: numfmt(c.pending), view: 'pending',
           sub: c.pending ? (c.orgs + ' organisations' + (c.oldest ? ' · oldest ' + fmtDate(c.oldest) : '')) : 'All caught up 🎉',
           info: 'Leads not yet tagged — waiting for Liv or Julienne to choose Send intro or Skip.' },
-        { label: 'Send intro', value: numfmt(c.sendAll), view: 'send', sub: 'approved for outreach (incl. sent)',
-          info: 'Every lead tagged Send intro — all time, including ones the batch mailer has already processed. Processed rows show here but can no longer be edited.' },
+        { label: 'For enrichment', value: numfmt(c.forEnrich), view: 'enrich', sub: 'Send intro — no email yet',
+          info: 'Leads whose status is Send intro and have no email address yet (status = \'Send intro\' AND email IS NULL). The enrichment step needs to find an email before they can be mailed; once it does they move to For dispatch.' },
+        { label: 'For dispatch', value: numfmt(c.forDispatch), view: 'dispatch', sub: 'email found — awaiting the mailer',
+          info: 'Approved for the intro (status or legacy sheet_remark = \'Send intro\'), an email address found, and the intro not sent yet (email_1st_date_sent IS NULL). They wait on the batch mailer, which sends the intro and moves them to Intro sent.' },
+        { label: 'Intro sent', value: numfmt(c.sent), view: 'sent', sub: 'intro email actually sent',
+          info: 'Leads whose first intro email has actually been sent (email_1st_date_sent is set). This is the real send — not the enrichment step (is_processed), which only looks up contact details.' },
         { label: 'Skipped', value: numfmt(c.skip), view: 'skip', sub: 'not pursued',
           info: 'Leads tagged Skip and still in the queue — not pursued.' },
         { label: 'Send-intro rate', value: c.sendRate == null ? '—' : c.sendRate + '%', sub: 'of reviewed leads',
@@ -175,24 +201,30 @@
       var who = row.reviewedBy ? ' title="' + esc('By ' + row.reviewedBy + (row.reviewedAt ? ' · ' + fmtDate(row.reviewedAt) : '')) + '"' : '';
       return '<span class="pill ' + cls + '"' + who + '>' + esc(reviewLabel(r)) + '</span>';
     }
-    // A tagged lead sits in the queue until the batch mailer processes it — flag that wait.
-    function queueNote(row) {
-      return (row.review === 'send' || row.review === 'skip')
-        ? '<div class="al-queue-note">⏳ Pending batch mailer execution</div>' : '';
+    // Show which pipeline stage a lead is at. The three stages are independent (see introSent).
+    function stageNote(row) {
+      if (introSent(row)) return '<div class="al-queue-note">✓ Intro email sent ' + esc(fmtDate(row.introEmailAt)) + '</div>';
+      if (row.review === 'send') {
+        if (hasEmail(row)) return '<div class="al-queue-note">✓ Email found — awaiting intro email</div>';   // mailable, not yet sent
+        return row.processed
+          ? '<div class="al-queue-note">⚠ Enrichment found no email</div>'            // ran, no address — stuck
+          : '<div class="al-queue-note">⏳ Awaiting enrichment (no email yet)</div>';  // still queued for enrichment
+      }
+      return '';
     }
     function decisionCell(v, row) {
-      // A processed lead (batch mailer has run) is read-only: show its tag pill + a done note.
-      if (row.processed) {
-        var done = '<div class="al-queue-note">✓ Processed by batch mailer</div>';
-        return reviewPill(row.review === 'processed' ? 'processed' : row.review, row) + done;
+      // Read-only once the lead is in flight (intro sent, or enriched with an email = For dispatch).
+      // Enrichment-stage leads stay editable. Show the tag pill + the stage note when locked.
+      if (!editableRow(row)) {
+        return reviewPill(row.review === 'processed' ? 'processed' : row.review, row) + stageNote(row);
       }
-      if (!canReview()) return reviewPill(row.review, row) + queueNote(row);
+      if (!canReview()) return reviewPill(row.review, row) + stageNote(row);
       var sel = row.review === 'send' ? 'send' : row.review === 'skip' ? 'skip' : '';
       return '<select class="al-select' + (sel ? ' is-' + sel : '') + '" data-id="' + row.id + '">' +
         '<option value=""' + (sel === '' ? ' selected' : '') + '>— choose —</option>' +
         '<option value="send"' + (sel === 'send' ? ' selected' : '') + '>Send intro</option>' +
         '<option value="skip"' + (sel === 'skip' ? ' selected' : '') + '>Skip</option></select>' +
-        queueNote(row);
+        stageNote(row);
     }
     function contactCell(v, row) {
       var role = row.role ? '<div class="muted" style="font-size:12px">' + esc(row.role) + '</div>' : '';
@@ -210,6 +242,7 @@
         { key: 'name', label: 'Contact', render: contactCell, text: function (v, r) { return (r.name || '') + ' ' + (r.role || ''); } },
         { key: 'leadType', label: 'Found via', render: typePill, text: function (v) { return v || ''; } },
         { key: 'foundAt', label: 'Date found', unit: 'date' },
+        { key: 'introEmailAt', label: 'Intro email date', unit: 'date' },
         //{ key: 'reviewedBy', label: 'Reviewed by', render: function (v) { return v ? esc(v.split('@')[0]) : '—'; }, text: function (v) { return v || ''; } },
       ], {
         searchPlaceholder: 'Search leads (organisation, contact, role)…',
@@ -217,8 +250,12 @@
         pageSize: 25,
         stateStore: TABLE_STATE,
         rowClass: function (r) { return r.review === 'pending' ? 'al-pending-row' : r.review === 'send' ? 'al-send-row' : r.review === 'skip' ? 'al-skip-row' : ''; },
-        emptyText: VIEW === 'queue' ? 'Queue is empty — nothing waiting for the batch mailer.'
-          : VIEW === 'pending' ? 'Nothing to review — all caught up.' : 'No leads match this filter.',
+        emptyText: VIEW === 'queue' ? 'Queue is empty — every lead has had its intro sent.'
+          : VIEW === 'pending' ? 'Nothing to review — all caught up.'
+          : VIEW === 'enrich' ? 'Nothing waiting — every approved lead has an email.'
+          : VIEW === 'dispatch' ? 'Nothing waiting — no emailable leads left for the mailer.'
+          : VIEW === 'sent' ? 'No intros sent yet — the batch mailer hasn’t emailed any leads.'
+          : 'No leads match this filter.',
         onCount: function (shown, total) {
           var el = document.getElementById('alCount');
           if (el) el.textContent = shown === total ? (total + ' leads') : (shown + ' of ' + total + ' leads');

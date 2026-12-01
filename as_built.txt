@@ -1890,3 +1890,8 @@ UPDATE 2026-12-01
 - KPI delta suffix "pp" -> "%" in edm.html, roi.html, website_search.html.
 - social_platforms.html: "Enquiries traced to social" tooltips rewritten in plain language.
 - DESIGN_GUIDE.md sec 6: tooltip copy rule strengthened (non-technical MAG office staff).
+- edm.html "Enquiries from EDMs" KPI live: ENQ_SQL in server/metrics/edm-report.js counts
+  public.ac_new_contacts_src where lower(src_lead_channel)='email' by FY of cdate -> payload
+  enquiries:{total,byFy}. Server change -> NEEDS a manual Cloud Run redeploy.
+- edm.html Contact segmentation: now 4 segments (Active / Quiet 90d / Dormant 180d / Not tagged);
+  Subscribed-no-band folded into Not tagged; "Engaged" renamed "Active" (label, note, tooltip).

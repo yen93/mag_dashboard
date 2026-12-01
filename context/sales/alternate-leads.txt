@@ -1,4 +1,37 @@
 # SALES / Alternate Leads (alternate_leads.html)
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
+- **Cards + intro-email date (2026-12-01).** The old single "Send intro" KPI card was split into two, and the page
+  now models THREE independent stages — do not conflate them:
+    1. `review` (`status`/`sheet_remark` = 'Send intro'/'skip') = Liv's decision.
+    2. `processed` (`is_processed`) = the **enrichment** step ran (mag_enrichment `contact-enrichment`, cron jobid 46,
+       writes email/phone + `is_processed` back for `status='Send intro'` rows). This is NOT "intro sent"; it only
+       locks editing (server `setAlternateLeadReview` updates `WHERE is_processed IS NULL`).
+    3. `introSent` (`email_1st_date_sent` not null, surfaced as `introEmailAt`) = the **batch mailer actually sent the
+       intro email**. THIS is the real send signal.
+  **SIX KPI cards** (in order): **To review** (`review==='pending'`) · **For enrichment** (`statusSendIntro && !email`
+  — raw `status='Send intro' AND email IS NULL`, view `enrich`) · **For dispatch** (`review==='send' && email` — email
+  found by enrichment, mailable, awaiting the mailer, view `dispatch`) · **Intro sent** (`introSent`, view `sent`,
+  read-only) · **Skipped** (`review==='skip'`) · **Send-intro rate** (all send ÷ (all send + all skip)). NOTE the
+  asymmetry: **For enrichment** keys off the raw **`status`** column only (new field `statusSendIntro`, backend
+  classify), matching the enrichment pipeline's own source query — NOT the merged `review` (which also folds in the
+  legacy `sheet_remark` fallback). **For dispatch** still uses `review==='send' && email`. This is gap-free on current
+  data because every email-null send lead has `status='Send intro'` (the 44 legacy sheet_remark='Send intro' rows all
+  carry an email → dispatch). The enrichment/dispatch split is driven by the **`email` column being non-null**, NOT by
+  `is_processed`. For enrichment + For dispatch + Intro sent sum to all Send-intro-tagged leads. The
+  "queue"/`activeLeads` means `!introSent` (unsent leads stay visible). Per-row Decision note: `⏳ Awaiting enrichment
+  (no email yet)` → (if enrichment ran but found nothing: `⚠ Enrichment found no email`) → `✓ Email found — awaiting
+  intro email` → `✓ Intro email sent <date>`. **Edit-lock (2026-12-01, loosened):** the Decision dropdown stays
+  editable until the lead is in flight — `editableRow(l) = !introSent(l) && !(l.processed && hasEmail(l))`. So For-
+  enrichment leads (status 'Send intro', no email, incl. the `is_processed=true` dead-ends enrichment couldn't find an
+  address for) REMAIN editable; For-dispatch (enriched + email) and Intro-sent are read-only. The server guard in
+  `setAlternateLeadReview` was loosened to match: `WHERE email_1st_date_sent IS NULL AND (is_processed IS NULL OR email
+  IS NULL)` (was `is_processed IS NULL`) — otherwise the dropdown would show but the save 404s. The Leads table gained an **"Intro email date"** column
+  (`introEmailAt` ← `email_1st_date_sent`). **Important live-data note (2026-12-01):** every `email_1st_date_sent` is
+  NULL — the mailer hasn't sent ANY intro yet (all send-side cols `email_*_date_sent`/`draft_id`/`message_id`/AC-note
+  flags empty), so Intro sent = 0. Among send-tagged: For dispatch = 64 (email found), For enrichment = 19 (no email),
+  **17 of which are `is_processed=true` dead-ends** — enrichment already ran and found no address, and it won't re-run
+  (the enqueue query requires `email IS NULL AND is_processed IS NULL`). No `app.js` change (no cache-bust bump);
+  backend `metrics/alternate-leads.js` adds `email_1st_date_sent AS intro_email_at` to the SELECT + per-lead output
+  only (the lead payload already carried `email`). Needs a manual redeploy.
 - **Alternate Leads tab (2026-11-18).** `alternate_leads.html` (Sales left sidebar key `alternate`; the 4 pages using `renderSalesSidebar` are `app.js?v=22`) replaces Liv's old "alternate_leads_found" Google Sheet. Rows come from `public.alternate_leads`, filled weekly by the separate Alternate Lead Finder project (`C:\Users\Cloverly\claude_code\Alternate Lead Finder`; DeepMine, **`email` is always NULL**). `server/metrics/alternate-leads.js` + `GET /api/sales/alternate-leads` (uncached; returns per-user `canReview`) + `POST /api/sales/alternate-leads/:id/review`. **Tagging writes `alternate_leads.status` = `'Send intro'` / `'skip'` (NULL = for review) — NOT `sheet_remark`** (that is only a legacy one-time copy of the sheet, read as a fallback, cleared when a reviewer changes that row). Only rows with `is_processed IS NULL` can be tagged. Gate: `canReviewAltLeads` (`ALT_LEADS_REVIEW_EMAILS` in `server/users.js` = liv@ + julienne@; server 403s everyone else, UI shows read-only pills). Audit: append-only `public.alternate_leads_review_log` (migration `20261118120000`, applied). The downstream "send intro" email step lives elsewhere. **Gotcha:** `alternate_leads.id` is a bigint and `pg` returns it as a STRING in the JSON, so client-side id matching must compare `String(l.id) === dataId` (a strict compare against `Number(...)` silently never matched, so the dropdown did nothing and sent no request). Needs a manual redeploy.

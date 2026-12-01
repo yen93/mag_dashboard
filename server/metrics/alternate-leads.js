@@ -16,7 +16,7 @@ const SQL = `
   SELECT
     l.id, l.lead_type, l.org, l.poc_firstname, l.poc_lastname, l.poc_role, l.email,
     l.speaker, l.event, l.subject, l.source_table, l.status AS review_status,
-    l.is_processed, l.sheet_remark,
+    l.is_processed, l.sheet_remark, l.email_1st_date_sent AS intro_email_at,
     COALESCE(l.datetime_logged, l.created_at) AS found_at,
     rv.set_by AS reviewed_by, rv.created_at AS reviewed_at
   FROM public.alternate_leads l
@@ -28,6 +28,9 @@ const SQL = `
 
 function classify(r) {
   const remark = (r.review_status || r.sheet_remark || '').trim();   // status wins; legacy remark fallback
+  // Raw `status` = 'Send intro' specifically (NOT the legacy sheet_remark fallback) — this is what the
+  // enrichment pipeline keys off, so the "For enrichment" bucket uses it, not the merged `review`.
+  const statusSendIntro = (r.review_status || '').trim().toLowerCase() === REMARK_SEND.toLowerCase();
   let review;
   if (remark.toLowerCase() === REMARK_SEND.toLowerCase()) review = 'send';
   else if (remark) review = 'skip';                 // 'skip' (or legacy '5A')
@@ -46,7 +49,9 @@ function classify(r) {
     subject: r.subject || '',
     source: r.source_table || '',
     foundAt: r.found_at,
+    introEmailAt: r.intro_email_at || null,         // email_1st_date_sent — set when the batch mailer sends the intro
     review,                                         // pending | send | skip | processed (tag, for pills)
+    statusSendIntro,                                // raw status = 'Send intro' (For-enrichment source)
     processed: !!r.is_processed,                    // the batch mailer has run — lead leaves the tab
     remark,
     reviewedBy: r.reviewed_by || null,
@@ -84,9 +89,14 @@ export async function getAlternateLeads() {
 /** Set (decision 'send'|'skip') or reset (decision null) one lead's review. Returns the new remark. */
 export async function setAlternateLeadReview(id, decision, by) {
   const remark = decision === 'send' ? REMARK_SEND : decision === 'skip' ? REMARK_SKIP : null;
-  // Only touch leads that haven't been processed by the automation yet.
+  // Editable until the lead is actually in flight: once the intro email has been sent
+  // (email_1st_date_sent) it's locked, and once it's enriched WITH an email found (For dispatch,
+  // is_processed + email) it's locked. Enrichment-stage leads (no email yet) stay editable even
+  // when is_processed is set — e.g. the dead-ends enrichment couldn't find an address for, which
+  // Liv may want to Skip.
   const rows = await q(
-    `UPDATE public.alternate_leads SET status = $2, sheet_remark = NULL WHERE id = $1 AND is_processed IS NULL RETURNING id`,
+    `UPDATE public.alternate_leads SET status = $2, sheet_remark = NULL
+       WHERE id = $1 AND email_1st_date_sent IS NULL AND (is_processed IS NULL OR email IS NULL) RETURNING id`,
     [id, remark]
   );
   if (!rows.length) return null;

@@ -1,0 +1,40 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-01 (part 2, continuation)
+Session: EDM tab follow-ups — live Enquiries from EDMs KPI, Contact segmentation simplified (Not tagged merge, Engaged -> Active)
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed to prompts/011226_update_marketing_edm_inquiries.txt: wire the "Enquiries from EDMs" card in edm.html to live data, source i_query = select * from ac_new_contacts_src where src_lead_channel = 'Email'.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read server/metrics/social-enquiries.js as the pattern. Added ENQ_SQL to server/metrics/edm-report.js (case-insensitive email channel, grouped by Australian FY of cdate) and an `enquiries:{total,byFy}` payload field (null on query failure). edm.html gained enqCount() and the card now shows the FY-aware count, "—" if unavailable. Data is sparse (1 FY27 row) — correct per the prompt. Created context/marketing/edm.txt update. Syntax-checked.
+
+--------------------------------------------------------------------------------
+USER:
+Subscribed but not in an engagement band should fall under Not tagged in Contact segmentation.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Merged that segment into Not tagged; four segments now sum to total. Updated note text and header tooltip.
+
+--------------------------------------------------------------------------------
+USER:
+Change "Engaged" to "Active" in Contact segmentation; update all related elements.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Segment label was already Active (user edited on disk); updated the note and header tooltip. No user-facing "Engaged" remains. Flagged that "Active" here means engaged-in-90-days, distinct from the subscribed "Active contacts" idea.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt and context/marketing/edm.txt. No git commands run. All changes need a manual Cloud Run redeploy.
+
+================================================================================
+END OF EXPORT
+================================================================================

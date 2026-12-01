@@ -1,0 +1,7 @@
+## main task: update alternate_leads.html
+1. remove "Send intro" card. replace with: replacement_cards
+2. update "Alternate Leads" table. add column: "Intro email date"
+
+**replacement_cards:**
+1. "To be processed" - tagged as "Send intro" but not processed by batched mailer yet.
+2. "Intro Sent" - Processed by batch mailer

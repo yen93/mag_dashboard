@@ -252,7 +252,7 @@
         <!-- Contact segmentation (horizontal stacked bar) -->
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
-            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="A current snapshot of every contact by how recently they engaged. Engaged = opened or clicked in the last 90 days; Quiet = no open for 91–180 days; Dormant = no open for 180 days or more; Not tagged = everyone else — subscribed contacts with no recent open or click, plus people we can't email (unsubscribed, bounced or unconfirmed). The four add up to the total. It's a live snapshot, so it can't be scoped to a date range or a past financial year." data-src="New contacts (ActiveCampaign)"></span></h3>
+            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="A current snapshot of every contact by how recently they engaged. Active = opened or clicked in the last 90 days; Quiet = no open for 91–180 days; Dormant = no open for 180 days or more; Not tagged = everyone else — subscribed contacts with no recent open or click, plus people we can't email (unsubscribed, bounced or unconfirmed). The four add up to the total. It's a live snapshot, so it can't be scoped to a date range or a past financial year." data-src="New contacts (ActiveCampaign)"></span></h3>
             <div class="chart-cap" id="segCap"></div>
           </div>
           <div id="segBody">
@@ -749,7 +749,7 @@
       var notTagged = Math.max(total - activeCard, 0) + subscribed;
 
       var SEG = [
-        { label: 'Engaged',      count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
+        { label: 'Active',      count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
         { label: 'Quiet 90d',    count: quiet,      color: 'var(--edm-warn)', desc: 'No open for 90–180 days — the re-engagement audience' },
         { label: 'Dormant 180d', count: dormant,    color: 'var(--edm-dorm)', desc: 'No open for 180+ days — re-engage or sunset' },
         { label: 'Not tagged',   count: notTagged,  color: 'var(--edm-rest)', desc: 'No engagement tag — subscribed contacts with no recent open or click, plus non-active (unsubscribed, bounced or unconfirmed)' }
@@ -770,7 +770,7 @@
         }).join('');
       }
       if (note) {
-        note.textContent = 'Engaged + Quiet + Dormant are the engagement-tagged contacts. ' +
+        note.textContent = 'Active + Quiet + Dormant are the engagement-tagged contacts. ' +
           'Not tagged = everyone else — subscribed contacts with no recent open/click, plus non-active ' +
           '(unsubscribed, bounced or unconfirmed).';
       }
