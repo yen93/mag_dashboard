@@ -1,0 +1,7 @@
+## main task: update education_outreach.html
+- remove card_list
+
+**card_list:**
+1. "In sequence"
+2. "Avg emails / lead"
+3. "Delivered"

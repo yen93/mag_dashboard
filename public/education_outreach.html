@@ -205,12 +205,6 @@
           info: 'Responded leads as a share of leads whose email was delivered (sent and not bounced).' },
         { label: 'Bounced', value: numfmt(c.bounced), sub: pctfmt(c.bounceRate) + ' of contacted · click to view',
           view: 'bounced', info: 'Leads whose email bounced — status "Delivery has failed" (10A). Often an invalid address worth cleaning.' },
-        { label: 'In sequence', value: numfmt(c.inSequence), sub: 'sent, awaiting a reply',
-          info: 'Leads mid-workflow: an email has been sent and the follow-up sequence is still active (no reply/bounce yet).' },
-        { label: 'Avg emails / lead', value: (c.avgEmails == null ? '—' : c.avgEmails), sub: 'across contacted leads',
-          info: 'Average number of emails sent (initial + follow-ups) per contacted lead.' },
-        { label: 'Delivered', value: numfmt(c.delivered), sub: 'reached inbox (not bounced)',
-          info: 'Contacted leads whose email was delivered (excludes bounces).' },
       ];
       document.getElementById('kpis').innerHTML = cards.map(kpiCard).join('');
       // wire clicks
