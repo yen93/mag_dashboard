@@ -12,13 +12,6 @@ export const TICKET_TYPES = ['issue', 'feedback', 'build_feedback', 'build_reque
 export const TICKET_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 export const TICKET_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 
-// Fortnightly team check-in tickets (public/checkin.html → POST /api/checkin) are
-// filed ANONYMOUSLY: we deliberately discard the signed-in user's identity and
-// stamp every check-in with this generic submitter, so candid feedback can't be
-// traced back. (The route still requires a valid login — internal team only.)
-const CHECKIN_SUBMITTER_EMAIL = 'team-checkin@myadventuregroup.com.au';
-const CHECKIN_SUBMITTER_NAME = 'Team check-in (anonymous)';
-
 function clip(v, max) {
   const s = (v == null ? '' : String(v)).trim();
   return s.length > max ? s.slice(0, max) : s;
@@ -127,14 +120,16 @@ const CHECKIN_SENTIMENTS = {
 };
 
 /**
- * File an ANONYMOUS fortnightly team check-in as a `check_in` ticket. There is no
- * `user` argument on purpose — identity is never recorded (see CHECKIN_SUBMITTER_*).
- * `body` carries the form answers; every field is optional, but at least one of the
- * three main free-text answers (or an "anything else") must be present. Returns the
- * created ticket. Throws Error with `.status = 400` when the submission is empty.
+ * File an AI & Automation team check-in as a `check_in` ticket, ATTRIBUTED to the
+ * submitter. `user` is the verified JWT user (identity comes from the token, never
+ * the body). `body` carries the form answers; every field is optional, but at least
+ * one of the three main free-text answers (or an "anything else") must be present.
+ * Returns the created ticket. Throws Error with `.status = 400` when the submission
+ * is empty.
  */
-export async function createCheckin(body) {
+export async function createCheckin(user, body) {
   body = body || {};
+  user = user || {};
 
   const sentimentKey = String(body.sentiment || '').trim();
   const sentiment = CHECKIN_SENTIMENTS[sentimentKey] || '';
@@ -157,14 +152,14 @@ export async function createCheckin(body) {
   const dateStr = new Date().toLocaleDateString('en-AU', {
     day: 'numeric', month: 'short', year: 'numeric',
   });
-  const title = `Fortnightly check-in — ${area || 'General'} · ${dateStr}`;
+  const title = `AI & Automation check-in — ${area || 'General'} · ${dateStr}`;
 
   // Compose a single readable description from the sections the person filled in.
   const parts = [];
   if (sentiment) parts.push(`Overall this fortnight: ${sentiment}`);
-  if (working) parts.push(`✅ What's working well:\n${working}`);
-  if (notWorking) parts.push(`⚠️ What's not working / blockers:\n${notWorking}`);
-  if (improve) parts.push(`💡 Where we can improve / ideas:\n${improve}`);
+  if (working) parts.push(`🤖 How I can improve your AI systems:\n${working}`);
+  if (notWorking) parts.push(`🧱 Frictions / roadblocks to address:\n${notWorking}`);
+  if (improve) parts.push(`💡 AI & Automation ideas:\n${improve}`);
   if (anythingElse) parts.push(`📝 Anything else:\n${anythingElse}`);
   const description = clip(parts.join('\n\n'), 8000);
 
@@ -181,8 +176,8 @@ export async function createCheckin(body) {
       description || null,
       area || null,
       priority,
-      CHECKIN_SUBMITTER_EMAIL,
-      CHECKIN_SUBMITTER_NAME,
+      user.email || null,
+      user.name || null,
     ]
   );
   return toApi(rows[0]);

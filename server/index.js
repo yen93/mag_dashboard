@@ -1018,14 +1018,14 @@ tickets.post('/:id/update', async (req, res) => {
 
 app.use('/api/tickets', tickets);
 
-// Fortnightly Team Check-in form (AI & Automation > Team Check-in, public/checkin.html).
-// A signed-in, full-access team member submits the pulse-check form; we file it as an
-// ANONYMOUS `check_in` ticket on the same board — createCheckin() never records who the
-// JWT belongs to (req.user is intentionally ignored for attribution). requireAuth keeps
+// AI & Automation Team Check-in form (AI & Automation > Team Check-in, public/checkin.html).
+// A signed-in, full-access team member submits the pulse-check form; we file it as a
+// `check_in` ticket on the same board, ATTRIBUTED to the submitter — createCheckin()
+// stamps the verified JWT identity (req.user), never the request body. requireAuth keeps
 // it internal-team-only (restricted partner accounts are 403'd by requireFullAccess).
 app.post('/api/checkin', requireAuth, requireFullAccess, async (req, res) => {
   try {
-    const ticket = await createCheckin(req.body);
+    const ticket = await createCheckin(req.user, req.body);
     res.status(201).json({ ticket });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
