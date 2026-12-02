@@ -223,6 +223,89 @@
       border: 1px solid var(--border);
       color: var(--text-muted);
     }
+
+    /* Department badges + toggle pills — colour-coded per system */
+    .dept-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      letter-spacing: 0.3px;
+    }
+    .dept-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.9;
+    }
+    .dept-Sales, .dept-sales {
+      color: #2563eb;
+      background: color-mix(in srgb, #2563eb 12%, transparent);
+      border-color: color-mix(in srgb, #2563eb 30%, transparent);
+    }
+    .dept-Marketing, .dept-marketing {
+      color: #c026d3;
+      background: color-mix(in srgb, #c026d3 12%, transparent);
+      border-color: color-mix(in srgb, #c026d3 30%, transparent);
+    }
+    .dept-Operations, .dept-operations {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 30%, transparent);
+    }
+    .dept-General, .dept-general {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 30%, transparent);
+    }
+    .dept-pill.active {
+      color: #fff !important;
+      border-color: transparent !important;
+    }
+    .dept-sales.active { background: #2563eb !important; }
+    .dept-marketing.active { background: #c026d3 !important; }
+    .dept-operations.active { background: #0d9488 !important; }
+    .dept-general.active { background: #d97706 !important; }
+    .dept-count {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      margin-left: 2px;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
+    .dept-pill.active .dept-count {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* iMAG guide link */
+    .imag-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .imag-link:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
     .badge-runner {
       display: inline-block;
       font-size: 10px;
@@ -413,7 +496,8 @@
           </div>
         </div>
         <p class="header-desc">
-          Live monitoring of active n8n workflows triggered via webhooks and scheduled by Supabase pg_cron (1 webhook = 1 automation).
+          Live monitoring of active n8n workflows triggered via webhooks and scheduled by Supabase pg_cron (1 webhook = 1 automation) —
+          organised by department (Sales · Marketing · Operations · General). Each automation is tagged with the system it belongs to.
         </p>
       </div>
 
@@ -446,19 +530,27 @@
         </div>
       </div>
 
-      <!-- Filters & Search Toolbar -->
+      <!-- Department Toggle Row -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="deptFilters">
+          <button class="filter-btn dept-all active" data-dept="all" onclick="setDept('all', this)">All Departments</button>
+          <button class="filter-btn dept-pill dept-sales" data-dept="Sales" onclick="setDept('Sales', this)">Sales <span class="dept-count" id="deptCountSales">0</span></button>
+          <button class="filter-btn dept-pill dept-marketing" data-dept="Marketing" onclick="setDept('Marketing', this)">Marketing <span class="dept-count" id="deptCountMarketing">0</span></button>
+          <button class="filter-btn dept-pill dept-operations" data-dept="Operations" onclick="setDept('Operations', this)">Operations <span class="dept-count" id="deptCountOperations">0</span></button>
+          <button class="filter-btn dept-pill dept-general" data-dept="General" onclick="setDept('General', this)">General <span class="dept-count" id="deptCountGeneral">0</span></button>
+        </div>
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search automations, systems, workflows, webhooks, crons…" oninput="onSearch(this.value)" />
+        </div>
+      </div>
+
+      <!-- Status Filter Row -->
       <div class="filter-bar">
         <div class="filter-tabs" id="typeFilters">
           <button class="filter-btn active" data-filter="active" onclick="setFilter('type', 'active', this)">Active Only</button>
           <button class="filter-btn" data-filter="all" onclick="setFilter('type', 'all', this)">All Automations</button>
-          <button class="filter-btn" data-filter="Sales" onclick="setFilter('type', 'Sales', this)">Sales &amp; Outreach</button>
-          <button class="filter-btn" data-filter="Marketing" onclick="setFilter('type', 'Marketing', this)">Marketing &amp; Scrapers</button>
-          <button class="filter-btn" data-filter="Operations" onclick="setFilter('type', 'Operations', this)">Operations &amp; Notes</button>
           <button class="filter-btn" data-filter="inactive" onclick="setFilter('type', 'inactive', this)">Paused / Superseded</button>
-        </div>
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" class="search-input" placeholder="Search automations, workflows, webhooks, crons…" oninput="onSearch(this.value)" />
         </div>
       </div>
 
@@ -470,10 +562,10 @@
               <tr>
                 <th style="min-width:240px">Automation &amp; Workflow</th>
                 <th style="min-width:290px">Description (What It Is &amp; Does)</th>
-                <th style="min-width:190px">Schedule / Trigger</th>
+                <th style="min-width:180px">Schedule (PH Time)</th>
                 <th style="min-width:110px">Status</th>
-                <th style="min-width:320px">Last Run Notes (Success / Error Details)</th>
                 <th style="min-width:130px">Last Executed</th>
+                <th style="min-width:120px">iMAG</th>
                 <th style="width:50px; text-align:center">Info</th>
               </tr>
             </thead>
@@ -508,7 +600,51 @@
 
     var currentData = [];
     var activeTypeFilter = 'active';
+    var activeDeptFilter = 'all';
     var searchQuery = '';
+
+    var DEPTS = ['Sales', 'Marketing', 'Operations', 'General'];
+
+    // Normalize any catalog category to one of the 4 departments (fallback = General)
+    function deptOf(it) {
+      var c = (it && it.category) || '';
+      return DEPTS.indexOf(c) !== -1 ? c : 'General';
+    }
+
+    // Schedule column: PH-time only — strip the "(… UTC)" / "(cron: …)" notes,
+    // drop the cron line, and expand weekday ranges to "Daily Mon–Fri".
+    function formatSchedulePH(it) {
+      var s = (it && (it.cronHuman || it.scheduleDesc)) || '';
+      s = s.replace(/\s*\(cron:[^)]*\)/gi, '');
+      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');
+      s = s.replace(/Monday through Friday/gi, 'Daily Mon–Fri');
+      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s;
+    }
+
+    // iMAG guide links. Per-automation pages win; else the department/system guide.
+    // Sourced from the "AI & Automations iMAG Systems Created" sheet — automations
+    // without a published guide are left blank for now.
+    var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+    var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
+    var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
+    var IMAG_FN_PAGES = {
+      'n8n-insta-story-scraper': IMAG_INSTA,
+      'insta-story-scraper-log-to-sheet-and-notify-liv': IMAG_INSTA,
+      'n8n-soc-med-follow-up': IMAG_SOCIAL
+    };
+    var IMAG_DEPT_PAGES = {
+      // No per-department landing guides yet — left blank intentionally.
+    };
+
+    function imagLinkFor(it) {
+      var fnUrl = IMAG_FN_PAGES[it.slug];
+      var url = fnUrl || IMAG_DEPT_PAGES[deptOf(it)] || '';
+      if (!url) return '<span class="muted" style="font-size:12px">—</span>';
+      var label = fnUrl ? 'Guide ↗' : (deptOf(it) + ' guide ↗');
+      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
+    }
 
     // Formatter helpers
     function esc(s) {
@@ -603,6 +739,7 @@
           label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
 
+        updateDeptCounts();
         renderTable();
       }).catch(function (err) {
         if (refreshBtn) refreshBtn.disabled = false;
@@ -625,6 +762,23 @@
       renderTable();
     }
 
+    function setDept(value, btn) {
+      activeDeptFilter = value;
+      var btns = document.querySelectorAll('#deptFilters .filter-btn');
+      btns.forEach(function (b) { b.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      renderTable();
+    }
+
+    function updateDeptCounts() {
+      var counts = { Sales: 0, Marketing: 0, Operations: 0, General: 0 };
+      currentData.forEach(function (it) { counts[deptOf(it)]++; });
+      DEPTS.forEach(function (d) {
+        var el = document.getElementById('deptCount' + d);
+        if (el) el.textContent = counts[d];
+      });
+    }
+
     function onSearch(val) {
       searchQuery = (val || '').toLowerCase().trim();
       renderTable();
@@ -635,12 +789,12 @@
       if (!tbody) return;
 
       var filtered = currentData.filter(function (it) {
-        // Type filter
+        // Department filter
+        if (activeDeptFilter !== 'all' && deptOf(it) !== activeDeptFilter) return false;
+
+        // Status filter
         if (activeTypeFilter === 'active' && !it.active) return false;
         if (activeTypeFilter === 'inactive' && it.active) return false;
-        if (activeTypeFilter === 'Sales' && (it.category !== 'Sales' || !it.active)) return false;
-        if (activeTypeFilter === 'Marketing' && (it.category !== 'Marketing' || !it.active)) return false;
-        if (activeTypeFilter === 'Operations' && (it.category !== 'Operations' || !it.active)) return false;
 
         // Search query
         if (searchQuery) {
@@ -653,6 +807,7 @@
             (it.cronJobName || '') + ' ' +
             (it.description || '') + ' ' +
             (it.category || '') + ' ' +
+            deptOf(it) + ' ' +
             (it.lastRunNotes || '') + ' ' +
             (it.connectors || []).join(' ') + ' ' +
             (it.targetTables || []).join(' ')
@@ -676,7 +831,7 @@
         var nameCell = '<div class="fn-name-wrap">' +
           '<div class="fn-name">' + esc(it.name) + '</div>' +
           '<div class="fn-sub">' +
-            '<span class="badge-cat">' + esc(it.category || 'Automation') + '</span>' +
+            '<span class="dept-badge dept-' + esc(deptOf(it)) + '" title="Department / system">' + esc(deptOf(it)) + '</span>' +
             '<span class="badge-runner">n8n · ' + esc(it.workflowName) + '</span>' +
           '</div>' +
           '<div class="fn-slug">Node: ' + esc(it.webhookNodeName) + ' · ' + esc(it.webhookPath.slice(0, 8)) + '…</div>' +
@@ -697,23 +852,20 @@
 
         // Schedule cell
         var schedCell = '<div class="sched-cell">' +
-          '<div class="sched-desc">' + esc(it.cronHuman || it.scheduleDesc) + '</div>' +
-          '<div class="sched-cron">pg_cron: ' + esc(it.cronJobName) + ' (' + esc(it.cronExpression) + ')</div>' +
+          '<div class="sched-desc">' + esc(formatSchedulePH(it)) + '</div>' +
         '</div>';
 
         // Status pill
         var statusCell = renderStatusPill(it.status, it.statusLabel, it.active);
-
-        // Notes box
-        var notesCell = '<div class="notes-cell">' +
-          renderNotesBox(it.status, it.lastRunNotes, it.active) +
-        '</div>';
 
         // Last executed time
         var timeTitle = it.lastRunAt ? formatFullDate(it.lastRunAt) : 'No execution logged yet';
         var timeCell = '<div class="time-cell" title="' + esc(timeTitle) + '">' +
           esc(timeAgo(it.lastRunAt)) +
         '</div>';
+
+        // iMAG guide link
+        var imagCell = imagLinkFor(it);
 
         // Info button
         var actionCell = '<button class="icon-btn" style="padding:4px 8px; font-size:12px;" onclick="showDetail(' + i + ')" title="View technical details">ℹ️</button>';
@@ -723,8 +875,8 @@
           '<td>' + descCell + '</td>' +
           '<td>' + schedCell + '</td>' +
           '<td>' + statusCell + '</td>' +
-          '<td>' + notesCell + '</td>' +
           '<td>' + timeCell + '</td>' +
+          '<td>' + imagCell + '</td>' +
           '<td style="text-align:center">' + actionCell + '</td>' +
         '</tr>';
       }
@@ -742,6 +894,7 @@
 
       var modalHtml = '' +
         '<div><strong>Automation ID:</strong> <code>' + esc(it.id) + '</code></div>' +
+        '<div><strong>Department / System:</strong> <span class="dept-badge dept-' + esc(deptOf(it)) + '">' + esc(deptOf(it)) + '</span></div>' +
         '<div><strong>Parent Workflow:</strong> ' + esc(it.workflowName) + ' (ID: <code>' + esc(it.workflowId) + '</code>)</div>' +
         '<div><strong>Webhook Node:</strong> <code>' + esc(it.webhookNodeName) + '</code> (Path: <code>' + esc(it.webhookPath) + '</code>)</div>' +
         '<div><strong>Webhook URL:</strong> <code>' + esc(it.webhookUrl) + '</code></div>' +

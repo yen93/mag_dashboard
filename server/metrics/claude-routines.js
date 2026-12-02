@@ -74,7 +74,7 @@ export const ROUTINES_CATALOG = [
     slug: 'ga4-on-demand',
     routineId: 'trig_01DFkHgvzKJUDCNcHwM87gyS',
     runnerType: 'Claude Code Cloud Worker',
-    category: 'Analytics',
+    category: 'Marketing',
     active: true,
     description: 'Powers the dashboard GA4 Agent tab. Triggered on-demand via API endpoint (POST /api/ga4-agent/run). Atomically claims pending natural language analytics queries from public.ga4_agent_requests, executes scripts/ga4_routine.py in a secure cloud container using Google Ads & GA4 credentials, and stores markdown report analysis back in Supabase.',
     triggerType: 'API Call',

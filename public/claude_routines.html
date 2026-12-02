@@ -215,6 +215,89 @@
       border: 1px solid var(--border);
       color: var(--text-muted);
     }
+
+    /* Department badges + toggle pills — colour-coded per system */
+    .dept-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      letter-spacing: 0.3px;
+    }
+    .dept-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.9;
+    }
+    .dept-Sales, .dept-sales {
+      color: #2563eb;
+      background: color-mix(in srgb, #2563eb 12%, transparent);
+      border-color: color-mix(in srgb, #2563eb 30%, transparent);
+    }
+    .dept-Marketing, .dept-marketing {
+      color: #c026d3;
+      background: color-mix(in srgb, #c026d3 12%, transparent);
+      border-color: color-mix(in srgb, #c026d3 30%, transparent);
+    }
+    .dept-Operations, .dept-operations {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 30%, transparent);
+    }
+    .dept-General, .dept-general {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 30%, transparent);
+    }
+    .dept-pill.active {
+      color: #fff !important;
+      border-color: transparent !important;
+    }
+    .dept-sales.active { background: #2563eb !important; }
+    .dept-marketing.active { background: #c026d3 !important; }
+    .dept-operations.active { background: #0d9488 !important; }
+    .dept-general.active { background: #d97706 !important; }
+    .dept-count {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      margin-left: 2px;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
+    .dept-pill.active .dept-count {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* iMAG guide link */
+    .imag-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .imag-link:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
     .badge-runner {
       display: inline-block;
       font-size: 10px;
@@ -410,7 +493,8 @@
           </div>
         </div>
         <p class="header-desc">
-          Live monitoring of active Claude Code scheduled routines, cloud worker agents, API triggers, and MCP data pipelines.
+          Live monitoring of active Claude Code scheduled routines, cloud worker agents, API triggers, and MCP data pipelines —
+          organised by department (Sales · Marketing · Operations · General). Each routine is tagged with the system it belongs to.
         </p>
       </div>
 
@@ -443,7 +527,22 @@
         </div>
       </div>
 
-      <!-- Filters & Search Toolbar -->
+      <!-- Department Toggle Row -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="deptFilters">
+          <button class="filter-btn dept-all active" data-dept="all" onclick="setDept('all', this)">All Departments</button>
+          <button class="filter-btn dept-pill dept-sales" data-dept="Sales" onclick="setDept('Sales', this)">Sales <span class="dept-count" id="deptCountSales">0</span></button>
+          <button class="filter-btn dept-pill dept-marketing" data-dept="Marketing" onclick="setDept('Marketing', this)">Marketing <span class="dept-count" id="deptCountMarketing">0</span></button>
+          <button class="filter-btn dept-pill dept-operations" data-dept="Operations" onclick="setDept('Operations', this)">Operations <span class="dept-count" id="deptCountOperations">0</span></button>
+          <button class="filter-btn dept-pill dept-general" data-dept="General" onclick="setDept('General', this)">General <span class="dept-count" id="deptCountGeneral">0</span></button>
+        </div>
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search routines, systems, triggers, tools, tables…" oninput="onSearch(this.value)" />
+        </div>
+      </div>
+
+      <!-- Trigger-Type Filter Row -->
       <div class="filter-bar">
         <div class="filter-tabs" id="typeFilters">
           <button class="filter-btn active" data-filter="active" onclick="setFilter('type', 'active', this)">Active Only</button>
@@ -451,10 +550,6 @@
           <button class="filter-btn" data-filter="Scheduled" onclick="setFilter('type', 'Scheduled', this)">Scheduled Only</button>
           <button class="filter-btn" data-filter="API Call" onclick="setFilter('type', 'API Call', this)">API &amp; On-Demand</button>
           <button class="filter-btn" data-filter="retired" onclick="setFilter('type', 'retired', this)">Retired / Superseded</button>
-        </div>
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" class="search-input" placeholder="Search routines, triggers, tools, tables…" oninput="onSearch(this.value)" />
         </div>
       </div>
 
@@ -466,10 +561,10 @@
               <tr>
                 <th style="min-width:220px">Routine / Cloud Agent</th>
                 <th style="min-width:300px">Description (What It Is &amp; Does)</th>
-                <th style="min-width:180px">Schedule / Trigger</th>
+                <th style="min-width:170px">Schedule (PH Time)</th>
                 <th style="min-width:110px">Status</th>
-                <th style="min-width:320px">Last Run Notes (Success / Error Details)</th>
                 <th style="min-width:130px">Last Executed</th>
+                <th style="min-width:120px">iMAG</th>
                 <th style="width:50px; text-align:center">Info</th>
               </tr>
             </thead>
@@ -504,7 +599,47 @@
 
     var currentData = [];
     var activeTypeFilter = 'active';
+    var activeDeptFilter = 'all';
     var searchQuery = '';
+
+    var DEPTS = ['Sales', 'Marketing', 'Operations', 'General'];
+
+    // Normalize any catalog category to one of the 4 departments (fallback = General)
+    function deptOf(it) {
+      var c = (it && it.category) || '';
+      return DEPTS.indexOf(c) !== -1 ? c : 'General';
+    }
+
+    // Schedule column: PH-time only — strip the "(… UTC)" / "(cron: …)" notes,
+    // drop the cron line, and expand weekday ranges to "Daily Mon–Fri".
+    function formatSchedulePH(it) {
+      var s = (it && it.scheduleDesc) || '';
+      s = s.replace(/\s*\(cron:[^)]*\)/gi, '');
+      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');
+      s = s.replace(/Monday through Friday/gi, 'Daily Mon–Fri');
+      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s;
+    }
+
+    // iMAG guide links. Per-routine pages win; else the department/system guide.
+    // Sourced from the "AI & Automations iMAG Systems Created" sheet — routines
+    // without a published guide are left blank for now.
+    var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+    var IMAG_FN_PAGES = {
+      'roas-year-on-year-sync': IMAG_BASE + 'marketing/roas-dashboard-tab'
+    };
+    var IMAG_DEPT_PAGES = {
+      // No per-department landing guides yet — left blank intentionally.
+    };
+
+    function imagLinkFor(it) {
+      var fnUrl = IMAG_FN_PAGES[it.slug];
+      var url = fnUrl || IMAG_DEPT_PAGES[deptOf(it)] || '';
+      if (!url) return '<span class="muted" style="font-size:12px">—</span>';
+      var label = fnUrl ? 'Guide ↗' : (deptOf(it) + ' guide ↗');
+      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
+    }
 
     // Formatter helpers
     function esc(s) {
@@ -596,6 +731,7 @@
           label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
 
+        updateDeptCounts();
         renderTable();
       }).catch(function (err) {
         if (refreshBtn) refreshBtn.disabled = false;
@@ -618,6 +754,23 @@
       renderTable();
     }
 
+    function setDept(value, btn) {
+      activeDeptFilter = value;
+      var btns = document.querySelectorAll('#deptFilters .filter-btn');
+      btns.forEach(function (b) { b.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      renderTable();
+    }
+
+    function updateDeptCounts() {
+      var counts = { Sales: 0, Marketing: 0, Operations: 0, General: 0 };
+      currentData.forEach(function (it) { counts[deptOf(it)]++; });
+      DEPTS.forEach(function (d) {
+        var el = document.getElementById('deptCount' + d);
+        if (el) el.textContent = counts[d];
+      });
+    }
+
     function onSearch(val) {
       searchQuery = (val || '').toLowerCase().trim();
       renderTable();
@@ -628,6 +781,9 @@
       if (!tbody) return;
 
       var filtered = currentData.filter(function (it) {
+        // Department filter
+        if (activeDeptFilter !== 'all' && deptOf(it) !== activeDeptFilter) return false;
+
         // Type filter
         if (activeTypeFilter === 'active' && !it.active) return false;
         if (activeTypeFilter === 'Scheduled' && (it.triggerType !== 'Scheduled' || !it.active)) return false;
@@ -642,6 +798,7 @@
             (it.routineId || '') + ' ' +
             (it.description || '') + ' ' +
             (it.category || '') + ' ' +
+            deptOf(it) + ' ' +
             (it.runnerType || '') + ' ' +
             (it.scheduleDesc || '') + ' ' +
             (it.lastRunNotes || '') + ' ' +
@@ -677,7 +834,7 @@
               '</div>' +
               '<span class="fn-slug">' + esc(it.slug) + (it.routineId ? ' · ' + esc(it.routineId) : '') + '</span>' +
               '<div style="display:flex; align-items:center; gap:5px; margin-top:2px;">' +
-                '<span class="badge-cat">' + esc(it.category || 'General') + '</span>' +
+                '<span class="dept-badge dept-' + esc(deptOf(it)) + '" title="Department / system">' + esc(deptOf(it)) + '</span>' +
                 '<span class="badge-runner">' + esc(it.runnerType || 'Claude Routine') + '</span>' +
               '</div>' +
             '</div>' +
@@ -691,8 +848,7 @@
           '</td>' +
           '<td>' +
             '<div class="sched-cell">' +
-              '<div class="sched-desc">' + esc(it.scheduleDesc) + '</div>' +
-              (it.cronExpression ? '<div class="sched-cron">cron: ' + esc(it.cronExpression) + '</div>' : '<div class="sched-cron">mode: ' + esc(it.triggerType) + '</div>') +
+              '<div class="sched-desc">' + esc(formatSchedulePH(it)) + '</div>' +
               (it.model ? '<div class="sched-cron" style="color:var(--accent)">' + esc(it.model) + '</div>' : '') +
             '</div>' +
           '</td>' +
@@ -700,15 +856,13 @@
             renderStatusPill(it.status, it.statusLabel, it.active) +
           '</td>' +
           '<td>' +
-            '<div class="notes-cell">' +
-              renderNotesBox(it.status, it.lastRunNotes, it.active) +
-            '</div>' +
-          '</td>' +
-          '<td>' +
             '<div class="time-cell" title="' + esc(dateTip) + '">' +
               timeAgo(it.lastRunAt) +
               (it.lastRunAt ? '<div class="muted" style="font-size:11px">' + esc(dateTip.split(',')[0]) + '</div>' : '') +
             '</div>' +
+          '</td>' +
+          '<td>' +
+            imagLinkFor(it) +
           '</td>' +
           '<td style="text-align:center">' +
             '<button class="icon-btn" style="padding:4px 8px; font-size:11px" onclick="openModal(\'' + esc(it.id) + '\')">Details</button>' +
@@ -736,7 +890,7 @@
       body.innerHTML = '' +
         '<div><strong>Routine Name:</strong> ' + esc(item.name) + '</div>' +
         '<div><strong>Routine ID:</strong> <code>' + esc(item.routineId || 'None assigned') + '</code></div>' +
-        '<div><strong>Category:</strong> <span class="badge-cat">' + esc(item.category) + '</span> · <strong>Runner:</strong> <span class="badge-runner">' + esc(item.runnerType) + '</span></div>' +
+        '<div><strong>Department / System:</strong> <span class="dept-badge dept-' + esc(deptOf(item)) + '">' + esc(deptOf(item)) + '</span> · <strong>Runner:</strong> <span class="badge-runner">' + esc(item.runnerType) + '</span></div>' +
         '<div><strong>Description:</strong> ' + esc(item.description) + '</div>' +
         '<div><strong>Schedule &amp; Trigger:</strong> ' + esc(item.scheduleDesc) + (item.cronExpression ? ' (<code>' + esc(item.cronExpression) + '</code>)' : '') + '</div>' +
         '<div><strong>Model / Environment:</strong> ' + esc(item.model || 'Claude Code Cloud Agent') + '</div>' +

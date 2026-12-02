@@ -1,0 +1,6 @@
+## main task:
+- all updates done to builds_monitoring.html in this window, do all of it to other_tabs as well.
+
+**other_tabs:**
+1. claude_routines.html
+2. n8n_automations.html

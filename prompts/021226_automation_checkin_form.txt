@@ -1,0 +1,6 @@
+## main task: update checkin.html
+- change "Fortnightly Team Check-in" to "AI & Automation Team Check-in"
+- remove anonymity. add name field that is auto populated and cannot be edited (based on login).
+- change 1st question to "How can i improve your AI systems?"
+- change 2nd question to "Within your department, what frictions/roadblocks can I help address?"
+- change 3rd question to "Do you have any AI & Automation ideas that can help MAG & the team?"
