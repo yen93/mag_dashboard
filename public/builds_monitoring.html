@@ -216,6 +216,68 @@
       color: var(--text-muted);
     }
 
+    /* Department badges + toggle pills — colour-coded per system */
+    .dept-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      letter-spacing: 0.3px;
+    }
+    .dept-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.9;
+    }
+    .dept-Sales, .dept-sales {
+      color: #2563eb;
+      background: color-mix(in srgb, #2563eb 12%, transparent);
+      border-color: color-mix(in srgb, #2563eb 30%, transparent);
+    }
+    .dept-Marketing, .dept-marketing {
+      color: #c026d3;
+      background: color-mix(in srgb, #c026d3 12%, transparent);
+      border-color: color-mix(in srgb, #c026d3 30%, transparent);
+    }
+    .dept-Operations, .dept-operations {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 30%, transparent);
+    }
+    .dept-General, .dept-general {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 30%, transparent);
+    }
+    /* When a dept toggle pill is active, invert to a solid fill */
+    .dept-pill.active {
+      color: #fff !important;
+      border-color: transparent !important;
+    }
+    .dept-sales.active { background: #2563eb !important; }
+    .dept-marketing.active { background: #c026d3 !important; }
+    .dept-operations.active { background: #0d9488 !important; }
+    .dept-general.active { background: #d97706 !important; }
+    .dept-count {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      margin-left: 2px;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
+    .dept-pill.active .dept-count {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
     .desc-cell {
       max-width: 320px;
       line-height: 1.45;
@@ -384,7 +446,8 @@
           </div>
         </div>
         <p class="header-desc">
-          Live monitoring of active Supabase Edge Functions, pg_cron scheduled routines, webhooks, and sync pipelines.
+          Live monitoring of active Supabase Edge Functions, pg_cron scheduled routines, webhooks, and sync pipelines —
+          organised by department (Sales · Marketing · Operations · General). Each function is tagged with the system it belongs to.
         </p>
       </div>
 
@@ -417,17 +480,28 @@
         </div>
       </div>
 
-      <!-- Filters & Search Toolbar -->
+      <!-- Department Toggle Row -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="deptFilters">
+          <button class="filter-btn dept-all active" data-dept="all" onclick="setDept('all', this)">All Departments</button>
+          <button class="filter-btn dept-pill dept-sales" data-dept="Sales" onclick="setDept('Sales', this)">Sales <span class="dept-count" id="deptCountSales">0</span></button>
+          <button class="filter-btn dept-pill dept-marketing" data-dept="Marketing" onclick="setDept('Marketing', this)">Marketing <span class="dept-count" id="deptCountMarketing">0</span></button>
+          <button class="filter-btn dept-pill dept-operations" data-dept="Operations" onclick="setDept('Operations', this)">Operations <span class="dept-count" id="deptCountOperations">0</span></button>
+          <button class="filter-btn dept-pill dept-general" data-dept="General" onclick="setDept('General', this)">General <span class="dept-count" id="deptCountGeneral">0</span></button>
+        </div>
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search functions, systems, tables, notes…" oninput="onSearch(this.value)" />
+        </div>
+      </div>
+
+      <!-- Trigger-Type Filter Row -->
       <div class="filter-bar">
         <div class="filter-tabs" id="typeFilters">
           <button class="filter-btn active" data-filter="all" onclick="setFilter('type', 'all', this)">All Automations</button>
           <button class="filter-btn" data-filter="Scheduled" onclick="setFilter('type', 'Scheduled', this)">Scheduled Only</button>
           <button class="filter-btn" data-filter="Webhook" onclick="setFilter('type', 'Webhook', this)">Webhooks & On-Demand</button>
           <button class="filter-btn" data-filter="Issues" onclick="setFilter('type', 'Issues', this)">Warnings & Errors</button>
-        </div>
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" class="search-input" placeholder="Search functions, tables, notes…" oninput="onSearch(this.value)" />
         </div>
       </div>
 
@@ -477,7 +551,16 @@
 
     var currentData = [];
     var activeTypeFilter = 'all';
+    var activeDeptFilter = 'all';
     var searchQuery = '';
+
+    var DEPTS = ['Sales', 'Marketing', 'Operations', 'General'];
+
+    // Normalize any catalog category to one of the 4 departments (fallback = General)
+    function deptOf(it) {
+      var c = (it && it.category) || '';
+      return DEPTS.indexOf(c) !== -1 ? c : 'General';
+    }
 
     // Formatter helpers
     function esc(s) {
@@ -564,6 +647,7 @@
           label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
 
+        updateDeptCounts();
         renderTable();
       }).catch(function (err) {
         if (refreshBtn) refreshBtn.disabled = false;
@@ -586,6 +670,23 @@
       renderTable();
     }
 
+    function setDept(value, btn) {
+      activeDeptFilter = value;
+      var btns = document.querySelectorAll('#deptFilters .filter-btn');
+      btns.forEach(function (b) { b.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      renderTable();
+    }
+
+    function updateDeptCounts() {
+      var counts = { Sales: 0, Marketing: 0, Operations: 0, General: 0 };
+      currentData.forEach(function (it) { counts[deptOf(it)]++; });
+      DEPTS.forEach(function (d) {
+        var el = document.getElementById('deptCount' + d);
+        if (el) el.textContent = counts[d];
+      });
+    }
+
     function onSearch(val) {
       searchQuery = (val || '').toLowerCase().trim();
       renderTable();
@@ -596,6 +697,9 @@
       if (!tbody) return;
 
       var filtered = currentData.filter(function (it) {
+        // Department filter
+        if (activeDeptFilter !== 'all' && deptOf(it) !== activeDeptFilter) return false;
+
         // Type filter
         if (activeTypeFilter === 'Scheduled' && it.triggerType !== 'Scheduled') return false;
         if (activeTypeFilter === 'Webhook' && it.triggerType === 'Scheduled') return false;
@@ -608,6 +712,7 @@
             (it.slug || '') + ' ' +
             (it.description || '') + ' ' +
             (it.category || '') + ' ' +
+            deptOf(it) + ' ' +
             (it.scheduleDesc || '') + ' ' +
             (it.lastRunNotes || '') + ' ' +
             (it.targetTables || []).join(' ')
@@ -636,7 +741,7 @@
                 esc(it.name) +
               '</div>' +
               '<span class="fn-slug">' + esc(it.slug) + '</span>' +
-              '<div><span class="badge-cat">' + esc(it.category || 'General') + '</span></div>' +
+              '<div><span class="dept-badge dept-' + esc(deptOf(it)) + '" title="Department / system">' + esc(deptOf(it)) + '</span></div>' +
             '</div>' +
           '</td>' +
           '<td>' +
@@ -690,7 +795,7 @@
 
       body.innerHTML = '' +
         '<div><strong>Description:</strong> ' + esc(item.description) + '</div>' +
-        '<div><strong>Category:</strong> <span class="badge-cat">' + esc(item.category) + '</span> · <strong>Trigger:</strong> ' + esc(item.triggerType) + '</div>' +
+        '<div><strong>Department / System:</strong> <span class="dept-badge dept-' + esc(deptOf(item)) + '">' + esc(deptOf(item)) + '</span> · <strong>Trigger:</strong> ' + esc(item.triggerType) + '</div>' +
         '<div><strong>Schedule:</strong> ' + esc(item.scheduleDesc) + (item.cronExpression ? ' (<code>' + esc(item.cronExpression) + '</code>)' : '') + '</div>' +
         '<div><strong>Target Tables:</strong> ' + esc((item.targetTables || []).join(', ') || 'None') + '</div>' +
         '<div><strong>Source File:</strong> <code>' + esc(item.sourceFile || '—') + '</code></div>' +

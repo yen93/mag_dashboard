@@ -1,0 +1,4 @@
+## main task: update builds_monitoring.html
+- add "iMAG" column. this should contain the hyperlinked iMAG page of this edge function or the system it belongs to 
+- remove "last run notes" column
+- rename "Schedule/Trigger" to "Schedule (PH Time) column. and remove the "(TIME UTC)" and "cron: 0 2 * * *" details on each row in this column. and rows with "Mon–Fri" should be "Daily Mon–Fri"

@@ -1,0 +1,10 @@
+## main task: update builds_monitoring.html
+- populate the new edge functions
+- add dept_list toggles. the edge functions should then be organized based on the toggle/dept where they belong to.
+- each edge function should state which system it belongs to. 
+
+**dept_list:**
+1. sales
+2. marketing
+3. operations
+4. general
