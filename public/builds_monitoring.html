@@ -278,6 +278,28 @@
       background: rgba(255, 255, 255, 0.28);
     }
 
+    /* iMAG guide link */
+    .imag-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .imag-link:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
     .desc-cell {
       max-width: 320px;
       line-height: 1.45;
@@ -513,10 +535,10 @@
               <tr>
                 <th style="min-width:210px">Edge Function / Automation</th>
                 <th style="min-width:280px">Description (What It Is &amp; Does)</th>
-                <th style="min-width:180px">Schedule / Trigger</th>
+                <th style="min-width:170px">Schedule (PH Time)</th>
                 <th style="min-width:110px">Status</th>
-                <th style="min-width:320px">Last Run Notes (Success / Error Details)</th>
                 <th style="min-width:130px">Last Executed</th>
+                <th style="min-width:120px">iMAG</th>
                 <th style="width:50px; text-align:center">Info</th>
               </tr>
             </thead>
@@ -560,6 +582,56 @@
     function deptOf(it) {
       var c = (it && it.category) || '';
       return DEPTS.indexOf(c) !== -1 ? c : 'General';
+    }
+
+    // Schedule column: PH-time only — strip the "(… UTC)" note, drop the cron line,
+    // and expand "Mon–Fri" to "Daily Mon–Fri".
+    function formatSchedulePH(it) {
+      var s = (it && it.scheduleDesc) || '';
+      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');   // remove UTC parenthetical
+      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri'); // en-dash or hyphen
+      s = s.replace(/\s{2,}/g, ' ').trim();           // tidy any double spaces
+      return s;
+    }
+
+    // iMAG guide links. Per-function pages win; otherwise fall back to the
+    // department/system guide. Sourced from the "AI & Automations iMAG Systems
+    // Created" sheet — functions without a published guide are left blank for now.
+    var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+    var IMAG_EDUC_FOLLOWUPS = IMAG_BASE + 'sales/education-sector-follow-ups-1-to-3';
+    var IMAG_EDUC_WATCHERS = IMAG_BASE + 'sales/education-leads-gmail-label-watchers';
+    var IMAG_CALENDLY = IMAG_BASE + 'marketing/calendly-to-marketingiq-tracking-webhook';
+    var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
+    var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
+    var IMAG_FN_PAGES = {
+      'bing-ads-campaign-monthly-sync': IMAG_BASE + 'marketing/bing-ads-monthly-reporting-sync',
+      'calendly-source-sync': IMAG_CALENDLY,
+      'reconcile_calendly_booking_channels': IMAG_CALENDLY,
+      'sync-insta-stories': IMAG_INSTA,
+      'analyze-insta-stories': IMAG_INSTA,
+      'draft-james-reply': IMAG_BASE + 'general/mag-gmail-assistant-gw-add-on',
+      'discover-educ-orgs': IMAG_BASE + 'sales/education-sector-lead-finder',
+      'educ-auto-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-2': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-3': IMAG_EDUC_FOLLOWUPS,
+      'educ-send-followup-2': IMAG_EDUC_FOLLOWUPS,
+      'educ-send-followup-3': IMAG_EDUC_FOLLOWUPS,
+      'educ-bounced-threads-router': IMAG_EDUC_WATCHERS,
+      'unresponsive-educ-threads-router': IMAG_EDUC_WATCHERS,
+      'soc-med-lead-response-router': IMAG_SOCIAL,
+      'soc-med-bounced-threads-router': IMAG_SOCIAL
+    };
+    var IMAG_DEPT_PAGES = {
+      // No per-department landing guides yet — left blank intentionally.
+    };
+
+    function imagLinkFor(it) {
+      var fnUrl = IMAG_FN_PAGES[it.slug];
+      var url = fnUrl || IMAG_DEPT_PAGES[deptOf(it)] || '';
+      if (!url) return '<span class="muted" style="font-size:12px">—</span>';
+      var label = fnUrl ? 'Guide ↗' : (deptOf(it) + ' guide ↗');
+      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
     }
 
     // Formatter helpers
@@ -752,23 +824,20 @@
           '</td>' +
           '<td>' +
             '<div class="sched-cell">' +
-              '<div class="sched-desc">' + esc(it.scheduleDesc) + '</div>' +
-              (it.cronExpression ? '<div class="sched-cron">cron: ' + esc(it.cronExpression) + '</div>' : '<div class="sched-cron">mode: ' + esc(it.triggerType) + '</div>') +
+              '<div class="sched-desc">' + esc(formatSchedulePH(it)) + '</div>' +
             '</div>' +
           '</td>' +
           '<td>' +
             renderStatusPill(it.status, it.statusLabel) +
           '</td>' +
           '<td>' +
-            '<div class="notes-cell">' +
-              renderNotesBox(it.status, it.lastRunNotes) +
-            '</div>' +
-          '</td>' +
-          '<td>' +
             '<div class="time-cell" title="' + esc(dateTip) + '">' +
               timeAgo(it.lastRunAt) +
               (it.lastRunAt ? '<div class="muted" style="font-size:11px">' + esc(dateTip.split(',')[0]) + '</div>' : '') +
             '</div>' +
+          '</td>' +
+          '<td>' +
+            imagLinkFor(it) +
           '</td>' +
           '<td style="text-align:center">' +
             '<button class="icon-btn" style="padding:4px 8px; font-size:11px" onclick="openModal(\'' + esc(it.id) + '\')">Details</button>' +
