@@ -1,0 +1,6 @@
+## main task:
+- completely hide old_tabs from dashboard
+
+**old_tabs:**
+1. insta_leads.html
+2. alternate_leads.html
