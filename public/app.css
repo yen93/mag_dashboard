@@ -99,7 +99,8 @@ body {
    (top tab bar + any sub-nav / marketing sub-tab bar). Added to <body> by initPage. */
 .restricted-view .tabbar,
 .restricted-view .subnav,
-.restricted-view #marketingNav { display: none !important; }
+.restricted-view #marketingNav,
+.restricted-view #aiAutomationNav { display: none !important; }
 
 .content { padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -131,41 +132,42 @@ body {
   }
 }
 
-/* ---- Marketing sub-tabs (horizontal secondary tab bar) ----
-   Overrides the shared .subnav left-sidebar styling for #marketingNav ONLY
+/* ---- Marketing & AI & Automation sub-tabs (horizontal secondary tab bar) ----
+   Overrides the shared .subnav left-sidebar styling for #marketingNav and #aiAutomationNav
    (an id selector beats the .subnav class), so Sales & Operations keep their
-   left sidebars while Marketing gets a horizontal tab bar below the title.
-   The link list (primary tabs + "More" dropdown) is built by
-   renderMarketingSidebar() in app.js. */
-.marketing-layout { display: block; }   /* stack the nav on top of the content */
-#marketingNav {
+   left sidebars while Marketing and AI & Automation get a horizontal tab bar.
+   The link lists (primary tabs + "More" dropdown) are built by
+   renderMarketingSidebar() and renderAiAutomationSidebar() in app.js. */
+.marketing-layout, .ai-automation-layout { display: block; }   /* stack the nav on top of the content */
+#marketingNav, #aiAutomationNav {
   display: flex; flex-flow: row wrap; align-items: center; gap: 2px;
   width: 100%; max-width: 1200px; flex: none; align-self: auto;
   min-height: 0; position: static; overflow: visible;
   margin: 0 0 18px; padding: 0 24px;
   background: transparent; border: none; border-bottom: 1px solid var(--border);
 }
-#marketingNav .subtab {
+#aiAutomationNav { max-width: none; }
+#marketingNav .subtab, #aiAutomationNav .subtab {
   padding: 11px 15px 13px; color: var(--text-muted); font-size: 14px; font-weight: 600;
   text-decoration: none; background: none; border: none; border-bottom: 2px solid transparent;
   border-radius: 0; cursor: pointer; white-space: nowrap; font-family: inherit;
 }
-#marketingNav .subtab:hover { color: var(--text); }
-#marketingNav .subtab.active { color: var(--text); border-bottom-color: var(--accent); }
-#marketingNav .more-wrap { position: relative; }
-#marketingNav .more-btn::after { content: ' \25BE'; font-size: 11px; }
-#marketingNav .more-menu {
+#marketingNav .subtab:hover, #aiAutomationNav .subtab:hover { color: var(--text); }
+#marketingNav .subtab.active, #aiAutomationNav .subtab.active { color: var(--text); border-bottom-color: var(--accent); }
+#marketingNav .more-wrap, #aiAutomationNav .more-wrap { position: relative; }
+#marketingNav .more-btn::after, #aiAutomationNav .more-btn::after { content: ' \25BE'; font-size: 11px; }
+#marketingNav .more-menu, #aiAutomationNav .more-menu {
   position: absolute; top: 100%; left: 0; margin-top: 2px; min-width: 210px; z-index: 50;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px;
 }
-#marketingNav .more-menu[hidden] { display: none; }
-#marketingNav .more-item {
+#marketingNav .more-menu[hidden], #aiAutomationNav .more-menu[hidden] { display: none; }
+#marketingNav .more-item, #aiAutomationNav .more-item {
   padding: 9px 12px; border-radius: 7px; text-decoration: none; color: var(--text);
   font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-#marketingNav .more-item:hover { background: var(--surface-2); }
-#marketingNav .more-item.active { background: var(--accent-soft); color: var(--accent); }
+#marketingNav .more-item:hover, #aiAutomationNav .more-item:hover { background: var(--surface-2); }
+#marketingNav .more-item.active, #aiAutomationNav .more-item.active { background: var(--accent-soft); color: var(--accent); }
 
 /* Marketing head section (title + framing question + "layout only" badge).
    Shown above the sub-tab bar on the Marketing Overview and its sub-tab pages;
