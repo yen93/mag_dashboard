@@ -1,0 +1,48 @@
+# AI & AUTOMATION / Monitoring pages (builds_monitoring.html, claude_routines.html, n8n_automations.html)
+# Single source of truth for these three pages. Update here, not CLAUDE.md.
+
+Data sources (catalog + live telemetry), all under GET /api/operations/*:
+- DB Automations  -> server/metrics/db-automations.js  (AUTOMATIONS_CATALOG; joins cron.job / cron.job_run_details / net._http_response)
+- Claude Routines -> server/metrics/claude-routines.js (ROUTINES_CATALOG; telemetry from cache tables)
+- n8n             -> server/metrics/n8n-automations.js (N8N_AUTOMATIONS_CATALOG; n8n REST API + n8n project pg_cron)
+
+Shared UI (identical on all three pages, each page carries its own copy of the JS/CSS):
+- Department toggle row: All / Sales / Marketing / Operations / General, each with a live count. Combines with
+  the page's existing status/type filter row. deptOf(it) maps catalog `category` to one of the 4 depts
+  (unknown -> General). Colour-coded .dept-badge on every row and in the Details modal ("Department / System").
+- Columns: name | description | Schedule (PH Time) | Status | Last Executed | iMAG | Info.
+  "Last Run Notes" column was removed (still shown in the modal). formatSchedulePH() strips "(... UTC)" and
+  "(cron: ...)" text, drops the cron/pg_cron sub-line, and turns Mon-Fri / "Monday through Friday" into
+  "Daily Mon-Fri" (Claude Routines keeps its model sub-line).
+- iMAG column: IMAG_FN_PAGES (keyed by catalog `slug`) -> Google Site guide URL, falling back to
+  IMAG_DEPT_PAGES (empty on purpose). No match shows a dash. Source: the Google Sheet "AI & Automations iMAG
+  Systems Created" (sheet id 1iFU5O-jZolrbneGvTHcoiqB1w4fBCLhnQBDH-3VIabc). Add a guide = add a slug key.
+  Currently: DB Automations 17 slugs, Claude 1 (roas-year-on-year-sync), n8n 3 (insta scraper x2, soc-med follow-up).
+
+Category rules:
+- Valid categories are exactly Sales / Marketing / Operations / General. DB Automations "System" was renamed
+  General (xero-oauth-callback, renew-gmail-watch, monitoring-health-digest). Claude ga4-on-demand was
+  Analytics, now Marketing. Time Doctor (td-sync, td-sync-reminder) + fortnightly-checkin-email = General.
+- n8n recategorised 2026-12-03: every n8n automation is now Sales EXCEPT the one General entry
+  (n8n-get-all-ac-accounts "ActiveCampaign Accounts Caching"). The two paused AC Caching siblings
+  (n8n-get-all-ac-contacts, n8n-get-all-ac-deals) were deliberately left Sales, not General, with the
+  rest of the old Operations set. Result: n8n has NO Marketing or Operations rows anymore (29 Sales + 1
+  General). Also renamed n8n-linkedin-outbound-sales to "LinkedIn Leads Scraper" (was "LinkedIn Outbound
+  Sales & Proposal Generator"); id/slug/workflow unchanged.
+
+DB Automations catalog (62 entries as of 2026-12-02):
+- Added the previously missing live edge functions: GA4/Ads attribution chain (ga4-ads-leads-sync,
+  ga4-ac-custom-fields-sync, ac-google-ads-deals-sync = On-Demand, chained by contact-sources-sync;
+  ac-google-ads-yes-deals-sync, ac-new-contacts-src-sync, find-collaborators scheduled), education outreach
+  suite (discover-educ-orgs, educ-*-followup-*, educ-bounced/unresponsive routers), cold/social routers and
+  reply webhooks, referred-leads-chase-1, contact-enrichment, linkedin_comments_poc_enrichment, td-sync(+reminder),
+  fortnightly-checkin-email. Schedules were copied from the live cron.job table.
+- Deliberately excluded temp/probe/deprecated functions: ac-probe-tmp, xero-env-check, ga4-event-probe-tmp,
+  xero-google-ads-probe, bing-oauth-exchange, ac-bureau-deals-sync.
+- When a new edge function/cron is added, add a catalog entry (category = one of the 4 depts) and, if a guide
+  exists, an IMAG_FN_PAGES key on the page.
+
+Gotchas:
+- Cron commands for some functions embed a query-string auth token in the URL; never copy cron.job command
+  text into docs/chat history.
+- Needs a manual Cloud Run redeploy after changes (no app.js change, so no cache-bust bump).
