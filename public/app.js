@@ -421,6 +421,7 @@ function renderAiAutomationSidebar(active) {
   var el = document.getElementById('aiAutomationNav');
   if (!el) return;
   var items = [
+    ['mag-systems',     'MAG Systems',          'mag_systems.html'],
     ['builds',          'DB Automations',       'builds_monitoring.html'],
     ['claude-routines', 'Claude Code Routines', 'claude_routines.html'],
     ['n8n-automations', 'n8n Automations',      'n8n_automations.html'],

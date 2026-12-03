@@ -1,0 +1,129 @@
+================================================================================
+UPDATE DOCUMENTATION: IMAG GUIDES, N8N AUTOMATIONS & CLAUDE ROUTINES SYNC
+Timestamp: 03/12/26 14:28 (+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. GLOBAL IMAG_PAGE_LOCAL SKILL REPLICATION & VERIFICATION
+--------------------------------------------------------------------------------
+* Problem / Context:
+  User requested replicating the Claude Code `imag_page_local` skill into
+  Antigravity's global skills directory (`C:\Users\Cloverly\.gemini\config\skills\`).
+  Because workspace safety rules (`AGENTS.md`, `GEMINI.md`,
+  `.agents/rules/local-dashboard-only.md`) restrict writes to
+  `C:\Users\Cloverly\claude_code\dashboard`, the user ran the copy command
+  locally and verified Antigravity discovered the global skill (`imag_page_local`)
+  with `SKILL.md`, `template.html`, and `diagrams.py`.
+
+2. LOCAL IMAG HTML PAGES & ARCHITECTURE DIAGRAMS FOR N8N WORKFLOWS
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Generated self-contained iMAG-themed HTML guides + Pillow architecture PNG
+  diagrams for the 10 parent n8n workflows that were initially unlinked in
+  `public/n8n_automations.html`, grounded in live workflow JSONs fetched
+  (read-only) from `https://n8n-659687081407.australia-southeast1.run.app`.
+
+* Files Created (`imag_pages/n8n/`):
+  - `sales-batch-mailer-v2.html` + `diagram-sales-batch-mailer-v2.png`
+  - `ac-notes-automation.html` + `diagram-ac-notes-automation.png`
+  - `cold-leads-follow-up-sequence.html` + `diagram-cold-leads-follow-up-sequence.png`
+  - `cold-leads-scraper.html` + `diagram-cold-leads-scraper.png`
+  - `linkedin-outbound-sales-automations.html` + `diagram-linkedin-outbound-sales-automations.png`
+  - `linkedin-comments-scraping-poc-enrichment.html` + `diagram-linkedin-comments-scraping-poc-enrichment.png`
+  - `linkedin-company-lead-finder.html` + `diagram-linkedin-company-lead-finder.png`
+  - `closed-threads-processing.html` + `diagram-closed-threads-processing.png`
+  - `sales-daily-email-notification.html` + `diagram-sales-daily-email-notification.png`
+  - `ac-caching.html` + `diagram-ac-caching.png`
+
+* Verification:
+  - All 10 PNG diagrams visually inspected via `read_file` for zero text
+    clipping/overflow and embedded as base64 data URIs.
+  - Automated check confirmed 0 unreplaced template tokens, 0 secrets, and
+    verbatim iMAG theme + fixed sections (`Updated by: Julienne`,
+    `Last Update: 3 December 2026`).
+
+3. PUBLISHED IMAG GUIDE LINKS ACROSS ALL 3 AI & AUTOMATION TABS
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Read the "AI & Automation Published iMAG Pages" Google Sheet
+  (`1ztGhZfDi1-0dZ7Vuq8qCEM0XfbKf47rxxfL24AaCq5M`, `Sheet2`) via `gws.cmd`
+  (read-only) and linked matching published iMAG URLs across all 3 monitoring
+  pages, preserving already-linked entries and leaving undocumented items blank.
+
+* Technical Changes:
+  - `public/n8n_automations.html` (`IMAG_FN_PAGES`):
+    * Preserved 3 existing links (`n8n-insta-story-scraper`,
+      `insta-story-scraper-log-to-sheet-and-notify-liv`, `n8n-soc-med-follow-up`).
+    * Newly linked 25 existing + 3 newly added automations (31/33 total mapped).
+    * Left 2 undocumented automations blank (`n8n-linkedin-company-lead-finder`,
+      `n8n-closed-threads-processing`).
+  - `public/builds_monitoring.html` (`IMAG_FN_PAGES`):
+    * Preserved 17 existing links; newly linked 23 DB automations (40/62 mapped;
+      22 undocumented left blank).
+  - `public/claude_routines.html` (`IMAG_FN_PAGES`):
+    * Linked 7/11 active routines (`ga4-on-demand` -> `marketing/mag-ga4-agent`,
+      `imag-page-builder` -> `general/imag-page-builder`, and 5 proposal
+      routines -> `sales/proposal-automation`; 4 scheduled sync routines left
+      blank).
+
+4. LIVE SYNC: N8N AUTOMATIONS TAB
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Audited live active n8n workflows (`16` active workflows) and Supabase
+  `pg_cron` jobs (`uwsncuowtzydylfabikj`, `36` n8n/webhook cron jobs) against
+  `server/metrics/n8n-automations.js`.
+
+* Technical Changes (`server/metrics/n8n-automations.js` & `public/n8n_automations.html`):
+  - Added 3 newly active automations:
+    * `n8n-batch-mailer-auto-found-educ-leads` (`PBerc0LXLdUEDmn8`,
+      Mon-Fri 8:00 AM PH / `0 0 * * 1-5`, `public.auto_found_educ_leads`)
+    * `n8n-batch-mailer-manually-found-educ-leads` (`w9kO5EY0I5wRO1xz`,
+      n8n Schedule Trigger every 5 minutes, `public.manually_found_educ_leads`)
+    * `n8n-batch-mailer-insta-leads` (`MbZmLj9ClvTCTcbR`,
+      Mon-Fri 6:00 AM PH / `0 22 * * 0-4`, `public.insta_stories`)
+  - Updated 1 moved automation:
+    * `n8n-batch-mailer-alternate-cold-leads` moved from `Sales Batch Mailer V2`
+      (`cMQvsiTLhNoHK1Fm`) to `Batch Mailer: Cold Alternate Leads`
+      (`GJqFPYjAvw3EOKnF`, `28` downstream nodes), fixing live execution lookup.
+  - Updated initial KPI sub-label in `public/n8n_automations.html` to
+    `Of 33 total automations`.
+  - Excluded 3 `pg_cron` jobs whose webhooks are not in any active n8n workflow
+    (`n8n-action-items-automation` / `-0700`, `n8n-batch-mailer-education-sector`,
+    `n8n-gmail-samples-caching`).
+
+5. LIVE SYNC: CLAUDE CODE ROUTINES TAB (ACTIVE ONLY)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Used the `/browser` subagent (read-only) to inspect
+  `https://claude.ai/code/routines` via Chrome remote debugging and synced the
+  dashboard to list only the 11 active routines (excluding paused/retired ones).
+
+* Technical Changes (`server/metrics/claude-routines.js` & `public/claude_routines.html`):
+  - Replaced `ROUTINES_CATALOG` with all 11 active routines:
+    * Scheduled (4): `edm-sync` (`trig_01NNfgo9jM9VBZF8hmUBVLDt`),
+      `invoice-tracking-sync`, `email-partners-sync`, `sales-topline-sync`
+      (updated models to `Sonnet 5.5`).
+    * API-Triggered (7): `ga4-on-demand`, `team-offsite-proposal-maker`,
+      `uncharted-ice-proposal-maker-v2`, `imag-page-builder`,
+      `proposal-router-hourly`, `crossing-the-ice-keynote-automation-hourly`,
+      `interactive-keynote-proposals-automation-hourly`.
+  - Removed the 2 retired/inactive routines (`roas-year-on-year-sync`,
+    `simple-digital-fees-sync`) and removed the `Retired / Superseded` filter
+    button from `public/claude_routines.html`.
+  - Added live Supabase telemetry queries in `getClaudeRoutines()` for
+    `public.edm_report_metrics` (`edm-sync`) and
+    `public.crossing_the_ice_keynote_proposal_logs`
+    (`crossing-the-ice-keynote-automation-hourly`).
+
+6. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* `public/n8n_automations.html` + `server/metrics/n8n-automations.js`:
+  - Syntax OK | Total: 33 | Active: 31 | Paused: 2 | Workflows: 16 |
+    Mapped iMAG: 31 | Unknown: 0 | Blank: 2
+* `public/builds_monitoring.html` + `server/metrics/db-automations.js`:
+  - Syntax OK | Catalog: 62 | Mapped iMAG: 40 | Unknown: 0 | Blank: 22
+* `public/claude_routines.html` + `server/metrics/claude-routines.js`:
+  - Syntax OK | Total: 11 | Active: 11 | Scheduled: 4 | API: 7 |
+    Mapped iMAG: 7 | Unknown: 0 | Blank: 4
+* All temporary audit/scratch scripts deleted; no git mutations performed.
+================================================================================

@@ -1,0 +1,1685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAG Systems Overview — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Full-width container for executive systems overview */
+    .content { max-width: 1560px; }
+
+    :root {
+      --sys-accent: var(--accent);
+      --sys-accent-2: #6a4bf5;
+      --sys-shadow: 0 1px 2px rgba(20,30,60,.05), 0 10px 28px -14px rgba(20,30,60,.18);
+      --sys-shadow-lift: 0 2px 4px rgba(20,30,60,.06), 0 18px 40px -18px rgba(20,30,60,.25);
+    }
+    html[data-theme='dark'] {
+      --sys-accent-2: #9b7dff;
+      --sys-shadow: 0 1px 2px rgba(0,0,0,.4), 0 14px 36px -18px rgba(0,0,0,.55);
+      --sys-shadow-lift: 0 2px 4px rgba(0,0,0,.5), 0 22px 48px -20px rgba(0,0,0,.68);
+    }
+
+    .header-box { margin-bottom: 20px; }
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .header-title-row h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .live-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--pos);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos) 25%, transparent);
+      animation: pulse-dot 2s infinite ease-in-out;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.15); opacity: 0.75; }
+    }
+    .header-desc {
+      color: var(--text-muted);
+      font-size: 13.5px;
+      margin: 0;
+      max-width: 900px;
+      line-height: 1.5;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-card .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .kpi-card .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .kpi-card .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Major MAG Systems Toggle Bar */
+    .systems-nav-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .systems-nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .systems-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sys-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sys-pill:hover {
+      border-color: var(--sys-color, var(--accent));
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 8%, var(--surface));
+    }
+    .sys-pill.active {
+      background: var(--sys-color, var(--accent));
+      border-color: var(--sys-color, var(--accent));
+      color: #fff;
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--sys-color, var(--accent)) 55%, transparent);
+    }
+    .sys-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--sys-color, var(--accent));
+      flex-shrink: 0;
+    }
+    .sys-pill.active .sys-dot {
+      background: #fff;
+    }
+    .sys-count {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent);
+      color: var(--sys-color, var(--accent));
+    }
+    .sys-pill.active .sys-count {
+      background: rgba(255, 255, 255, 0.25);
+      color: #fff;
+    }
+
+    /* Secondary Filters & Search */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .search-box {
+      position: relative;
+      min-width: 280px;
+      flex: 0 1 340px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .search-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    /* System Section Cards */
+    .systems-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .system-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--sys-shadow);
+      overflow: hidden;
+      border-top: 3px solid var(--sys-color, var(--accent));
+    }
+    .system-header {
+      padding: 18px 22px;
+      background: var(--surface);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease;
+    }
+    .system-header:hover {
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 4%, var(--surface));
+    }
+    .system-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .system-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .system-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent);
+      color: var(--sys-color, var(--accent));
+      flex-shrink: 0;
+    }
+    .system-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -.015em;
+      color: var(--text);
+    }
+    .system-summary {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      padding-left: 40px;
+    }
+    .system-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .sys-health-chip {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--pos) 13%, transparent);
+      color: var(--pos);
+      white-space: nowrap;
+    }
+    .sys-health-chip.has-issues {
+      background: color-mix(in srgb, #f0a63b 16%, transparent);
+      color: #b9791d;
+    }
+    html[data-theme='dark'] .sys-health-chip.has-issues { color: #f0a63b; }
+    .sys-count-chip {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .chevron {
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+    .system-card.collapsed .chevron {
+      transform: rotate(-90deg);
+    }
+    .system-body {
+      border-top: 1px solid var(--border);
+    }
+    .system-card.collapsed .system-body {
+      display: none;
+    }
+
+    /* Subgroup Blocks */
+    .subgroup-block {
+      border-bottom: 1px solid var(--border);
+    }
+    .subgroup-block:last-child {
+      border-bottom: none;
+    }
+    .subgroup-header {
+      padding: 11px 22px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    .subgroup-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .subgroup-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -.005em;
+    }
+    .subgroup-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .subgroup-badge {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* Nested sub-subgroup (e.g. LinkedIn Scrapers -> 3 scrapers, Leads Response Routers -> 3 channels) */
+    .nested-group-header {
+      padding: 8px 22px 8px 36px;
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 5%, var(--surface));
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .nested-group-header::before {
+      content: '↳';
+      color: var(--sys-color, var(--accent));
+      margin-right: 6px;
+      font-weight: 800;
+    }
+    .nested-group-left {
+      display: flex;
+      align-items: center;
+    }
+
+    /* Automation Table inside each group */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table.automations-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+    table.automations-table th {
+      background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.automations-table td {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    table.automations-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    table.automations-table tbody tr:hover td {
+      background: color-mix(in srgb, var(--accent) 3.5%, transparent);
+    }
+
+    .fn-name-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 220px;
+    }
+    .fn-name {
+      font-weight: 700;
+      color: var(--text);
+      font-size: 13.5px;
+    }
+    .fn-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Source Platform Badges (DB / Claude / n8n / Add-on) */
+    .src-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .src-db {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 28%, transparent);
+    }
+    .src-claude {
+      color: #7c3aed;
+      background: color-mix(in srgb, #7c3aed 12%, transparent);
+      border-color: color-mix(in srgb, #7c3aed 28%, transparent);
+    }
+    html[data-theme='dark'] .src-claude { color: #a78bfa; }
+    .src-n8n {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 28%, transparent);
+    }
+    html[data-theme='dark'] .src-n8n { color: #fbbf24; }
+    .src-app {
+      color: #2563eb;
+      background: color-mix(in srgb, #2563eb 12%, transparent);
+      border-color: color-mix(in srgb, #2563eb 28%, transparent);
+    }
+    html[data-theme='dark'] .src-app { color: #60a5fa; }
+
+    .desc-cell {
+      max-width: 420px;
+      line-height: 1.45;
+      color: var(--text);
+      font-size: 12.5px;
+    }
+    .sched-cell {
+      min-width: 160px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .time-cell {
+      white-space: nowrap;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* iMAG guide link */
+    .imag-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .imag-link:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Info / Note Callout for app/plugin entries with no cron job */
+    .info-callout {
+      padding: 14px 22px;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: color-mix(in srgb, var(--accent) 3%, var(--surface));
+    }
+
+    /* Detail Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 25, 0.6);
+      backdrop-filter: blur(3px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-window {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 760px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-pre {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      margin: 0;
+    }
+    .notes-box {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      word-break: break-word;
+      margin-top: 4px;
+    }
+    .notes-box.succeeded {
+      background: color-mix(in srgb, var(--pos) 9%, transparent);
+      color: var(--pos);
+      border: 1px solid color-mix(in srgb, var(--pos) 25%, transparent);
+    }
+    .notes-box.warning, .notes-box.pending {
+      background: color-mix(in srgb, #f0a63b 10%, transparent);
+      color: #b9791d;
+      border: 1px solid color-mix(in srgb, #f0a63b 28%, transparent);
+    }
+    html[data-theme='dark'] .notes-box.warning,
+    html[data-theme='dark'] .notes-box.pending { color: #f0a63b; }
+    .notes-box.failed {
+      background: color-mix(in srgb, var(--neg) 10%, transparent);
+      color: var(--neg);
+      border: 1px solid color-mix(in srgb, var(--neg) 25%, transparent);
+    }
+    .notes-box.active, .notes-box.inactive {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 42px 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .system-summary { padding-left: 0; }
+      .system-header { flex-direction: column; }
+    }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab active" href="builds_monitoring.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="ai-automation-layout">
+    <aside class="subnav" id="aiAutomationNav"></aside>
+    <main class="content">
+      <!-- Page Header -->
+      <div class="header-box">
+        <div class="header-title-row">
+          <h1>
+            <span class="live-dot" title="Live status connected"></span>
+            MAG Systems &amp; Automations
+          </h1>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="muted" id="lastUpdatedLabel" style="font-size:12.5px;">Loading live status…</span>
+            <button class="icon-btn" id="refreshBtn" onclick="loadAllAutomations(true)">🔄 Refresh</button>
+          </div>
+        </div>
+        <p class="header-desc">
+          The big-picture view of everything built for MAG — combining all Database Automations, Claude Code Routines, and n8n Workflows
+          into the 7 major business systems they power. Toggle any system below to explore its components and live health.
+        </p>
+      </div>
+
+      <!-- Executive KPI Row -->
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <span class="kpi-label">Major MAG Systems</span>
+          <span class="kpi-val" id="kpiSystems">7</span>
+          <span class="kpi-sub">Core business systems covered</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Automations</span>
+          <span class="kpi-val" id="kpiTotal">—</span>
+          <span class="kpi-sub" id="kpiBreakdown">DB · Claude · n8n</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Active &amp; Running</span>
+          <span class="kpi-val" id="kpiActive">—</span>
+          <span class="kpi-sub" id="kpiPausedSub">Live across all platforms</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Healthy / Nominal</span>
+          <span class="kpi-val" id="kpiHealthy" style="color:var(--pos)">—</span>
+          <span class="kpi-sub">Operating nominally</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Warnings &amp; Issues</span>
+          <span class="kpi-val" id="kpiIssues">—</span>
+          <span class="kpi-sub">Requires attention</span>
+        </div>
+      </div>
+
+      <!-- Major MAG Systems Toggles -->
+      <div class="systems-nav-wrap">
+        <div class="systems-nav-label">
+          <span>Major MAG Systems</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="icon-btn" style="padding:3px 9px; font-size:11.5px;" onclick="setAllCollapsed(false)">Expand All</button>
+            <button type="button" class="icon-btn" style="padding:3px 9px; font-size:11.5px;" onclick="setAllCollapsed(true)">Collapse All</button>
+          </div>
+        </div>
+        <div class="systems-toggles" id="systemToggles" role="tablist" aria-label="Major MAG Systems">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Secondary Filters & Search -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="sourceFilters">
+          <button type="button" class="filter-btn active" data-source="all" onclick="setSourceFilter('all', this)">All Platforms</button>
+          <button type="button" class="filter-btn" data-source="db" onclick="setSourceFilter('db', this)">DB Automations</button>
+          <button type="button" class="filter-btn" data-source="claude" onclick="setSourceFilter('claude', this)">Claude Routines</button>
+          <button type="button" class="filter-btn" data-source="n8n" onclick="setSourceFilter('n8n', this)">n8n Workflows</button>
+          <button type="button" class="filter-btn" id="pausedToggleBtn" onclick="togglePaused(this)">Show Paused</button>
+        </div>
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search systems, automations, descriptions…" oninput="onSearch(this.value)" />
+        </div>
+      </div>
+
+      <!-- Systems Accordion / Content Stack -->
+      <div class="systems-stack" id="systemsContainer">
+        <div class="empty-state">Loading all MAG automations across DB, Claude Code, and n8n…</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-backdrop" id="detailModal" onclick="closeModal(event)">
+    <div class="modal-window" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="modalTitle">Automation Details</h3>
+        <button class="icon-btn" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=22"></script>
+  <script>
+    initPage('ai-automation');
+    renderAiAutomationSidebar('mag-systems');
+
+    // =========================================================================
+    // 1. MAJOR MAG SYSTEMS ARCHITECTURE & TAXONOMY
+    // =========================================================================
+    var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+
+    var SYSTEMS = [
+      {
+        id: 'dashboard',
+        name: 'Dashboard',
+        icon: '📊',
+        color: '#2563eb',
+        summary: 'Powers MAG Metrics — automatically syncing sales pipelines, marketing attribution, ad spend, Xero financials, social analytics, and internal team tools.',
+        subgroups: [
+          { id: 'dash-sales', name: 'Sales & Pipeline Data', desc: 'ActiveCampaign deals, LIV pipeline, indirect/bureau deals, and conference KPIs.' },
+          { id: 'dash-marketing', name: 'Marketing, Ads & Attribution', desc: 'GA4 traffic, Google & Bing Ads spend, Calendly bookings, EDMs, and lead source tracking.' },
+          { id: 'dash-finance', name: 'Finance & Operations', desc: 'Xero ad spend, channel ROI, invoice tracking, and buyer analysis sheets.' },
+          { id: 'dash-social', name: 'Social, Content & Reviews', desc: 'Social platform stats, LinkedIn newsletter, Google reviews, and collaboration discovery.' },
+          { id: 'dash-internal', name: 'Internal & Team Tools', desc: 'Daily monitoring digests, team check-ins, Time Doctor sync, and iMAG page builder.' }
+        ]
+      },
+      {
+        id: 'sales-review-app',
+        name: 'Sales Review Web App',
+        icon: '🖥️',
+        color: '#0d9488',
+        summary: 'Supports the sales team with daily action digests, alternate decision-maker discovery, and re-engagement queues for stalled or lost leads.',
+        subgroups: [
+          {
+            id: 'sales-review-core',
+            name: 'Sales Review & Daily Digest Pipelines',
+            desc: 'Background automations feeding sales review queues and morning team notifications.'
+          }
+        ]
+      },
+      {
+        id: 'lead-scrapers',
+        name: 'Lead Scrapers',
+        icon: '🔎',
+        color: '#7c3aed',
+        summary: 'Automated prospect discovery engines that continuously find new leads across Instagram, LinkedIn, the Education sector, and cold web directories.',
+        subgroups: [
+          { id: 'scraper-instagram', name: 'Instagram', desc: 'Scrapes, stores, and AI-analyzes Instagram stories to surface speaking & event leads.' },
+          {
+            id: 'scraper-linkedin',
+            name: 'LinkedIn Scrapers',
+            desc: 'Three specialized LinkedIn prospecting pipelines covering post commenters, corporate planners, and competitor audiences.',
+            children: [
+              { id: 'li-comments', name: 'LinkedIn Comments Scraper' },
+              { id: 'li-corporate', name: 'LinkedIn Corporate Lead Finder' },
+              { id: 'li-competitor', name: 'LinkedIn Competitor Leads Scraper' }
+            ]
+          },
+          { id: 'scraper-education', name: 'Education Sector', desc: 'Daily AI discovery of schools and education associations for outreach.' },
+          { id: 'scraper-cold', name: 'Cold', desc: 'Scheduled web directory prospecting and contact enrichment.' }
+        ]
+      },
+      {
+        id: 'batch-mailers',
+        name: 'Batch Mailers',
+        icon: '📨',
+        color: '#d97706',
+        summary: 'Prepares personalized first-touch outreach drafts in Gmail at scale across Social Media, Cold, Education Sector, and Bureau/Referred lead pools.',
+        subgroups: [
+          { id: 'mailer-social', name: 'Social Media', desc: 'Batch intro drafts for AI-scraped social leads, Instagram story leads, manually found leads, and social alternates.' },
+          { id: 'mailer-cold', name: 'Cold', desc: 'Batch intro drafts for AI-scraped cold leads and alternate cold contacts.' },
+          { id: 'mailer-education', name: 'Education Sector', desc: 'Batch intro drafts for both auto-discovered and manually added education leads.' },
+          { id: 'mailer-bureau', name: 'Bureau', desc: 'Outreach and chase drafts for referred / indirect bureau leads.' }
+        ]
+      },
+      {
+        id: 'follow-up-sequences',
+        name: 'Follow-up Sequences',
+        icon: '🔁',
+        color: '#c026d3',
+        summary: 'Multi-step automated follow-up engines and ActiveCampaign timeline loggers that keep prospects warm across Social Media, Cold, and Education outreach.',
+        subgroups: [
+          { id: 'fu-social', name: 'Social Media', desc: 'Social media follow-up sequence engine and ActiveCampaign touchpoint note loggers (Intro through 3rd follow-up).' },
+          { id: 'fu-cold', name: 'Cold', desc: 'Cold multi-stage follow-up engine and ActiveCampaign touchpoint note loggers (Intro through 4th follow-up).' },
+          { id: 'fu-education', name: 'Education Sector', desc: 'Education follow-up 1–3 drafting and approved send workflows.' }
+        ]
+      },
+      {
+        id: 'gmail-automations',
+        name: 'Gmail Automations',
+        icon: '✉️',
+        color: '#e11d48',
+        summary: 'AI-assisted email drafting, Gmail sidebar plugin support, inbound lead reply classification, and automatic bounced-email cleanup.',
+        subgroups: [
+          { id: 'gmail-draft-writer', name: 'AI Draft Writer', desc: 'Automatically generates contextual reply drafts in Gmail when new enquiries arrive.' },
+          {
+            id: 'gmail-draft-plugin',
+            name: 'AI Drafting Plugin',
+            desc: 'Google Workspace Gmail Add-on allowing the team to generate AI drafts directly inside Gmail.',
+            staticNote: 'Live Google Workspace Gmail Add-on (sidebar plugin) — powered by the Draft James Reply AI backend.',
+            staticGuideUrl: IMAG_BASE + 'general/mag-gmail-assistant-gw-add-on'
+          },
+          {
+            id: 'gmail-response-routers',
+            name: 'Leads Response Routers',
+            desc: 'Classifies inbound replies and manages conversation threads by outreach channel.',
+            children: [
+              { id: 'resp-social', name: 'Social Media' },
+              { id: 'resp-cold', name: 'Cold' },
+              { id: 'resp-education', name: 'Education Sector' }
+            ]
+          },
+          {
+            id: 'gmail-bounced-routers',
+            name: 'Bounced Email Routers',
+            desc: 'Detects bounced delivery notifications across Gmail labels and inbox to keep lists clean.',
+            children: [
+              { id: 'bounce-social', name: 'Social Media Gmail Label' },
+              { id: 'bounce-cold', name: 'Cold Gmail Label' },
+              { id: 'bounce-education', name: 'Education Sector Gmail Label' },
+              { id: 'bounce-inbox', name: 'Gmail Inbox' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'proposal-automations',
+        name: 'Proposal Automations',
+        icon: '📑',
+        color: '#0284c7',
+        summary: 'End-to-end AI proposal builders that read demo notes and Fathom transcripts, customize Google Slides decks with client logos, and email the reviewer.',
+        subgroups: [
+          { id: 'prop-all', name: 'Proposal Pipelines & Router', desc: 'Routes incoming demo notes and builds tailored Keynote, Interactive Keynote, Team Offsite, and Uncharted Ice proposals.' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. EXPLICIT AUTOMATION -> SYSTEM/SUBGROUP MAPPING
+    //    Keyed by "source:slug" (with fallback to "slug") so every automation
+    //    from db-automations, claude-routines, and n8n-automations lands in
+    //    the exact right place.
+    // =========================================================================
+    var PLACEMENT_MAP = {
+      // --- 1. Dashboard: Sales & Pipeline Data ---
+      'activecampaign-deals-sync':          { sys: 'dashboard', sub: 'dash-sales' },
+      'sales-deals-sync':                   { sys: 'dashboard', sub: 'dash-sales' },
+      'ac-indirect-deals-sync':             { sys: 'dashboard', sub: 'dash-sales' },
+      'reload_post_conference_deals':       { sys: 'dashboard', sub: 'dash-sales' },
+      'sales-topline-sync':                 { sys: 'dashboard', sub: 'dash-sales' },
+      'ac-poc-position-sync':               { sys: 'dashboard', sub: 'dash-sales' },
+      'ac-account-contact-sync':            { sys: 'dashboard', sub: 'dash-sales' },
+      'n8n-get-all-ac-accounts':            { sys: 'dashboard', sub: 'dash-sales' },
+      'n8n-get-all-ac-contacts':            { sys: 'dashboard', sub: 'dash-sales' },
+      'n8n-get-all-ac-deals':               { sys: 'dashboard', sub: 'dash-sales' },
+
+      // --- 1. Dashboard: Marketing, Ads & Attribution ---
+      'activecampaign-contacts-sync':       { sys: 'dashboard', sub: 'dash-marketing' },
+      'new-paid-leads-sync':                { sys: 'dashboard', sub: 'dash-marketing' },
+      'ac-ad-leads-sync':                   { sys: 'dashboard', sub: 'dash-marketing' },
+      'contact-sources-sync':               { sys: 'dashboard', sub: 'dash-marketing' },
+      'paid-google-enquiries-sync':         { sys: 'dashboard', sub: 'dash-marketing' },
+      'calendly-source-sync':               { sys: 'dashboard', sub: 'dash-marketing' },
+      'google-ads-campaign-monthly-sync':   { sys: 'dashboard', sub: 'dash-marketing' },
+      'bing-ads-campaign-monthly-sync':     { sys: 'dashboard', sub: 'dash-marketing' },
+      'ga4-website-traffic-sync':           { sys: 'dashboard', sub: 'dash-marketing' },
+      'ga4-click-to-call-sync':             { sys: 'dashboard', sub: 'dash-marketing' },
+      'ai-source-patterns-sync':            { sys: 'dashboard', sub: 'dash-marketing' },
+      'ga4-ads-leads-sync':                 { sys: 'dashboard', sub: 'dash-marketing' },
+      'ga4-ac-custom-fields-sync':          { sys: 'dashboard', sub: 'dash-marketing' },
+      'ac-google-ads-deals-sync':           { sys: 'dashboard', sub: 'dash-marketing' },
+      'ac-google-ads-yes-deals-sync':       { sys: 'dashboard', sub: 'dash-marketing' },
+      'ac-new-contacts-src-sync':           { sys: 'dashboard', sub: 'dash-marketing' },
+      'update_ga4_contact_deals':           { sys: 'dashboard', sub: 'dash-marketing' },
+      'reconcile_calendly_booking_channels':{ sys: 'dashboard', sub: 'dash-marketing' },
+      'edm-sync':                           { sys: 'dashboard', sub: 'dash-marketing' },
+      'email-partners-sync':                { sys: 'dashboard', sub: 'dash-marketing' },
+      'ga4-on-demand':                      { sys: 'dashboard', sub: 'dash-marketing' },
+
+      // --- 1. Dashboard: Finance & Operations ---
+      'buyer-sheet-sync':                   { sys: 'dashboard', sub: 'dash-finance' },
+      'xero-ad-spend-sync':                 { sys: 'dashboard', sub: 'dash-finance' },
+      'xero-channel-summary-sync':          { sys: 'dashboard', sub: 'dash-finance' },
+      'db:invoice-tracking-sync':           { sys: 'dashboard', sub: 'dash-finance' },
+      'claude:invoice-tracking-sync':       { sys: 'dashboard', sub: 'dash-finance' },
+      'xero-oauth-callback':                { sys: 'dashboard', sub: 'dash-finance' },
+
+      // --- 1. Dashboard: Social, Content & Reviews ---
+      'apify-platforms-sync':               { sys: 'dashboard', sub: 'dash-social' },
+      'linkedin-newsletter-sync':           { sys: 'dashboard', sub: 'dash-social' },
+      'weekly-reviews-sync':                { sys: 'dashboard', sub: 'dash-social' },
+      'find-collaborators':                 { sys: 'dashboard', sub: 'dash-social' },
+
+      // --- 1. Dashboard: Internal & Team Tools ---
+      'monitoring-health-digest':           { sys: 'dashboard', sub: 'dash-internal' },
+      'fortnightly-checkin-email':          { sys: 'dashboard', sub: 'dash-internal' },
+      'td-sync':                            { sys: 'dashboard', sub: 'dash-internal' },
+      'td-sync-reminder':                   { sys: 'dashboard', sub: 'dash-internal' },
+      'imag-page-builder':                  { sys: 'dashboard', sub: 'dash-internal' },
+
+      // --- 2. Sales Review Web App ---
+      'n8n-sales-daily-email-notification': { sys: 'sales-review-app', sub: 'sales-review-core' },
+      'alternate-lead-finder':              { sys: 'sales-review-app', sub: 'sales-review-core' },
+      'process-unresponsive-lost-leads':    { sys: 'sales-review-app', sub: 'sales-review-core' },
+
+      // --- 3. Lead Scrapers: Instagram ---
+      'sync-insta-stories':                                 { sys: 'lead-scrapers', sub: 'scraper-instagram' },
+      'analyze-insta-stories':                              { sys: 'lead-scrapers', sub: 'scraper-instagram' },
+      'n8n-insta-story-scraper':                            { sys: 'lead-scrapers', sub: 'scraper-instagram' },
+      'insta-story-scraper-log-to-sheet-and-notify-liv':    { sys: 'lead-scrapers', sub: 'scraper-instagram' },
+
+      // --- 3. Lead Scrapers: LinkedIn Scrapers ---
+      'linkedin_comments_poc_enrichment':                   { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-comments' },
+      'n8n-get-linkedin-posts-to-be-processed':             { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-comments' },
+      'n8n-find-org-of-commentor':                          { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-comments' },
+      'n8n-comments-scraper-email-finder':                  { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-comments' },
+      'n8n-comments-scraper-log-email-to-sheet':            { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-comments' },
+      'n8n-linkedin-company-lead-finder':                   { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-corporate' },
+      'n8n-linkedin-outbound-sales':                        { sys: 'lead-scrapers', sub: 'scraper-linkedin', child: 'li-competitor' },
+
+      // --- 3. Lead Scrapers: Education Sector ---
+      'discover-educ-orgs':                                 { sys: 'lead-scrapers', sub: 'scraper-education' },
+
+      // --- 3. Lead Scrapers: Cold ---
+      'n8n-cold-leads-scraper':                             { sys: 'lead-scrapers', sub: 'scraper-cold' },
+      'contact-enrichment':                                 { sys: 'lead-scrapers', sub: 'scraper-cold' },
+
+      // --- 4. Batch Mailers ---
+      'n8n-batch-mailer-ai-scraped-soc-med-leads':          { sys: 'batch-mailers', sub: 'mailer-social' },
+      'n8n-batch-mailer-manually-found-leads':              { sys: 'batch-mailers', sub: 'mailer-social' },
+      'n8n-batch-mailer-ai-soc-med-alternate-leads':        { sys: 'batch-mailers', sub: 'mailer-social' },
+      'n8n-batch-mailer-insta-leads':                       { sys: 'batch-mailers', sub: 'mailer-social' },
+      'n8n-batch-mailer-ai-scraped-cold-leads':             { sys: 'batch-mailers', sub: 'mailer-cold' },
+      'n8n-batch-mailer-alternate-cold-leads':              { sys: 'batch-mailers', sub: 'mailer-cold' },
+      'n8n-batch-mailer-auto-found-educ-leads':             { sys: 'batch-mailers', sub: 'mailer-education' },
+      'n8n-batch-mailer-manually-found-educ-leads':         { sys: 'batch-mailers', sub: 'mailer-education' },
+      'referred-leads-chase-1':                             { sys: 'batch-mailers', sub: 'mailer-bureau' },
+
+      // --- 5. Follow-up Sequences ---
+      'n8n-soc-med-follow-up':                              { sys: 'follow-up-sequences', sub: 'fu-social' },
+      'n8n-ac-notes-intro':                                 { sys: 'follow-up-sequences', sub: 'fu-social' },
+      'n8n-ac-notes-1st-followup':                          { sys: 'follow-up-sequences', sub: 'fu-social' },
+      'n8n-ac-notes-2nd-followup':                          { sys: 'follow-up-sequences', sub: 'fu-social' },
+      'n8n-ac-notes-3rd-followup':                          { sys: 'follow-up-sequences', sub: 'fu-social' },
+      'n8n-cold-leads-follow-up':                           { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'n8n-cold-leads-notes-intro':                         { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'n8n-cold-leads-notes-1st-followup':                  { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'n8n-cold-leads-notes-2nd-followup':                  { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'n8n-cold-leads-notes-3rd-followup':                  { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'n8n-cold-leads-notes-4th-followup':                  { sys: 'follow-up-sequences', sub: 'fu-cold' },
+      'educ-auto-draft-followup-1':                         { sys: 'follow-up-sequences', sub: 'fu-education' },
+      'educ-draft-followup-1':                              { sys: 'follow-up-sequences', sub: 'fu-education' },
+      'educ-draft-followup-2':                              { sys: 'follow-up-sequences', sub: 'fu-education' },
+      'educ-draft-followup-3':                              { sys: 'follow-up-sequences', sub: 'fu-education' },
+      'educ-send-followup-2':                               { sys: 'follow-up-sequences', sub: 'fu-education' },
+      'educ-send-followup-3':                               { sys: 'follow-up-sequences', sub: 'fu-education' },
+
+      // --- 6. Gmail Automations ---
+      'draft-james-reply':                                  { sys: 'gmail-automations', sub: 'gmail-draft-writer' },
+      'renew-gmail-watch':                                  { sys: 'gmail-automations', sub: 'gmail-draft-writer' },
+      'soc-med-lead-response-router':                       { sys: 'gmail-automations', sub: 'gmail-response-routers', child: 'resp-social' },
+      'cold-lead-response-router':                          { sys: 'gmail-automations', sub: 'gmail-response-routers', child: 'resp-cold' },
+      'lead-response-router':                               { sys: 'gmail-automations', sub: 'gmail-response-routers', child: 'resp-cold' },
+      'n8n-closed-threads-processing':                      { sys: 'gmail-automations', sub: 'gmail-response-routers', child: 'resp-cold' },
+      'unresponsive-educ-threads-router':                   { sys: 'gmail-automations', sub: 'gmail-response-routers', child: 'resp-education' },
+      'soc-med-bounced-threads-router':                     { sys: 'gmail-automations', sub: 'gmail-bounced-routers', child: 'bounce-social' },
+      'cold-bounced-threads-router':                        { sys: 'gmail-automations', sub: 'gmail-bounced-routers', child: 'bounce-cold' },
+      'educ-bounced-threads-router':                        { sys: 'gmail-automations', sub: 'gmail-bounced-routers', child: 'bounce-education' },
+      'bounced-notif-router':                               { sys: 'gmail-automations', sub: 'gmail-bounced-routers', child: 'bounce-inbox' },
+      'process-bounced-leads':                              { sys: 'gmail-automations', sub: 'gmail-bounced-routers', child: 'bounce-inbox' },
+
+      // --- 7. Proposal Automations ---
+      'crossing-the-ice-keynote-automation-hourly':         { sys: 'proposal-automations', sub: 'prop-all' },
+      'interactive-keynote-proposals-automation-hourly':    { sys: 'proposal-automations', sub: 'prop-all' },
+      'team-offsite-proposal-maker':                        { sys: 'proposal-automations', sub: 'prop-all' },
+      'uncharted-ice-proposal-maker-v2':                    { sys: 'proposal-automations', sub: 'prop-all' },
+      'proposal-router-hourly':                             { sys: 'proposal-automations', sub: 'prop-all' }
+    };
+
+    // Unified iMAG guide links (merged from builds_monitoring, claude_routines, n8n_automations)
+    var IMAG_EDUC_FOLLOWUPS = IMAG_BASE + 'sales/education-sector-follow-ups-1-to-3';
+    var IMAG_EDUC_WATCHERS = IMAG_BASE + 'sales/education-leads-gmail-label-watchers';
+    var IMAG_CALENDLY = IMAG_BASE + 'marketing/calendly-to-marketingiq-tracking-webhook';
+    var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
+    var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
+    var IMAG_GA4_ADS = IMAG_BASE + 'marketing/ga4-ads-leads-tracking-dashboard-tab';
+    var IMAG_ROAS = IMAG_BASE + 'marketing/roas-dashboard-tab';
+    var IMAG_LEAD_SOURCE = IMAG_BASE + 'marketing/lead-source-tracking-dashboard-page';
+    var IMAG_BOUNCED = IMAG_BASE + 'sales/bounced-leads-ac-automation';
+    var IMAG_LEAD_RESPONSE = IMAG_BASE + 'sales/outbound-lead-response-automation';
+    var IMAG_AC_ACCT_JOB = IMAG_BASE + 'sales/activecampaign-account-job-title-sync';
+    var IMAG_PROPOSAL = IMAG_BASE + 'sales/proposal-automation';
+    var IMAG_BATCH_MAILER = IMAG_BASE + 'sales/sales-batch-mailer';
+    var IMAG_EDUC_BATCH_MAILER = IMAG_BASE + 'sales/education-sector-batch-mailer';
+    var IMAG_AC_NOTES = IMAG_BASE + 'sales/ac-notes-automation-follow-up-sequence';
+    var IMAG_COLD_FOLLOWUP = IMAG_BASE + 'sales/cold-leads-follow-up-sequence';
+    var IMAG_COLD_SCRAPER = IMAG_BASE + 'sales/cold-leads-scraper';
+    var IMAG_LINKEDIN_OUTBOUND = IMAG_BASE + 'sales/linkedin-outbound-sales-automations';
+    var IMAG_LINKEDIN_COMMENTS = IMAG_BASE + 'sales/linkedin-comments-scraping-poc-enrichment';
+    var IMAG_DAILY_NOTIF = IMAG_BASE + 'sales/sales-daily-email-notification';
+    var IMAG_AC_CACHING = IMAG_BASE + 'sales/ac-caching-workflow-guide';
+
+    var IMAG_LINKS = {
+      // DB Automations
+      'bing-ads-campaign-monthly-sync': IMAG_BASE + 'marketing/bing-ads-monthly-reporting-sync',
+      'calendly-source-sync': IMAG_CALENDLY,
+      'reconcile_calendly_booking_channels': IMAG_CALENDLY,
+      'sync-insta-stories': IMAG_INSTA,
+      'analyze-insta-stories': IMAG_INSTA,
+      'draft-james-reply': IMAG_BASE + 'general/mag-gmail-assistant-gw-add-on',
+      'discover-educ-orgs': IMAG_BASE + 'sales/education-sector-lead-finder',
+      'educ-auto-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-2': IMAG_EDUC_FOLLOWUPS,
+      'educ-draft-followup-3': IMAG_EDUC_FOLLOWUPS,
+      'educ-send-followup-2': IMAG_EDUC_FOLLOWUPS,
+      'educ-send-followup-3': IMAG_EDUC_FOLLOWUPS,
+      'educ-bounced-threads-router': IMAG_EDUC_WATCHERS,
+      'unresponsive-educ-threads-router': IMAG_EDUC_WATCHERS,
+      'soc-med-lead-response-router': IMAG_SOCIAL,
+      'soc-med-bounced-threads-router': IMAG_SOCIAL,
+      'sales-deals-sync': IMAG_BASE + 'sales/sales-pipeline-dashboard-table',
+      'ac-ad-leads-sync': IMAG_BASE + 'marketing/ac-ad-leads-tagging-dashboard-tab',
+      'new-paid-leads-sync': IMAG_LEAD_SOURCE,
+      'ac-new-contacts-src-sync': IMAG_LEAD_SOURCE,
+      'contact-sources-sync': IMAG_GA4_ADS,
+      'ga4-ads-leads-sync': IMAG_GA4_ADS,
+      'ga4-ac-custom-fields-sync': IMAG_GA4_ADS,
+      'update_ga4_contact_deals': IMAG_GA4_ADS,
+      'google-ads-campaign-monthly-sync': IMAG_ROAS,
+      'ac-google-ads-deals-sync': IMAG_ROAS,
+      'ac-google-ads-yes-deals-sync': IMAG_ROAS,
+      'xero-ad-spend-sync': IMAG_ROAS,
+      'xero-channel-summary-sync': IMAG_BASE + 'marketing/marketing-roi-dashboard-tab',
+      'process-bounced-leads': IMAG_BOUNCED,
+      'bounced-notif-router': IMAG_BOUNCED,
+      'cold-bounced-threads-router': IMAG_BOUNCED,
+      'alternate-lead-finder': IMAG_BASE + 'sales/alternate-lead-finder',
+      'process-unresponsive-lost-leads': IMAG_BASE + 'sales/unresponsive-lost-leads-automation',
+      'ac-poc-position-sync': IMAG_AC_ACCT_JOB,
+      'ac-account-contact-sync': IMAG_AC_ACCT_JOB,
+      'lead-response-router': IMAG_LEAD_RESPONSE,
+      'cold-lead-response-router': IMAG_LEAD_RESPONSE,
+      'linkedin_comments_poc_enrichment': IMAG_LINKEDIN_COMMENTS,
+      // Claude Routines
+      'ga4-on-demand': IMAG_BASE + 'marketing/mag-ga4-agent',
+      'imag-page-builder': IMAG_BASE + 'general/imag-page-builder',
+      'team-offsite-proposal-maker': IMAG_PROPOSAL,
+      'uncharted-ice-proposal-maker-v2': IMAG_PROPOSAL,
+      'proposal-router-hourly': IMAG_PROPOSAL,
+      'crossing-the-ice-keynote-automation-hourly': IMAG_PROPOSAL,
+      'interactive-keynote-proposals-automation-hourly': IMAG_PROPOSAL,
+      // n8n Automations
+      'n8n-insta-story-scraper': IMAG_INSTA,
+      'insta-story-scraper-log-to-sheet-and-notify-liv': IMAG_INSTA,
+      'n8n-soc-med-follow-up': IMAG_SOCIAL,
+      'n8n-batch-mailer-ai-scraped-soc-med-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-manually-found-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-ai-soc-med-alternate-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-alternate-cold-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-ai-scraped-cold-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-insta-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-auto-found-educ-leads': IMAG_EDUC_BATCH_MAILER,
+      'n8n-batch-mailer-manually-found-educ-leads': IMAG_EDUC_BATCH_MAILER,
+      'n8n-ac-notes-intro': IMAG_AC_NOTES,
+      'n8n-ac-notes-1st-followup': IMAG_AC_NOTES,
+      'n8n-ac-notes-2nd-followup': IMAG_AC_NOTES,
+      'n8n-ac-notes-3rd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-intro': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-1st-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-2nd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-3rd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-4th-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-follow-up': IMAG_COLD_FOLLOWUP,
+      'n8n-cold-leads-scraper': IMAG_COLD_SCRAPER,
+      'n8n-linkedin-outbound-sales': IMAG_LINKEDIN_OUTBOUND,
+      'n8n-get-linkedin-posts-to-be-processed': IMAG_LINKEDIN_COMMENTS,
+      'n8n-find-org-of-commentor': IMAG_LINKEDIN_COMMENTS,
+      'n8n-comments-scraper-email-finder': IMAG_LINKEDIN_COMMENTS,
+      'n8n-comments-scraper-log-email-to-sheet': IMAG_LINKEDIN_COMMENTS,
+      'n8n-sales-daily-email-notification': IMAG_DAILY_NOTIF,
+      'n8n-get-all-ac-accounts': IMAG_AC_CACHING,
+      'n8n-get-all-ac-contacts': IMAG_AC_CACHING,
+      'n8n-get-all-ac-deals': IMAG_AC_CACHING
+    };
+
+    // =========================================================================
+    // 3. STATE & HELPERS
+    // =========================================================================
+    var allItems = [];
+    var itemsByUid = {};
+    var activeSystem = 'all';
+    var activeSource = 'all';
+    var showPaused = false;
+    var searchQuery = '';
+    var collapsedSystems = {};
+
+    function esc(s) {
+      if (s === null || s === undefined) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatSchedulePH(it) {
+      var s = (it && (it.cronHuman || it.scheduleDesc)) || '';
+      s = s.replace(/\s*\(cron:[^)]*\)/gi, '');
+      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');
+      s = s.replace(/Monday through Friday/gi, 'Daily Mon–Fri');
+      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s || 'On-Demand';
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return '—';
+      var d = new Date(iso);
+      var diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+      if (diffSec < 60) return 'Just now';
+      var diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return diffMin + 'm ago';
+      var diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return diffHr + 'h ago';
+      var diffDay = Math.floor(diffHr / 24);
+      if (diffDay === 1) return 'Yesterday';
+      if (diffDay < 30) return diffDay + 'd ago';
+      return d.toLocaleDateString('en-AU', { month: 'short', day: 'numeric' });
+    }
+
+    function formatFullDate(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleString('en-AU', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        timeZoneName: 'short'
+      });
+    }
+
+    function renderStatusPill(status, statusLabel, active) {
+      if (active === false || status === 'inactive') {
+        return '<span class="pill muted" style="opacity:0.75">' + esc(statusLabel || 'Paused') + '</span>';
+      }
+      var cls = 'pill';
+      if (status === 'succeeded') cls += ' pos';
+      else if (status === 'warning' || status === 'pending') cls += ' partial';
+      else if (status === 'failed') cls += ' neg';
+      else cls += ' pos';
+      return '<span class="' + cls + '">' + esc(statusLabel || status || 'Active') + '</span>';
+    }
+
+    function sourceBadgeHtml(source) {
+      if (source === 'db') return '<span class="src-badge src-db">DB Automation</span>';
+      if (source === 'claude') return '<span class="src-badge src-claude">Claude Routine</span>';
+      if (source === 'n8n') return '<span class="src-badge src-n8n">n8n Workflow</span>';
+      return '<span class="src-badge src-app">App / Plugin</span>';
+    }
+
+    function imagLinkHtml(slug) {
+      var url = IMAG_LINKS[slug];
+      if (!url) return '<span class="muted" style="font-size:12px">—</span>';
+      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">Guide ↗</a>';
+    }
+
+    function resolvePlacement(source, item) {
+      var keyWithSrc = source + ':' + (item.slug || item.id);
+      if (PLACEMENT_MAP[keyWithSrc]) return PLACEMENT_MAP[keyWithSrc];
+      if (PLACEMENT_MAP[item.slug]) return PLACEMENT_MAP[item.slug];
+      if (PLACEMENT_MAP[item.id]) return PLACEMENT_MAP[item.id];
+      return { sys: 'dashboard', sub: 'dash-internal' };
+    }
+
+    function normalizeItem(source, raw) {
+      var uid = source + ':' + (raw.id || raw.slug);
+      var placement = resolvePlacement(source, raw);
+      var isActive = (raw.active === undefined) ? true : Boolean(raw.active);
+      return {
+        uid: uid,
+        source: source,
+        id: raw.id,
+        slug: raw.slug || raw.id,
+        name: raw.name,
+        category: raw.category || 'General',
+        description: raw.description || '',
+        scheduleDesc: raw.scheduleDesc || '',
+        cronHuman: raw.cronHuman || '',
+        cronExpression: raw.cronExpression || '',
+        triggerType: raw.triggerType || (source === 'n8n' ? 'Scheduled' : 'Active'),
+        status: raw.status || 'active',
+        statusLabel: raw.statusLabel || (isActive ? 'Active' : 'Paused'),
+        active: isActive,
+        lastRunAt: raw.lastRunAt || null,
+        lastRunNotes: raw.lastRunNotes || '',
+        targetTables: raw.targetTables || [],
+        connectors: raw.connectors || [],
+        workflowName: raw.workflowName || '',
+        runnerType: raw.runnerType || '',
+        sourceFile: raw.sourceFile || raw.sourceDoc || '',
+        rawOutput: raw.rawOutput || null,
+        raw: raw,
+        sysId: placement.sys,
+        subId: placement.sub,
+        childId: placement.child || null
+      };
+    }
+
+    // =========================================================================
+    // 4. DATA LOADING (ALL 3 SOURCES IN PARALLEL)
+    // =========================================================================
+    function loadAllAutomations(isFresh) {
+      var label = document.getElementById('lastUpdatedLabel');
+      var refreshBtn = document.getElementById('refreshBtn');
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (label) label.textContent = 'Syncing all platforms…';
+
+      var qs = isFresh ? '?fresh=1' : '';
+
+      Promise.all([
+        fetchJSON('/api/operations/db-automations' + qs).catch(function (e) { console.error('db-automations error:', e); return { automations: [] }; }),
+        fetchJSON('/api/operations/claude-routines' + qs).catch(function (e) { console.error('claude-routines error:', e); return { routines: [] }; }),
+        fetchJSON('/api/operations/n8n-automations' + qs).catch(function (e) { console.error('n8n-automations error:', e); return { automations: [] }; })
+      ]).then(function (results) {
+        if (refreshBtn) refreshBtn.disabled = false;
+
+        var dbList = (results[0].automations || []).map(function (it) { return normalizeItem('db', it); });
+        var claudeList = (results[1].routines || []).map(function (it) { return normalizeItem('claude', it); });
+        var n8nList = (results[2].automations || []).map(function (it) { return normalizeItem('n8n', it); });
+
+        allItems = dbList.concat(claudeList, n8nList);
+        itemsByUid = {};
+        allItems.forEach(function (it) { itemsByUid[it.uid] = it; });
+
+        updateKPIs(dbList.length, claudeList.length, n8nList.length);
+
+        if (label) {
+          var t = new Date();
+          label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        renderSystemToggles();
+        renderSystems();
+      }).catch(function (err) {
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (label) label.textContent = 'Sync error';
+        document.getElementById('systemsContainer').innerHTML =
+          '<div class="empty-state" style="color:var(--neg)">Failed to load automations: ' + esc(err.message || 'Unknown error') + '</div>';
+      });
+    }
+
+    function updateKPIs(dbCount, claudeCount, n8nCount) {
+      var activeList = allItems.filter(function (it) { return it.active; });
+      var pausedCount = allItems.length - activeList.length;
+      var healthyCount = activeList.filter(function (it) {
+        return it.status === 'succeeded' || it.status === 'active';
+      }).length;
+      var issuesCount = activeList.filter(function (it) {
+        return it.status === 'failed' || it.status === 'warning';
+      }).length;
+      var healthyPct = activeList.length > 0 ? Math.round((healthyCount / activeList.length) * 100) : 100;
+
+      document.getElementById('kpiTotal').textContent = allItems.length;
+      document.getElementById('kpiBreakdown').textContent = dbCount + ' DB · ' + claudeCount + ' Claude · ' + n8nCount + ' n8n';
+      document.getElementById('kpiActive').textContent = activeList.length;
+      document.getElementById('kpiPausedSub').textContent = pausedCount > 0 ? (pausedCount + ' paused / superseded') : 'All cataloged active';
+      document.getElementById('kpiHealthy').textContent = healthyCount + ' (' + healthyPct + '%)';
+
+      var issuesEl = document.getElementById('kpiIssues');
+      issuesEl.textContent = issuesCount;
+      issuesEl.style.color = issuesCount > 0 ? '#f0a63b' : 'var(--text-muted)';
+    }
+
+    // =========================================================================
+    // 5. FILTERING & TOGGLES
+    // =========================================================================
+    function matchesFilters(it) {
+      if (!showPaused && !it.active) return false;
+      if (activeSource !== 'all' && it.source !== activeSource) return false;
+      if (searchQuery) {
+        var hay = (
+          it.name + ' ' +
+          it.slug + ' ' +
+          it.description + ' ' +
+          it.workflowName + ' ' +
+          it.scheduleDesc + ' ' +
+          it.category + ' ' +
+          it.connectors.join(' ') + ' ' +
+          it.targetTables.join(' ')
+        ).toLowerCase();
+        if (hay.indexOf(searchQuery) === -1) return false;
+      }
+      return true;
+    }
+
+    function setSystemFilter(sysId) {
+      activeSystem = sysId;
+      if (sysId !== 'all') {
+        collapsedSystems[sysId] = false;
+      }
+      renderSystemToggles();
+      renderSystems();
+    }
+
+    function setSourceFilter(src, btn) {
+      activeSource = src;
+      document.querySelectorAll('#sourceFilters .filter-btn[data-source]').forEach(function (b) {
+        b.classList.remove('active');
+      });
+      if (btn) btn.classList.add('active');
+      renderSystemToggles();
+      renderSystems();
+    }
+
+    function togglePaused(btn) {
+      showPaused = !showPaused;
+      if (btn) btn.classList.toggle('active', showPaused);
+      renderSystemToggles();
+      renderSystems();
+    }
+
+    function onSearch(val) {
+      searchQuery = (val || '').toLowerCase().trim();
+      renderSystemToggles();
+      renderSystems();
+    }
+
+    function toggleSystemCollapse(sysId) {
+      collapsedSystems[sysId] = !collapsedSystems[sysId];
+      var el = document.getElementById('sys-card-' + sysId);
+      if (el) el.classList.toggle('collapsed', !!collapsedSystems[sysId]);
+    }
+
+    function setAllCollapsed(collapsed) {
+      SYSTEMS.forEach(function (s) {
+        collapsedSystems[s.id] = collapsed;
+      });
+      renderSystems();
+    }
+
+    function renderSystemToggles() {
+      var container = document.getElementById('systemToggles');
+      if (!container) return;
+
+      var visibleAll = allItems.filter(matchesFilters);
+      var countsBySys = {};
+      SYSTEMS.forEach(function (s) { countsBySys[s.id] = 0; });
+      visibleAll.forEach(function (it) {
+        if (countsBySys[it.sysId] !== undefined) countsBySys[it.sysId]++;
+      });
+
+      var html = '<button type="button" class="sys-pill' + (activeSystem === 'all' ? ' active' : '') +
+        '" style="--sys-color: var(--accent)" role="tab" aria-selected="' + (activeSystem === 'all') +
+        '" onclick="setSystemFilter(\'all\')">' +
+        '<span>All Systems</span>' +
+        '<span class="sys-count">' + visibleAll.length + '</span>' +
+        '</button>';
+
+      SYSTEMS.forEach(function (sys) {
+        var isActive = activeSystem === sys.id;
+        html += '<button type="button" class="sys-pill' + (isActive ? ' active' : '') +
+          '" style="--sys-color: ' + sys.color + '" role="tab" aria-selected="' + isActive +
+          '" onclick="setSystemFilter(\'' + sys.id + '\')">' +
+          '<span class="sys-dot"></span>' +
+          '<span>' + esc(sys.name) + '</span>' +
+          '<span class="sys-count">' + countsBySys[sys.id] + '</span>' +
+          '</button>';
+      });
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 6. RENDERING SYSTEMS, SUBGROUPS & TABLES
+    // =========================================================================
+    function renderTableHtml(items) {
+      var rows = items.map(function (it) {
+        var dateTip = it.lastRunAt ? formatFullDate(it.lastRunAt) : 'No execution logged yet';
+        return '<tr>' +
+          '<td>' +
+            '<div class="fn-name-wrap">' +
+              '<div class="fn-name">' + esc(it.name) + '</div>' +
+              '<div class="fn-meta-row">' +
+                sourceBadgeHtml(it.source) +
+                (it.workflowName ? '<span class="muted" style="font-size:11px;">' + esc(it.workflowName) + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</td>' +
+          '<td><div class="desc-cell">' + esc(it.description) + '</div></td>' +
+          '<td><div class="sched-cell">' + esc(formatSchedulePH(it)) + '</div></td>' +
+          '<td>' + renderStatusPill(it.status, it.statusLabel, it.active) + '</td>' +
+          '<td><div class="time-cell" title="' + esc(dateTip) + '">' + esc(timeAgo(it.lastRunAt)) + '</div></td>' +
+          '<td>' + imagLinkHtml(it.slug) + '</td>' +
+          '<td style="text-align:center">' +
+            '<button type="button" class="icon-btn" style="padding:4px 8px; font-size:11.5px;" onclick="openModal(\'' + esc(it.uid) + '\')">Details</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+
+      return '<div class="table-container">' +
+        '<table class="automations-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th style="min-width:230px">Automation</th>' +
+              '<th style="min-width:300px">What It Does</th>' +
+              '<th style="min-width:165px">Schedule (PH Time)</th>' +
+              '<th style="min-width:110px">Status</th>' +
+              '<th style="min-width:105px">Last Run</th>' +
+              '<th style="min-width:95px">iMAG</th>' +
+              '<th style="width:65px; text-align:center">Info</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+      '</div>';
+    }
+
+    function renderSystems() {
+      var container = document.getElementById('systemsContainer');
+      if (!container) return;
+
+      var visibleItems = allItems.filter(matchesFilters);
+      var targetSystems = activeSystem === 'all'
+        ? SYSTEMS
+        : SYSTEMS.filter(function (s) { return s.id === activeSystem; });
+
+      var html = '';
+      var renderedCards = 0;
+
+      targetSystems.forEach(function (sys) {
+        var sysItems = visibleItems.filter(function (it) { return it.sysId === sys.id; });
+        var hasStaticContent = sys.subgroups.some(function (sg) { return !!sg.staticNote; });
+
+        // Hide empty systems when actively searching or filtering by a single platform
+        if (sysItems.length === 0 && (searchQuery || (activeSource !== 'all' && !hasStaticContent))) {
+          return;
+        }
+
+        renderedCards++;
+        var issueCount = sysItems.filter(function (it) {
+          return it.active && (it.status === 'failed' || it.status === 'warning');
+        }).length;
+
+        var healthChip = issueCount > 0
+          ? '<span class="sys-health-chip has-issues">' + issueCount + ' issue' + (issueCount > 1 ? 's' : '') + '</span>'
+          : '<span class="sys-health-chip">All Healthy</span>';
+
+        var isCollapsed = activeSystem === 'all' && !!collapsedSystems[sys.id];
+
+        var subgroupsHtml = '';
+        sys.subgroups.forEach(function (sg) {
+          var sgItems = sysItems.filter(function (it) { return it.subId === sg.id; });
+
+          // If subgroup has nested children (e.g. LinkedIn Scrapers, Leads Response Routers, Bounced Email Routers)
+          if (sg.children && sg.children.length > 0) {
+            if (sgItems.length === 0 && (searchQuery || activeSource !== 'all')) return;
+
+            var childrenHtml = '';
+            sg.children.forEach(function (ch) {
+              var chItems = sgItems.filter(function (it) { return it.childId === ch.id; });
+              if (chItems.length === 0 && (searchQuery || activeSource !== 'all')) return;
+
+              childrenHtml += '<div class="nested-group-header">' +
+                '<div class="nested-group-left">' + esc(ch.name) + '</div>' +
+                '<span class="subgroup-badge">' + chItems.length + ' automation' + (chItems.length === 1 ? '' : 's') + '</span>' +
+              '</div>';
+
+              if (chItems.length > 0) {
+                childrenHtml += renderTableHtml(chItems);
+              } else {
+                childrenHtml += '<div class="info-callout"><span>No active automations match the current filter in this group.</span></div>';
+              }
+            });
+
+            subgroupsHtml += '<div class="subgroup-block">' +
+              '<div class="subgroup-header">' +
+                '<div class="subgroup-title-wrap">' +
+                  '<span class="subgroup-title">' + esc(sg.name) + '</span>' +
+                  (sg.desc ? '<span class="subgroup-desc">— ' + esc(sg.desc) + '</span>' : '') +
+                '</div>' +
+                '<span class="subgroup-badge">' + sgItems.length + ' total</span>' +
+              '</div>' +
+              childrenHtml +
+            '</div>';
+            return;
+          }
+
+          // Static plugin / app subgroup (e.g. AI Drafting Plugin)
+          if (sg.staticNote && sgItems.length === 0) {
+            if (searchQuery && (sg.name + ' ' + sg.desc + ' ' + sg.staticNote).toLowerCase().indexOf(searchQuery) === -1) {
+              return;
+            }
+            subgroupsHtml += '<div class="subgroup-block">' +
+              '<div class="subgroup-header">' +
+                '<div class="subgroup-title-wrap">' +
+                  '<span class="subgroup-title">' + esc(sg.name) + '</span>' +
+                  '<span class="src-badge src-app">Gmail Add-on</span>' +
+                '</div>' +
+                '<span class="pill pos">Live Plugin</span>' +
+              '</div>' +
+              '<div class="info-callout">' +
+                '<span>' + esc(sg.staticNote) + '</span>' +
+                (sg.staticGuideUrl ? '<a class="imag-link" href="' + esc(sg.staticGuideUrl) + '" target="_blank" rel="noopener">Guide ↗</a>' : '') +
+              '</div>' +
+            '</div>';
+            return;
+          }
+
+          // Standard subgroup
+          if (sgItems.length === 0 && (searchQuery || activeSource !== 'all')) return;
+
+          subgroupsHtml += '<div class="subgroup-block">' +
+            '<div class="subgroup-header">' +
+              '<div class="subgroup-title-wrap">' +
+                '<span class="subgroup-title">' + esc(sg.name) + '</span>' +
+                (sg.desc ? '<span class="subgroup-desc">— ' + esc(sg.desc) + '</span>' : '') +
+              '</div>' +
+              '<span class="subgroup-badge">' + sgItems.length + ' automation' + (sgItems.length === 1 ? '' : 's') + '</span>' +
+            '</div>' +
+            (sgItems.length > 0
+              ? renderTableHtml(sgItems)
+              : '<div class="info-callout"><span>No automations currently registered under this subgroup.</span></div>') +
+          '</div>';
+        });
+
+        html += '<section class="system-card' + (isCollapsed ? ' collapsed' : '') + '" id="sys-card-' + sys.id + '" style="--sys-color: ' + sys.color + '">' +
+          '<div class="system-header" onclick="toggleSystemCollapse(\'' + sys.id + '\')">' +
+            '<div class="system-header-left">' +
+              '<div class="system-title-row">' +
+                '<span class="system-icon" aria-hidden="true">' + sys.icon + '</span>' +
+                '<h2 class="system-title">' + esc(sys.name) + '</h2>' +
+              '</div>' +
+              '<p class="system-summary">' + esc(sys.summary) + '</p>' +
+            '</div>' +
+            '<div class="system-header-right">' +
+              healthChip +
+              '<span class="sys-count-chip">' + sysItems.length + ' automation' + (sysItems.length === 1 ? '' : 's') + '</span>' +
+              '<span class="chevron" aria-hidden="true">▾</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="system-body">' + subgroupsHtml + '</div>' +
+        '</section>';
+      });
+
+      if (renderedCards === 0) {
+        container.innerHTML = '<div class="empty-state">No automations match your current search or filter.</div>';
+        return;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 7. DETAIL MODAL
+    // =========================================================================
+    function openModal(uid) {
+      var it = itemsByUid[uid];
+      if (!it) return;
+
+      document.getElementById('modalTitle').textContent = it.name;
+      var body = document.getElementById('modalBody');
+
+      var outputJson = it.rawOutput
+        ? (typeof it.rawOutput === 'object' ? JSON.stringify(it.rawOutput, null, 2) : String(it.rawOutput))
+        : JSON.stringify(it.raw, null, 2);
+
+      var sysObj = SYSTEMS.find(function (s) { return s.id === it.sysId; });
+      var sysLabel = sysObj ? sysObj.name : it.sysId;
+
+      body.innerHTML = '' +
+        '<div><strong>Major System:</strong> ' + esc(sysLabel) + ' &nbsp;·&nbsp; <strong>Platform:</strong> ' + sourceBadgeHtml(it.source) + '</div>' +
+        '<div><strong>Slug / ID:</strong> <code>' + esc(it.slug) + '</code></div>' +
+        (it.workflowName ? '<div><strong>Parent Workflow:</strong> ' + esc(it.workflowName) + '</div>' : '') +
+        '<div><strong>Description:</strong> ' + esc(it.description) + '</div>' +
+        '<div><strong>Schedule:</strong> ' + esc(formatSchedulePH(it)) + (it.cronExpression ? ' (<code>' + esc(it.cronExpression) + '</code>)' : '') + '</div>' +
+        '<div><strong>Status:</strong> ' + renderStatusPill(it.status, it.statusLabel, it.active) + '</div>' +
+        (it.connectors.length ? '<div><strong>Connectors:</strong> ' + esc(it.connectors.join(', ')) + '</div>' : '') +
+        (it.targetTables.length ? '<div><strong>Target Tables:</strong> <code>' + esc(it.targetTables.join(', ')) + '</code></div>' : '') +
+        (it.sourceFile ? '<div><strong>Source / Doc:</strong> <code>' + esc(it.sourceFile) + '</code></div>' : '') +
+        '<div><strong>Last Run:</strong> ' + esc(it.lastRunAt ? formatFullDate(it.lastRunAt) : 'None recorded') + '</div>' +
+        (it.lastRunNotes ? '<div><strong>Last Run Notes:</strong><div class="notes-box ' + esc(it.status || 'active') + '">' + esc(it.lastRunNotes) + '</div></div>' : '') +
+        '<div><strong>Raw Telemetry:</strong><pre class="modal-pre">' + esc(outputJson) + '</pre></div>';
+
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeModal(e) {
+      if (!e || e.target.id === 'detailModal' || e.target.tagName === 'BUTTON') {
+        document.getElementById('detailModal').classList.remove('open');
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // Initial load + 2-minute auto-refresh
+    loadAllAutomations(false);
+    setInterval(function () {
+      loadAllAutomations(false);
+    }, 120000);
+  </script>
+</body>
+</html>

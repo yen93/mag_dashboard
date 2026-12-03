@@ -1,0 +1,66 @@
+## main task: create a new tab in AI Automations Department
+- see task_context
+- create a page that will contain all automations under all automation_types. there should be toggles for major_mag_systems. under each toggle, arrange the automations based on where they belong.
+
+**task_context:**
+- my boss is nontechnical and want to easily digest everything we built for MAG. So I'm thinking maybe we should restructure the automation_types so that they tell a bigger picture the way it is displayed.
+
+**automation_types:**
+1. builds_monitoring.html
+2. claude_routines.html
+3. n8n_automations.html
+
+**major_mag_systems:**
+1. Dashboard
+2. Sales Review Web App
+3. lead_scrapers
+4. batch_mailers
+5. follow_up_sequences
+6. gmail_automations
+7. proposal_automations
+
+**lead_scrapers:**
+1. Instagram
+2. linkedin_scrapers
+3. Education Sector
+4. Cold
+
+**batch_mailers:**
+1. Social Media
+2. Cold
+3. Education Sector
+4. Bureau
+
+**follow_up_sequences:**
+1. Social Media
+2. Cold
+3. Education Sector
+
+**linkedin_scrapers:**
+1. LinkedIn Comments Scraper
+2. LinkedIn Corporate Lead Finder
+3. LinkedIn Competitor Leads Scraper
+
+**gmail_automations:**
+1. AI Draft Writer
+2. AI Drafting Plugin
+3. leads_response_routers
+4. bounced_lead_routers
+
+**leads_response_routers:**
+1. Social Media
+2. Cold
+3. Education Sector
+
+**bounced_email_routers:**
+1. Social Media gmail label
+2. Cold gmail label
+3. Education Sector gmail label
+4. gmail inbox
+
+**proposal_automations:**
+1. crossing-the-ice-keynote-automation-hourly
+2. interactive-keynote-proposals-automation-hourly
+3. team_offsite_proposal_maker
+4. uncharted-ice-proposal-maker-v2
+5. proposal-router-hourly
