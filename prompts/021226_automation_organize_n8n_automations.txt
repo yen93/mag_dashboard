@@ -1,0 +1,16 @@
+## main task: update n8n_automations.html
+- see to_update, move_to_sales
+
+**to_update:**
+1. LinkedIn Outbound Sales & Proposal Generator: Rename to LinkedIn Leads Scraper
+2. ActiveCampaign Accounts Caching: move to general
+
+**move_to_sales:**
+1. Instagram Stories Scraper Pipeline
+2. Instagram Stories Sheet Sync & Notification
+3. Cold Leads Automated Scraper
+4. LinkedIn Comments — Post Queue Loader
+5. LinkedIn Comments — Organization Finder
+6. LinkedIn Comments — Decision Maker Email Finder
+7. LinkedIn Comments — Sheet Logger
+8. all n8n automations under ops (except for ActiveCampaign Accounts Caching)

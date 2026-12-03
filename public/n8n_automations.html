@@ -624,15 +624,63 @@
     }
 
     // iMAG guide links. Per-automation pages win; else the department/system guide.
-    // Sourced from the "AI & Automations iMAG Systems Created" sheet — automations
+    // Sourced from the "AI & Automation Published iMAG Pages" sheet — automations
     // without a published guide are left blank for now.
     var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
     var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
     var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
+    var IMAG_BATCH_MAILER = IMAG_BASE + 'sales/sales-batch-mailer';
+    var IMAG_AC_NOTES = IMAG_BASE + 'sales/ac-notes-automation-follow-up-sequence';
+    var IMAG_COLD_FOLLOWUP = IMAG_BASE + 'sales/cold-leads-follow-up-sequence';
+    var IMAG_COLD_SCRAPER = IMAG_BASE + 'sales/cold-leads-scraper';
+    var IMAG_LINKEDIN_OUTBOUND = IMAG_BASE + 'sales/linkedin-outbound-sales-automations';
+    var IMAG_LINKEDIN_COMMENTS = IMAG_BASE + 'sales/linkedin-comments-scraping-poc-enrichment';
+    var IMAG_DAILY_NOTIF = IMAG_BASE + 'sales/sales-daily-email-notification';
+    var IMAG_AC_CACHING = IMAG_BASE + 'sales/ac-caching-workflow-guide';
     var IMAG_FN_PAGES = {
+      // Already linked (kept as-is)
       'n8n-insta-story-scraper': IMAG_INSTA,
       'insta-story-scraper-log-to-sheet-and-notify-liv': IMAG_INSTA,
-      'n8n-soc-med-follow-up': IMAG_SOCIAL
+      'n8n-soc-med-follow-up': IMAG_SOCIAL,
+
+      // Sales Batch Mailer V2
+      'n8n-batch-mailer-ai-scraped-soc-med-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-manually-found-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-ai-soc-med-alternate-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-alternate-cold-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-ai-scraped-cold-leads': IMAG_BATCH_MAILER,
+
+      // AC Notes Automation (Follow-up Sequence)
+      'n8n-ac-notes-intro': IMAG_AC_NOTES,
+      'n8n-ac-notes-1st-followup': IMAG_AC_NOTES,
+      'n8n-ac-notes-2nd-followup': IMAG_AC_NOTES,
+      'n8n-ac-notes-3rd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-intro': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-1st-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-2nd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-3rd-followup': IMAG_AC_NOTES,
+      'n8n-cold-leads-notes-4th-followup': IMAG_AC_NOTES,
+
+      // Cold Leads Follow-Up Sequence & Scraper
+      'n8n-cold-leads-follow-up': IMAG_COLD_FOLLOWUP,
+      'n8n-cold-leads-scraper': IMAG_COLD_SCRAPER,
+
+      // LinkedIn Outbound Sales Automations
+      'n8n-linkedin-outbound-sales': IMAG_LINKEDIN_OUTBOUND,
+
+      // LinkedIn Comments Scraping POC Enrichment
+      'n8n-get-linkedin-posts-to-be-processed': IMAG_LINKEDIN_COMMENTS,
+      'n8n-find-org-of-commentor': IMAG_LINKEDIN_COMMENTS,
+      'n8n-comments-scraper-email-finder': IMAG_LINKEDIN_COMMENTS,
+      'n8n-comments-scraper-log-email-to-sheet': IMAG_LINKEDIN_COMMENTS,
+
+      // Sales Daily Email Notification
+      'n8n-sales-daily-email-notification': IMAG_DAILY_NOTIF,
+
+      // AC Caching
+      'n8n-get-all-ac-accounts': IMAG_AC_CACHING,
+      'n8n-get-all-ac-contacts': IMAG_AC_CACHING,
+      'n8n-get-all-ac-deals': IMAG_AC_CACHING
     };
     var IMAG_DEPT_PAGES = {
       // No per-department landing guides yet — left blank intentionally.

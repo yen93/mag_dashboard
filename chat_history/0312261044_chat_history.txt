@@ -1,0 +1,51 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-03
+Session: n8n_automations.html update — rename one automation, move AC Accounts
+Caching to General, and consolidate all other n8n automations into Sales.
+No git run by the assistant; needs a manual Cloud Run redeploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pasted a task: update n8n_automations.html. to_update: (1) rename "LinkedIn
+Outbound Sales & Proposal Generator" to "LinkedIn Leads Scraper"; (2) move
+"ActiveCampaign Accounts Caching" to General. move_to_sales: Instagram Stories
+Scraper Pipeline, Instagram Stories Sheet Sync & Notification, Cold Leads
+Automated Scraper, the four LinkedIn Comments automations (Post Queue Loader,
+Organization Finder, Decision Maker Email Finder, Sheet Logger), and all n8n
+automations under Operations except ActiveCampaign Accounts Caching.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/ai-automation/monitoring-pages.txt and public/n8n_automations.html.
+Found the page is data-driven: it renders from N8N_AUTOMATIONS_CATALOG in
+server/metrics/n8n-automations.js (category + name fields), so no HTML edit was
+needed. Flagged one ambiguity: the two PAUSED AC Caching siblings (Contacts
+Caching, Deals Caching) are in Operations but share a workflow with Accounts
+Caching. Asked the user; answer: only Accounts -> General, siblings -> Sales.
+
+Edits in server/metrics/n8n-automations.js: renamed n8n-linkedin-outbound-sales
+to "LinkedIn Leads Scraper" (id/slug/workflow unchanged); set
+n8n-get-all-ac-accounts category to General; bulk-replaced remaining Operations
+and Marketing categories with Sales. Verified via grep: 30 entries = 29 Sales +
+1 General (n8n now has no Marketing/Operations rows). node --check passed.
+Updated context/ai-automation/monitoring-pages.txt with the recategorisation
+note. Reminded that a manual Cloud Run redeploy is required (no app.js bump).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — asked for a one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff stat and returned: git commit -am "refactor(n8n):
+recategorise all n8n automations to Sales except AC Accounts Caching (General),
+rename LinkedIn Outbound Sales to LinkedIn Leads Scraper".
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history and update docs (no git).
+
+================================================================================
+END OF EXPORT
+================================================================================

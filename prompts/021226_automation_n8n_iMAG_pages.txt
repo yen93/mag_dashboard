@@ -1,0 +1,5 @@
+## main task: update n8n_automations.html
+- update iMAG column and link the page related to each automation.
+- all iMAG pages to be linked are here https://docs.google.com/spreadsheets/d/1ztGhZfDi1-0dZ7Vuq8qCEM0XfbKf47rxxfL24AaCq5M/edit?gid=1406040263#gid=1406040263
+- for those with no documentation, leave them blank.
+- skip rows where the iMAG page is already linked
