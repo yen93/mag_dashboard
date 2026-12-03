@@ -623,11 +623,15 @@
     }
 
     // iMAG guide links. Per-routine pages win; else the department/system guide.
-    // Sourced from the "AI & Automations iMAG Systems Created" sheet — routines
+    // Sourced from the "AI & Automation Published iMAG Pages" sheet — routines
     // without a published guide are left blank for now.
     var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
     var IMAG_FN_PAGES = {
-      'roas-year-on-year-sync': IMAG_BASE + 'marketing/roas-dashboard-tab'
+      // Already linked (kept as-is)
+      'roas-year-on-year-sync': IMAG_BASE + 'marketing/roas-dashboard-tab',
+
+      // Newly linked from "AI & Automation Published iMAG Pages"
+      'ga4-on-demand': IMAG_BASE + 'marketing/mag-ga4-agent'
     };
     var IMAG_DEPT_PAGES = {
       // No per-department landing guides yet — left blank intentionally.

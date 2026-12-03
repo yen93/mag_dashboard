@@ -595,15 +595,22 @@
     }
 
     // iMAG guide links. Per-function pages win; otherwise fall back to the
-    // department/system guide. Sourced from the "AI & Automations iMAG Systems
-    // Created" sheet — functions without a published guide are left blank for now.
+    // department/system guide. Sourced from the "AI & Automation Published iMAG
+    // Pages" sheet — functions without a published guide are left blank for now.
     var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
     var IMAG_EDUC_FOLLOWUPS = IMAG_BASE + 'sales/education-sector-follow-ups-1-to-3';
     var IMAG_EDUC_WATCHERS = IMAG_BASE + 'sales/education-leads-gmail-label-watchers';
     var IMAG_CALENDLY = IMAG_BASE + 'marketing/calendly-to-marketingiq-tracking-webhook';
     var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
     var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
+    var IMAG_GA4_ADS = IMAG_BASE + 'marketing/ga4-ads-leads-tracking-dashboard-tab';
+    var IMAG_ROAS = IMAG_BASE + 'marketing/roas-dashboard-tab';
+    var IMAG_LEAD_SOURCE = IMAG_BASE + 'marketing/lead-source-tracking-dashboard-page';
+    var IMAG_BOUNCED = IMAG_BASE + 'sales/bounced-leads-ac-automation';
+    var IMAG_LEAD_RESPONSE = IMAG_BASE + 'sales/outbound-lead-response-automation';
+    var IMAG_AC_ACCT_JOB = IMAG_BASE + 'sales/activecampaign-account-job-title-sync';
     var IMAG_FN_PAGES = {
+      // Already linked (kept as-is)
       'bing-ads-campaign-monthly-sync': IMAG_BASE + 'marketing/bing-ads-monthly-reporting-sync',
       'calendly-source-sync': IMAG_CALENDLY,
       'reconcile_calendly_booking_channels': IMAG_CALENDLY,
@@ -620,7 +627,32 @@
       'educ-bounced-threads-router': IMAG_EDUC_WATCHERS,
       'unresponsive-educ-threads-router': IMAG_EDUC_WATCHERS,
       'soc-med-lead-response-router': IMAG_SOCIAL,
-      'soc-med-bounced-threads-router': IMAG_SOCIAL
+      'soc-med-bounced-threads-router': IMAG_SOCIAL,
+
+      // Newly linked from "AI & Automation Published iMAG Pages"
+      'sales-deals-sync': IMAG_BASE + 'sales/sales-pipeline-dashboard-table',
+      'ac-ad-leads-sync': IMAG_BASE + 'marketing/ac-ad-leads-tagging-dashboard-tab',
+      'new-paid-leads-sync': IMAG_LEAD_SOURCE,
+      'ac-new-contacts-src-sync': IMAG_LEAD_SOURCE,
+      'contact-sources-sync': IMAG_GA4_ADS,
+      'ga4-ads-leads-sync': IMAG_GA4_ADS,
+      'ga4-ac-custom-fields-sync': IMAG_GA4_ADS,
+      'update_ga4_contact_deals': IMAG_GA4_ADS,
+      'google-ads-campaign-monthly-sync': IMAG_ROAS,
+      'ac-google-ads-deals-sync': IMAG_ROAS,
+      'ac-google-ads-yes-deals-sync': IMAG_ROAS,
+      'xero-ad-spend-sync': IMAG_ROAS,
+      'xero-channel-summary-sync': IMAG_BASE + 'marketing/marketing-roi-dashboard-tab',
+      'process-bounced-leads': IMAG_BOUNCED,
+      'bounced-notif-router': IMAG_BOUNCED,
+      'cold-bounced-threads-router': IMAG_BOUNCED,
+      'alternate-lead-finder': IMAG_BASE + 'sales/alternate-lead-finder',
+      'process-unresponsive-lost-leads': IMAG_BASE + 'sales/unresponsive-lost-leads-automation',
+      'ac-poc-position-sync': IMAG_AC_ACCT_JOB,
+      'ac-account-contact-sync': IMAG_AC_ACCT_JOB,
+      'lead-response-router': IMAG_LEAD_RESPONSE,
+      'cold-lead-response-router': IMAG_LEAD_RESPONSE,
+      'linkedin_comments_poc_enrichment': IMAG_BASE + 'sales/linkedin-comments-scraping-poc-enrichment'
     };
     var IMAG_DEPT_PAGES = {
       // No per-department landing guides yet — left blank intentionally.
