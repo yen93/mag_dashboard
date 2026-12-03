@@ -5,47 +5,27 @@
 import { q, supabaseConfigured } from '../providers/supabase.js';
 import { config } from '../config.js';
 
-// Canonical catalog of Claude Code Routines.
-// Includes active scheduled routines, API/on-demand workers, and archived routines for completeness.
+// Canonical catalog of active Claude Code Routines (synced with claude.ai/code/routines).
 export const ROUTINES_CATALOG = [
-  // --- Active Scheduled Claude Code Routines ---
+  // --- Active Scheduled Claude Code Routines (4) ---
   {
-    id: 'email-partners-sync',
-    name: 'Email & Partners Weekly Sync',
-    slug: 'email-partners-sync',
-    routineId: 'trig_01KHNc3jpp27VePeheDqk2FA',
+    id: 'edm-sync',
+    name: 'EDM Daily Sync',
+    slug: 'edm-sync',
+    routineId: 'trig_01NNfgo9jM9VBZF8hmUBVLDt',
     runnerType: 'Claude Code Cloud Routine',
     category: 'Marketing',
     active: true,
-    description: 'Extracts Australian FY campaign performance summary metrics (sends, open rate, click rate, unsubs, bounces) and active subscriber counts via ActiveCampaign MCP. Correlates with public.ac_indirect_deals (bureau and tailor performance) and writes append-only weekly snapshot rows into public.email_partner_metrics.',
+    description: 'Daily ActiveCampaign EDM snapshot populating public.edm_report_metrics in Supabase (append-only) for the Marketing EDM dashboard page.',
     triggerType: 'Scheduled',
-    scheduleDesc: 'Weekly, Mon 06:00 AM PH (Sun 22:00 UTC)',
-    cronExpression: '0 22 * * 0',
-    cronHuman: 'Every Monday at 6:00 AM Manila',
+    scheduleDesc: 'Daily 06:00 AM PH (22:00 UTC)',
+    cronExpression: '0 22 * * *',
+    cronHuman: 'Daily at 6:00 AM Manila',
     connectors: ['ActiveCampaign MCP', 'Supabase MCP (execute_sql)'],
-    model: 'Claude Code Cloud Agent',
-    targetTables: ['public.email_partner_metrics', 'public.ac_indirect_deals'],
-    sourceDoc: 'routines/email-partners-sync.md',
-    promptNotes: 'Calls run_campaign_performance_report for each FY window, list_contacts for active contacts, list_lists for bureau list (id=3), and executes an atomic multi-row INSERT with deals CTE.'
-  },
-  {
-    id: 'sales-topline-sync',
-    name: 'Sales Top-Line & Conference KPIs Sync',
-    slug: 'sales-topline-sync',
-    routineId: 'trig_011z2MX6Sh5gsBY6JncmDmss',
-    runnerType: 'Claude Code Cloud Routine',
-    category: 'Sales',
-    active: true,
-    description: 'Recomputes top-line revenue (AUD total income) and LIV conference pipeline metrics (won/lost deals, deal value, demos booked, bureau & tailor enquiry counts) over a rolling 12-month window from public.invoice_tracking and public.activecampaign_deals. Performs idempotent upserts into public.sales_topline.',
-    triggerType: 'Scheduled',
-    scheduleDesc: 'Weekly, Mon 06:00 AM PH (Sun 22:00 UTC)',
-    cronExpression: '0 22 * * 0',
-    cronHuman: 'Every Monday at 6:00 AM Manila',
-    connectors: ['Supabase MCP (execute_sql)'],
-    model: 'Claude Code Cloud Agent',
-    targetTables: ['public.sales_topline', 'public.invoice_tracking', 'public.activecampaign_deals'],
-    sourceDoc: 'routines/sales-topline-sync.md',
-    promptNotes: 'Executes idempotent SQL UPSERTs on (metric, bucket, dimension) for total_income (current YTD, prior YTD, monthly series), bureau, tailor, and LIV pipeline conference deals.'
+    model: 'Sonnet 5.5',
+    targetTables: ['public.edm_report_metrics'],
+    sourceDoc: 'routines/edm-sync.md',
+    promptNotes: 'Repo: yen93/mag_dashboard. Pulls daily ActiveCampaign EDM campaign metrics and appends snapshot rows into public.edm_report_metrics.'
   },
   {
     id: 'invoice-tracking-sync',
@@ -61,71 +41,183 @@ export const ROUTINES_CATALOG = [
     cronExpression: '0 22 * * 0-4',
     cronHuman: 'Monday through Friday at 6:00 AM Manila',
     connectors: ['Xero MCP (Read-only)', 'Supabase MCP (execute_sql)'],
-    model: 'Claude 3.7 Sonnet',
+    model: 'Sonnet 5.5',
     targetTables: ['public.invoice_tracking', 'public.activecampaign_deals'],
     sourceDoc: 'as_built.txt (AUTOMATIONS / ROUTINES)',
-    promptNotes: 'Runs deterministic transform.mjs embedded in prompt, ensures zero table truncation, matches deal titles, and calculates line charge splits by account code.'
+    promptNotes: 'Repo: yen93/mag_dashboard. Runs deterministic transform.mjs embedded in prompt, ensures zero table truncation, matches deal titles, and calculates line charge splits by account code.'
+  },
+  {
+    id: 'email-partners-sync',
+    name: 'Email & Partners Weekly Sync',
+    slug: 'email-partners-sync',
+    routineId: 'trig_01KHNc3jpp27VePeheDqk2FA',
+    runnerType: 'Claude Code Cloud Routine',
+    category: 'Marketing',
+    active: true,
+    description: 'Extracts Australian FY campaign performance summary metrics (sends, open rate, click rate, unsubs, bounces) and active subscriber counts via ActiveCampaign MCP. Correlates with public.ac_indirect_deals (bureau and tailor performance) and writes append-only weekly snapshot rows into public.email_partner_metrics.',
+    triggerType: 'Scheduled',
+    scheduleDesc: 'Weekly, Mon 06:00 AM PH (Sun 22:00 UTC)',
+    cronExpression: '0 22 * * 0',
+    cronHuman: 'Every Monday at 6:00 AM Manila',
+    connectors: ['ActiveCampaign MCP', 'Supabase MCP (execute_sql)'],
+    model: 'Sonnet 5.5',
+    targetTables: ['public.email_partner_metrics', 'public.ac_indirect_deals'],
+    sourceDoc: 'routines/email-partners-sync.md',
+    promptNotes: 'Repo: yen93/mag_dashboard. Calls run_campaign_performance_report for each FY window (FY22–FY27), list_contacts for active contacts, list_lists for bureau list (id=3), and executes an atomic multi-row INSERT with deals CTE.'
+  },
+  {
+    id: 'sales-topline-sync',
+    name: 'Sales Top-Line & Conference KPIs Sync',
+    slug: 'sales-topline-sync',
+    routineId: 'trig_011z2MX6Sh5gsBY6JncmDmss',
+    runnerType: 'Claude Code Cloud Routine',
+    category: 'Sales',
+    active: true,
+    description: 'Recomputes top-line revenue (AUD total income) and LIV conference pipeline metrics (won/lost deals, deal value, demos booked, bureau & tailor enquiry counts) over a rolling 12-month window from public.invoice_tracking and public.activecampaign_deals. Performs idempotent upserts into public.sales_topline.',
+    triggerType: 'Scheduled',
+    scheduleDesc: 'Weekly, Mon 06:00 AM PH (Sun 22:00 UTC)',
+    cronExpression: '0 22 * * 0',
+    cronHuman: 'Every Monday at 6:00 AM Manila',
+    connectors: ['Supabase MCP (execute_sql)'],
+    model: 'Sonnet 5.5',
+    targetTables: ['public.sales_topline', 'public.invoice_tracking', 'public.activecampaign_deals'],
+    sourceDoc: 'routines/sales-topline-sync.md',
+    promptNotes: 'Repo: yen93/mag_dashboard. Executes idempotent SQL UPSERTs on (metric, bucket, dimension) for total_income (current YTD, prior YTD, monthly series), bureau, tailor, and LIV pipeline conference deals.'
   },
 
-  // --- Active On-Demand / API Call Claude Code Routines ---
+  // --- Active API-Triggered Claude Code Routines (7) ---
   {
     id: 'ga4-on-demand',
-    name: 'GA4 Agent On-Demand Report',
+    name: 'GA4 On-Demand Report',
     slug: 'ga4-on-demand',
     routineId: 'trig_01DFkHgvzKJUDCNcHwM87gyS',
     runnerType: 'Claude Code Cloud Worker',
     category: 'Marketing',
     active: true,
-    description: 'Powers the dashboard GA4 Agent tab. Triggered on-demand via API endpoint (POST /api/ga4-agent/run). Atomically claims pending natural language analytics queries from public.ga4_agent_requests, executes scripts/ga4_routine.py in a secure cloud container using Google Ads & GA4 credentials, and stores markdown report analysis back in Supabase.',
+    description: 'Powers the dashboard GA4 Agent tab. Triggered on-demand via API endpoint (POST /api/ga4-agent/run). Atomically claims pending natural language analytics queries from public.ga4_agent_requests, executes scripts/ga4_routine.py using Google Ads & GA4 credentials, and stores markdown report analysis back in Supabase.',
     triggerType: 'API Call',
     scheduleDesc: 'On-Demand via API Call (/api/ga4-agent/run)',
     cronExpression: null,
     cronHuman: 'Triggered by user query / fire bearer token',
-    connectors: ['GA4 Service Account', 'Google Ads API', 'Supabase MCP', 'Cloud Container'],
-    model: 'Claude Code Cloud Worker (On-Demand)',
+    connectors: ['Supabase', 'Google Drive', 'Gmail', 'ActiveCampaign', 'Xero', 'Fathom', 'monday.com'],
+    model: 'Sonnet 5.5',
     targetTables: ['public.ga4_agent_requests'],
     sourceDoc: 'routines/ga4-on-demand.md',
-    promptNotes: 'Fired server-side with GA4_ROUTINE_FIRE_TOKEN, maps user prompt to ga4_routine.py arguments, executes Python script against Google Analytics Data API, and writes result to ga4_agent_requests.'
-  },
-
-  // --- Retired / Superseded Routines (Kept for Historical Monitoring) ---
-  {
-    id: 'roas-year-on-year-sync',
-    name: 'ROAS Year-on-Year Sync (Retired)',
-    slug: 'roas-year-on-year-sync',
-    routineId: 'trig_011wFrti6fguprMJa9nqujTo',
-    runnerType: 'Claude Code Cloud Routine',
-    category: 'Marketing',
-    active: false,
-    description: 'Synchronized calendar-year Google Ads ROAS data from Google Sheet "MAG Marketing ROAS Report" into public.roas_year_on_year. Retired on 2026-10-20 and superseded by live dynamic database computation in roas.js.',
-    triggerType: 'Scheduled',
-    scheduleDesc: 'Formerly Mon 06:00 AM PH · Disabled 2026-10-20',
-    cronExpression: '0 22 * * 0',
-    cronHuman: 'Disabled (enabled: false)',
-    connectors: ['Google Sheets Connector', 'Supabase MCP'],
-    model: 'Claude Code Cloud Agent',
-    targetTables: ['public.roas_year_on_year'],
-    sourceDoc: 'routines/roas-year-on-year-sync.md',
-    promptNotes: 'Formerly read rows 5-9 and 15-18 from Year on Year sheet tab. Preserved in disabled state for historical record.'
+    promptNotes: 'Repo: yen93/google_ads_leads_tracking. Fired server-side with GA4_ROUTINE_FIRE_TOKEN, runs scripts/ga4_routine.py against GA4 Data API, and writes markdown table results to ga4_agent_requests.'
   },
   {
-    id: 'simple-digital-fees-sync',
-    name: 'Simple Digital Fees Sync (Superseded)',
-    slug: 'simple-digital-fees-sync',
-    routineId: null,
-    runnerType: 'Claude Code Cloud Routine',
-    category: 'Marketing',
-    active: false,
-    description: 'Planned routine to extract GoCardless debit notices from Gmail for Simple Digital agency fees. Superseded before activation on 2026-10-23 by the automated xero-ad-spend-sync Supabase Edge Function.',
-    triggerType: 'Scheduled',
-    scheduleDesc: 'Planned Monthly 1st · Superseded 2026-10-23',
-    cronExpression: '0 22 L * *',
-    cronHuman: 'Superseded by Xero Edge Function',
-    connectors: ['Gmail MCP', 'Supabase MCP'],
-    model: 'Claude Code Cloud Agent',
-    targetTables: ['public.simple_digital_fees_monthly'],
-    sourceDoc: 'routines/simple-digital-fees-sync.md',
-    promptNotes: 'Intended to search Gmail for GoCardless debits and subtract $600 SEO fee. Handled directly via Xero bank transactions instead.'
+    id: 'team-offsite-proposal-maker',
+    name: 'Team Offsite Proposal Maker',
+    slug: 'team-offsite-proposal-maker',
+    routineId: 'trig_01C2wgFdVz9yZSC3gxK9wWjZ',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'Sales',
+    active: true,
+    description: 'Automated Team Offsite proposal maker reading the Supabase queue (proposal_type = Team Offsite), transcribing demo notes and Fathom context, editing the Google Slides template in place via v2_tools.py, and emailing the reviewer.',
+    triggerType: 'API Call',
+    scheduleDesc: 'On-Demand via API Call (Proposal Router)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API by proposal-router-hourly',
+    connectors: ['Supabase', 'Fathom', 'Gmail', 'Google Drive', 'ActiveCampaign', 'monday.com', 'RocketReach'],
+    model: 'Sonnet 5',
+    targetTables: [],
+    sourceDoc: 'yen93/team_offsite_proposal_maker',
+    promptNotes: 'Repo: yen93/team_offsite_proposal_maker. Customizes Team Offsite Google Slides template in place via v2_tools.py and emails reviewer.'
+  },
+  {
+    id: 'uncharted-ice-proposal-maker-v2',
+    name: 'Uncharted Ice Proposal Maker V2',
+    slug: 'uncharted-ice-proposal-maker-v2',
+    routineId: 'trig_016A8ahwJy4x7DKjxFhTmGh5',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'Sales',
+    active: true,
+    description: 'Automated Uncharted Ice proposal maker reading the Supabase queue, transcribing demo notes and Fathom context, editing the Google Slides template in place (including bonus slides and client logo swap via v2_tools.py), and emailing Liv for review.',
+    triggerType: 'API Call',
+    scheduleDesc: 'On-Demand via API Call (Proposal Router)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API by proposal-router-hourly',
+    connectors: ['Supabase', 'Fathom', 'Gmail', 'Google Drive', 'ActiveCampaign', 'monday.com', 'RocketReach'],
+    model: 'Sonnet 5',
+    targetTables: [],
+    sourceDoc: 'yen93/uncharted_ice_proposal_maker_v2',
+    promptNotes: 'Repo: yen93/uncharted_ice_proposal_maker_v2. Customizes Uncharted Ice Slides deck, swaps client logo, handles bonus slides, and emails Liv.'
+  },
+  {
+    id: 'imag-page-builder',
+    name: 'iMAG Page Builder',
+    slug: 'imag-page-builder',
+    routineId: 'trig_01Ri1mhfdBuHUYT5tCSSmYaG',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'General',
+    active: true,
+    description: 'Turns source content (Google Doc or inline content) into a self-contained HTML page matching the iMAG Google Sites theme and saves the rendered .html file to the shared Google Drive folder.',
+    triggerType: 'API Call',
+    scheduleDesc: 'On-Demand via API Call (Google Form / Skill)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API on submission',
+    connectors: ['Google Drive'],
+    model: 'Sonnet 5',
+    targetTables: [],
+    sourceDoc: 'iMAG Page Builder',
+    promptNotes: 'No repo attached. Renders iMAG-themed HTML pages and uploads them to Google Drive.'
+  },
+  {
+    id: 'proposal-router-hourly',
+    name: 'Proposal Router',
+    slug: 'proposal-router-hourly',
+    routineId: 'trig_01VUXJpHGMMEAABsEAVdWjJG',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'Sales',
+    active: true,
+    description: 'Reads new Google Form responses (demo notes + optional Proposal Type), routes to the appropriate proposal pipeline via manual selection or Claude vision classification, forwards the attachment via email, and fires the downstream proposal routine over HTTP.',
+    triggerType: 'API Call',
+    scheduleDesc: 'Via API Call (Hourly Trigger)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API (main.py)',
+    connectors: ['Supabase', 'Fathom', 'Gmail', 'Google Drive', 'ActiveCampaign', 'monday.com', 'Google Calendar'],
+    model: 'Sonnet 5',
+    targetTables: [],
+    sourceDoc: 'yen93/proposals_trigger',
+    promptNotes: 'Repo: yen93/proposals_trigger. Classifies demo notes and dispatches downstream proposal maker routines via HTTP.'
+  },
+  {
+    id: 'crossing-the-ice-keynote-automation-hourly',
+    name: 'Crossing the Ice Keynote Proposal Automation',
+    slug: 'crossing-the-ice-keynote-automation-hourly',
+    routineId: 'trig_01SJiDxNiKbNHHtBiUT2je93',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'Sales',
+    active: true,
+    description: 'Gmail-triggered pipeline for James Castrission Crossing the Ice Keynote sales proposals: finds unprocessed demo-notes emails, OCRs attachments via OpenAI vision, duplicates and customizes the Google Slides template, swaps client logo, enriches with Fathom notes, and logs dedup/audit state in Supabase.',
+    triggerType: 'API Call',
+    scheduleDesc: 'Via API Call (Proposal Router / Hourly)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API on demo-notes email',
+    connectors: ['Supabase', 'Fathom', 'Gmail', 'Google Drive', 'ActiveCampaign', 'monday.com', 'Google Calendar'],
+    model: 'Sonnet 5',
+    targetTables: ['public.crossing_the_ice_keynote_proposal_logs'],
+    sourceDoc: 'yen93/crossing_the_ice_keynote',
+    promptNotes: 'Repo: yen93/crossing_the_ice_keynote. Builds customized Crossing the Ice Keynote Slides decks and logs dedup state to crossing_the_ice_keynote_proposal_logs.'
+  },
+  {
+    id: 'interactive-keynote-proposals-automation-hourly',
+    name: 'Interactive Keynote Proposals Automation',
+    slug: 'interactive-keynote-proposals-automation-hourly',
+    routineId: 'trig_01KSh5tdtUWA1BXND9eNgR4R',
+    runnerType: 'Claude Code Cloud Worker',
+    category: 'Sales',
+    active: true,
+    description: 'Gmail-triggered pipeline for James Castrission Crossing the Ice Interactive Keynote offering: finds unprocessed demo-notes emails, OCRs attachments via OpenAI vision, duplicates and customizes the Google Slides template (client name + logo), enriches with Fathom notes, and logs dedup state in Supabase.',
+    triggerType: 'API Call',
+    scheduleDesc: 'Via API Call (Proposal Router / Hourly)',
+    cronExpression: null,
+    cronHuman: 'Triggered via API on demo-notes email',
+    connectors: ['Supabase', 'Fathom', 'Gmail', 'Google Drive', 'ActiveCampaign', 'monday.com', 'Google Calendar'],
+    model: 'Sonnet 5',
+    targetTables: [],
+    sourceDoc: 'yen93/interactive_keynote_proposals_automation',
+    promptNotes: 'Repo: yen93/interactive_keynote_proposals_automation. Builds customized Interactive Keynote Google Slides proposals from demo notes.'
   }
 ];
 
@@ -162,10 +254,27 @@ async function executeQuery(sql) {
  * Returns complete telemetry and status for all Claude Code Routines.
  */
 export async function getClaudeRoutines() {
+  let edmSyncTelemetry = null;
   let emailPartnerTelemetry = null;
   let salesToplineTelemetry = null;
   let invoiceTrackingTelemetry = null;
   let ga4AgentTelemetry = null;
+  let keynoteLogsTelemetry = null;
+
+  // 0. Fetch live telemetry from public.edm_report_metrics
+  try {
+    const res = await executeQuery(`
+      SELECT 
+        max(captured_at) as captured_at,
+        count(*) as row_count
+      FROM public.edm_report_metrics;
+    `);
+    if (res && res.length > 0 && res[0].captured_at) {
+      edmSyncTelemetry = res[0];
+    }
+  } catch (err) {
+    // Expected in offline local dev mode
+  }
 
   // 1. Fetch live telemetry from public.email_partner_metrics
   try {
@@ -244,34 +353,50 @@ export async function getClaudeRoutines() {
     // Expected in offline local dev mode
   }
 
+  // 5. Fetch live telemetry from public.crossing_the_ice_keynote_proposal_logs
+  try {
+    const res = await executeQuery(`
+      SELECT 
+        max(created_at) as last_run,
+        count(*) as total_logs
+      FROM public.crossing_the_ice_keynote_proposal_logs;
+    `);
+    if (res && res.length > 0 && res[0].last_run) {
+      keynoteLogsTelemetry = res[0];
+    }
+  } catch (err) {
+    // Table may live on a different Supabase project or offline local dev mode
+  }
+
   // Correlate telemetry for each catalog item
   const routines = ROUTINES_CATALOG.map((item) => {
     let status = 'active';
-    let statusLabel = 'Active';
+    let statusLabel = item.triggerType === 'API Call' ? 'Active (API)' : 'Active (Scheduled)';
     let lastRunAt = null;
-    let lastRunNotes = 'Active · Ready for execution';
+    let lastRunNotes = item.triggerType === 'API Call'
+      ? 'Active · Ready for API trigger'
+      : 'Active · Scheduled via Claude Code cloud routine';
     let rawOutput = null;
     let durationMs = null;
 
-    if (!item.active) {
-      status = 'inactive';
-      statusLabel = 'Retired / Superseded';
-      lastRunNotes = item.id === 'roas-year-on-year-sync'
-        ? 'Retired 2026-10-20 · Superseded by dynamic database computation in roas.js'
-        : 'Superseded 2026-10-23 · Automated via xero-ad-spend-sync edge function';
-      return {
-        ...item,
-        status,
-        statusLabel,
-        lastRunAt: null,
-        lastRunNotes,
-        rawOutput: null,
-        durationMs: null
-      };
+    // EDM Daily Sync
+    if (item.id === 'edm-sync') {
+      if (edmSyncTelemetry && edmSyncTelemetry.captured_at) {
+        lastRunAt = new Date(edmSyncTelemetry.captured_at).toISOString();
+        status = 'succeeded';
+        statusLabel = 'Succeeded';
+        const rows = Number(edmSyncTelemetry.row_count || 0).toLocaleString();
+        lastRunNotes = `Succeeded · Daily EDM snapshot captured (${rows} total rows in edm_report_metrics)`;
+        rawOutput = edmSyncTelemetry;
+      } else {
+        status = 'active';
+        statusLabel = 'Active (Scheduled)';
+        lastRunNotes = 'Active · Scheduled daily 6:00 AM PH via Claude Code cloud routine';
+      }
     }
 
     // Email Partners Sync
-    if (item.id === 'email-partners-sync') {
+    else if (item.id === 'email-partners-sync') {
       if (emailPartnerTelemetry && emailPartnerTelemetry.captured_at) {
         lastRunAt = new Date(emailPartnerTelemetry.captured_at).toISOString();
         status = 'succeeded';
@@ -357,6 +482,18 @@ export async function getClaudeRoutines() {
         status = 'active';
         statusLabel = 'Active (On-Demand)';
         lastRunNotes = 'Active · Ready for on-demand queries via /api/ga4-agent/run';
+      }
+    }
+
+    // Crossing the Ice Keynote Proposal Automation
+    else if (item.id === 'crossing-the-ice-keynote-automation-hourly') {
+      if (keynoteLogsTelemetry && keynoteLogsTelemetry.last_run) {
+        lastRunAt = new Date(keynoteLogsTelemetry.last_run).toISOString();
+        status = 'succeeded';
+        statusLabel = 'Succeeded';
+        const total = Number(keynoteLogsTelemetry.total_logs || 0).toLocaleString();
+        lastRunNotes = `Succeeded · ${total} proposal runs logged in crossing_the_ice_keynote_proposal_logs`;
+        rawOutput = keynoteLogsTelemetry;
       }
     }
 

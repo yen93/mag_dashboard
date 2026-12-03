@@ -115,12 +115,13 @@ export const N8N_AUTOMATIONS_CATALOG = [
     targetTables: ['public.sales_outreach_leads'],
     downstreamNodesCount: 70
   },
+  // --- Batch Mailer: Cold Alternate Leads (Workflow: GJqFPYjAvw3EOKnF) ---
   {
     id: 'n8n-batch-mailer-alternate-cold-leads',
     name: 'Batch Mailer — Alternate Cold Leads',
     slug: 'n8n-batch-mailer-alternate-cold-leads',
-    workflowName: 'Sales Batch Mailer V2',
-    workflowId: 'cMQvsiTLhNoHK1Fm',
+    workflowName: 'Batch Mailer: Cold Alternate Leads',
+    workflowId: 'GJqFPYjAvw3EOKnF',
     webhookNodeName: 'Webhook3',
     webhookPath: 'e64817f4-c359-4bc2-a40f-ca9e23b92fe7',
     webhookUrl: 'https://n8n-659687081407.australia-southeast1.run.app/webhook/e64817f4-c359-4bc2-a40f-ca9e23b92fe7',
@@ -131,10 +132,79 @@ export const N8N_AUTOMATIONS_CATALOG = [
     cronExpression: '30 22 * * 0-4',
     cronHuman: 'Mon–Fri 6:30 AM Manila (22:30 UTC)',
     scheduleDesc: 'Monday through Friday at 6:30 AM Manila (cron: 30 22 * * 0-4)',
-    description: 'Batches cold email sequence outreach for alternate contacts within targeted corporate enterprise accounts, generating Gmail drafts with contextual copy.',
+    description: 'Batches cold email sequence outreach for alternate contacts in public.alternate_leads and public.ai_verified_cold_leads, generating Gmail drafts with contextual copy.',
+    connectors: ['Supabase Postgres', 'Gmail API'],
+    targetTables: ['public.alternate_leads', 'public.ai_verified_cold_leads'],
+    downstreamNodesCount: 28
+  },
+
+  // --- Batch Mailer: Auto Found Educ Leads (Workflow: PBerc0LXLdUEDmn8) ---
+  {
+    id: 'n8n-batch-mailer-auto-found-educ-leads',
+    name: 'Batch Mailer — Auto Found Education Leads',
+    slug: 'n8n-batch-mailer-auto-found-educ-leads',
+    workflowName: 'Batch Mailer: Auto Found Educ Leads',
+    workflowId: 'PBerc0LXLdUEDmn8',
+    webhookNodeName: 'Webhook',
+    webhookPath: '8b9441bd-116e-4236-bfeb-a18f427a4d57',
+    webhookUrl: 'https://n8n-659687081407.australia-southeast1.run.app/webhook/8b9441bd-116e-4236-bfeb-a18f427a4d57',
+    httpMethod: 'GET',
+    category: 'Sales',
+    active: true,
+    cronJobName: 'n8n-batch-mailer-auto-found-educ-leads',
+    cronExpression: '0 0 * * 1-5',
+    cronHuman: 'Mon–Fri 8:00 AM Manila (00:00 UTC)',
+    scheduleDesc: 'Monday through Friday at 8:00 AM Manila (cron: 0 0 * * 1-5)',
+    description: 'Processes AI-discovered education sector leads from public.auto_found_educ_leads with verified POC emails, prepares personalized Gmail outreach drafts, and tracks outreach status.',
+    connectors: ['Supabase Postgres', 'Gmail API'],
+    targetTables: ['public.auto_found_educ_leads'],
+    downstreamNodesCount: 19
+  },
+
+  // --- Batch Mailer: Manually Found Educ Leads (Workflow: w9kO5EY0I5wRO1xz) ---
+  {
+    id: 'n8n-batch-mailer-manually-found-educ-leads',
+    name: 'Batch Mailer — Manually Found Education Leads',
+    slug: 'n8n-batch-mailer-manually-found-educ-leads',
+    workflowName: 'Batch Mailer: Manually Found Educ Leads',
+    workflowId: 'w9kO5EY0I5wRO1xz',
+    webhookNodeName: 'Schedule Trigger',
+    webhookPath: '',
+    webhookUrl: '',
+    httpMethod: 'SCHEDULE',
+    category: 'Sales',
+    active: true,
+    cronJobName: 'n8n-schedule-trigger',
+    cronExpression: 'Every 5 minutes (n8n Schedule Trigger)',
+    cronHuman: 'Every 5 minutes (n8n Schedule Trigger)',
+    scheduleDesc: 'Every 5 minutes via n8n Schedule Trigger',
+    description: 'Polls public.manually_found_educ_leads and Google Sheets for newly added education sector leads from the last 24 hours, prepares personalized Gmail outreach drafts, and logs outreach state.',
     connectors: ['Supabase Postgres', 'Google Sheets', 'Gmail API'],
-    targetTables: ['public.sales_outreach_leads'],
-    downstreamNodesCount: 66
+    targetTables: ['public.manually_found_educ_leads'],
+    downstreamNodesCount: 15
+  },
+
+  // --- Batch Mailer: Insta Leads (Workflow: MbZmLj9ClvTCTcbR) ---
+  {
+    id: 'n8n-batch-mailer-insta-leads',
+    name: 'Batch Mailer — Instagram Story Leads',
+    slug: 'n8n-batch-mailer-insta-leads',
+    workflowName: 'Batch Mailer: Insta Leads',
+    workflowId: 'MbZmLj9ClvTCTcbR',
+    webhookNodeName: 'Webhook',
+    webhookPath: '7851528b-0f62-4194-a291-3f61319e5614',
+    webhookUrl: 'https://n8n-659687081407.australia-southeast1.run.app/webhook/7851528b-0f62-4194-a291-3f61319e5614',
+    httpMethod: 'GET',
+    category: 'Sales',
+    active: true,
+    cronJobName: 'n8n-batch-mailer-insta-leads',
+    cronExpression: '0 22 * * 0-4',
+    cronHuman: 'Mon–Fri 6:00 AM Manila (22:00 UTC)',
+    scheduleDesc: 'Monday through Friday at 6:00 AM Manila (cron: 0 22 * * 0-4)',
+    description: 'Selects Instagram story leads flagged Send intro in public.insta_stories, matches speaker pronouns, creates Gmail intro outreach drafts, and marks outreach status processed.',
+    connectors: ['Supabase Postgres', 'Gmail API'],
+    targetTables: ['public.insta_stories', 'public.ai_scraped_soc_med_leads'],
+    downstreamNodesCount: 27
   },
   {
     id: 'n8n-batch-mailer-ai-scraped-cold-leads',

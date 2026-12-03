@@ -545,11 +545,9 @@
       <!-- Trigger-Type Filter Row -->
       <div class="filter-bar">
         <div class="filter-tabs" id="typeFilters">
-          <button class="filter-btn active" data-filter="active" onclick="setFilter('type', 'active', this)">Active Only</button>
-          <button class="filter-btn" data-filter="all" onclick="setFilter('type', 'all', this)">All Routines</button>
+          <button class="filter-btn active" data-filter="active" onclick="setFilter('type', 'active', this)">All Active</button>
           <button class="filter-btn" data-filter="Scheduled" onclick="setFilter('type', 'Scheduled', this)">Scheduled Only</button>
           <button class="filter-btn" data-filter="API Call" onclick="setFilter('type', 'API Call', this)">API &amp; On-Demand</button>
-          <button class="filter-btn" data-filter="retired" onclick="setFilter('type', 'retired', this)">Retired / Superseded</button>
         </div>
       </div>
 
@@ -626,12 +624,15 @@
     // Sourced from the "AI & Automation Published iMAG Pages" sheet — routines
     // without a published guide are left blank for now.
     var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+    var IMAG_PROPOSAL = IMAG_BASE + 'sales/proposal-automation';
     var IMAG_FN_PAGES = {
-      // Already linked (kept as-is)
-      'roas-year-on-year-sync': IMAG_BASE + 'marketing/roas-dashboard-tab',
-
-      // Newly linked from "AI & Automation Published iMAG Pages"
-      'ga4-on-demand': IMAG_BASE + 'marketing/mag-ga4-agent'
+      'ga4-on-demand': IMAG_BASE + 'marketing/mag-ga4-agent',
+      'imag-page-builder': IMAG_BASE + 'general/imag-page-builder',
+      'team-offsite-proposal-maker': IMAG_PROPOSAL,
+      'uncharted-ice-proposal-maker-v2': IMAG_PROPOSAL,
+      'proposal-router-hourly': IMAG_PROPOSAL,
+      'crossing-the-ice-keynote-automation-hourly': IMAG_PROPOSAL,
+      'interactive-keynote-proposals-automation-hourly': IMAG_PROPOSAL
     };
     var IMAG_DEPT_PAGES = {
       // No per-department landing guides yet — left blank intentionally.

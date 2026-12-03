@@ -506,7 +506,7 @@
         <div class="kpi-card">
           <span class="kpi-label">Active Automations</span>
           <span class="kpi-val" id="kpiActive">—</span>
-          <span class="kpi-sub" id="kpiTotalSub">Of 30 total webhooks</span>
+          <span class="kpi-sub" id="kpiTotalSub">Of 33 total automations</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Parent Workflows</span>
@@ -630,6 +630,7 @@
     var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
     var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
     var IMAG_BATCH_MAILER = IMAG_BASE + 'sales/sales-batch-mailer';
+    var IMAG_EDUC_BATCH_MAILER = IMAG_BASE + 'sales/education-sector-batch-mailer';
     var IMAG_AC_NOTES = IMAG_BASE + 'sales/ac-notes-automation-follow-up-sequence';
     var IMAG_COLD_FOLLOWUP = IMAG_BASE + 'sales/cold-leads-follow-up-sequence';
     var IMAG_COLD_SCRAPER = IMAG_BASE + 'sales/cold-leads-scraper';
@@ -643,12 +644,15 @@
       'insta-story-scraper-log-to-sheet-and-notify-liv': IMAG_INSTA,
       'n8n-soc-med-follow-up': IMAG_SOCIAL,
 
-      // Sales Batch Mailer V2
+      // Sales Batch Mailer V2 & Split Batch Mailer Workflows
       'n8n-batch-mailer-ai-scraped-soc-med-leads': IMAG_BATCH_MAILER,
       'n8n-batch-mailer-manually-found-leads': IMAG_BATCH_MAILER,
       'n8n-batch-mailer-ai-soc-med-alternate-leads': IMAG_BATCH_MAILER,
       'n8n-batch-mailer-alternate-cold-leads': IMAG_BATCH_MAILER,
       'n8n-batch-mailer-ai-scraped-cold-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-insta-leads': IMAG_BATCH_MAILER,
+      'n8n-batch-mailer-auto-found-educ-leads': IMAG_EDUC_BATCH_MAILER,
+      'n8n-batch-mailer-manually-found-educ-leads': IMAG_EDUC_BATCH_MAILER,
 
       // AC Notes Automation (Follow-up Sequence)
       'n8n-ac-notes-intro': IMAG_AC_NOTES,
