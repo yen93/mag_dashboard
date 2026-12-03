@@ -12,12 +12,17 @@
 
 **major_mag_systems:**
 1. Dashboard
-2. Sales Review Web App
-3. lead_scrapers
-4. batch_mailers
-5. follow_up_sequences
-6. gmail_automations
-7. proposal_automations
+2. mag_outbound_hub
+3. gen_gmail_automations
+4. proposal_automations
+5. others
+
+**mag_outbound_hub:**
+1. lead_scrapers
+2. batch_mailers
+3. follow_up_sequences
+4. sales_gmail_automations
+
 
 **lead_scrapers:**
 1. Instagram
@@ -41,11 +46,13 @@
 2. LinkedIn Corporate Lead Finder
 3. LinkedIn Competitor Leads Scraper
 
-**gmail_automations:**
+**gen_gmail_automations:**
 1. AI Draft Writer
 2. AI Drafting Plugin
-3. leads_response_routers
-4. bounced_lead_routers
+
+**sales_gmail_automations:**
+1. leads_response_routers
+2. bounced_lead_routers
 
 **leads_response_routers:**
 1. Social Media

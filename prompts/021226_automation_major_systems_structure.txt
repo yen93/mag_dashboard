@@ -1,0 +1,12 @@
+## main task: update mag_systems.html
+- transfer "Referred Leads Chase 1" to "Other" major systems.
+- remove "Show Paused" option. we should only display active automations like "Active & Running" card. remove Total Automations card. 
+- change Dashboard sections to the mag_departments
+- under Dashboard "ONLY" replace iMAG column with "Page" column and it should be the tab/page where the automation is being used and we should be able to click on it and be routed to the page.
+
+
+**mag_departments:**
+Sales
+Marketing
+Operations
+AI & Automation
