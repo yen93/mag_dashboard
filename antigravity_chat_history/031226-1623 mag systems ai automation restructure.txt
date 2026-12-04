@@ -1,0 +1,106 @@
+================================================================================
+UPDATE DOCUMENTATION: MAG SYSTEMS AI AUTOMATION RESTRUCTURE
+Timestamp: 03/12/26 16:23 (PHT / UTC+8)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. UNIFIED MAG SYSTEMS OVERVIEW TAB (public/mag_systems.html)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Non-technical stakeholders needed a single, digestible big-picture view of
+  everything built for MAG across all three technical automation platforms
+  (Supabase DB Automations, Claude Code Routines, and n8n Workflows), organized
+  by major business systems rather than underlying infrastructure.
+
+* Technical Changes:
+  - Created public/mag_systems.html:
+    * Fetches live telemetry in parallel from:
+      - /api/operations/db-automations (62 cataloged)
+      - /api/operations/claude-routines (11 cataloged)
+      - /api/operations/n8n-automations (33 cataloged; 31 active, 2 paused)
+    * Filters to active automations only (104 active across all 3 platforms;
+      removed Total Automations KPI card and Show Paused toggle).
+    * Executive KPI row: Major MAG Systems (5), Active & Running (with DB /
+      Claude / n8n breakdown), Healthy / Nominal, Warnings & Issues.
+    * Organizes all 104 active automations into 5 Major MAG Systems toggles:
+      1. Dashboard (43) — sectioned by MAG department:
+         - Sales (8), Marketing (27), Operations (6), AI & Automation (2)
+         - Replaces the iMAG column (Dashboard ONLY) with a clickable "Page"
+           column routing directly to the dashboard tab/page using each
+           automation (e.g. sales_overview.html, roas.html, ac_contact_sources.html,
+           mag_buyer_sheet.html, invoice_tracking.html, checkin.html).
+      2. MAG Outbound Hub (49) — nested 4-pillar hierarchy:
+         - Lead Scrapers (Instagram; LinkedIn Scrapers -> Comments / Corporate /
+           Competitor; Education Sector; Cold)
+         - Batch Mailers (Social Media, Cold, Education Sector, Bureau)
+         - Follow-up Sequences (Social Media, Cold, Education Sector)
+         - Sales Gmail Automations (Leads Response Routers -> Social Media /
+           Cold / Education Sector; Bounced Email Routers -> Social Media / Cold /
+           Education Sector Gmail Labels & Gmail Inbox)
+      3. General Gmail Automations (2 + live plugin) — AI Draft Writer
+         (draft-james-reply, renew-gmail-watch) and AI Drafting Plugin
+         (Google Workspace Gmail Add-on).
+      4. Proposal Automations (5) — crossing-the-ice-keynote-automation-hourly,
+         interactive-keynote-proposals-automation-hourly,
+         team-offsite-proposal-maker, uncharted-ice-proposal-maker-v2,
+         proposal-router-hourly.
+      5. Others (5) — Sales Support & Re-engagement
+         (n8n-sales-daily-email-notification, alternate-lead-finder,
+         process-unresponsive-lost-leads, referred-leads-chase-1) and
+         Internal & Team Utilities (imag-page-builder).
+    * "All Systems" displays collapsed executive summary cards only (Expand All /
+      Collapse All buttons removed); clicking any system opens it directly.
+    * Inside each Major MAG System, horizontal section / channel / pipeline
+      toggle pills display one focused table at a time with a breadcrumb banner.
+    * Includes platform filter pills (All Platforms, DB Automations, Claude
+      Routines, n8n Workflows), live search, PH-time schedule formatting, iMAG
+      guide links, and a technical telemetry detail modal.
+
+2. AI & AUTOMATION HORIZONTAL SUB-NAV & "MORE" DROPDOWN
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Restructure the AI & Automation department navigation to mirror Marketing's
+  horizontal sub-tab bar and tuck the legacy platform-specific monitoring pages
+  under a "More" dropdown.
+
+* Technical Changes:
+  - Updated public/app.css:
+    * Added .ai-automation-layout and #aiAutomationNav to the horizontal sub-tab
+      bar and .more-wrap / .more-menu rules (with max-width: none for edge-to-edge
+      alignment on wide tables, and hidden in .restricted-view).
+  - Updated public/app.js:
+    * Refactored renderAiAutomationSidebar(active) to render inline primary tabs
+      (MAG Systems, Team Check-in, Ticketing) plus a "More" dropdown containing
+      DB Automations (builds_monitoring.html), Claude Code Routines
+      (claude_routines.html), and n8n Automations (n8n_automations.html), with
+      click-to-toggle, click-away, and Escape close behavior.
+  - Bumped cache-bust query strings (app.css?v=2, app.js?v=23) across all 6
+    AI & Automation pages:
+    * public/mag_systems.html
+    * public/builds_monitoring.html
+    * public/claude_routines.html
+    * public/n8n_automations.html
+    * public/checkin.html
+    * public/ticketing.html
+
+3. ADDITIONAL DELIVERABLES
+--------------------------------------------------------------------------------
+* Drafted a review request email for Marielle summarizing the AI & Automation
+  restructure and linking directly to the live MAG Systems page:
+  https://dashboard-659687081407.australia-southeast1.run.app/mag_systems.html
+
+4. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* JavaScript syntax validated via Node vm.Script on public/mag_systems.html
+  and public/app.js (0 errors).
+* Automated catalog mapping verification against server/metrics/db-automations.js,
+  server/metrics/claude-routines.js, and server/metrics/n8n-automations.js:
+  - Total active catalog items mapped: 104 (DB: 62, Claude: 11, n8n: 31 active)
+  - Unmapped items: 0
+  - Invalid system/group paths: 0
+  - Dashboard items with valid existing public/*.html Page links: 43/43
+  - Confirmed Dashboard renders "Page" column (no "iMAG"), while other major
+    systems render "iMAG" column (no "Page").
+  - Confirmed "All Systems" renders 5 collapsed summary cards with 0 tables, and
+    single-system views render section/channel toggle bars with 1 focused table.
+================================================================================
