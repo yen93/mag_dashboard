@@ -473,16 +473,14 @@ function renderAiAutomationSidebar(active) {
 function renderSalesSidebar(active) {
   var el = document.getElementById('salesNav');
   if (!el) return;
+  // The lead-review queues (Education Outreach / Education Leads / Alternate Leads /
+  // Insta Leads) were removed from the tab bar 2026-12-04; the pages stay reachable by URL.
   var items = [
     ['overview',         'Overview',           'sales_overview.html'],
     ['sales-enquiries',  'Sales & Enquiries',  'sales_enquiries.html'],
     ['conference',       'Conference',         'sales_conference.html'],
     ['breakdowns',       'Breakdowns',         'sales_breakdowns.html'],
     ['conferences',      'Conferences',        'sales.html'],
-    ['education',        'Education Outreach',  'education_outreach.html'],
-    ['educ-leads',       'Education Leads',     'education_leads.html'],
-    ['alternate',        'Alternate Leads',     'alternate_leads.html'],
-    ['insta-leads',      'Insta Leads',         'insta_leads.html'],
   ];
   el.innerHTML = items.map(function (it) {
     return '<a class="subtab' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';

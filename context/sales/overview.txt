@@ -4,14 +4,15 @@
 - **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
   LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
   as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
-  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **9 tabs, all
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **5 tabs, all
   inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
   (`sales_enquiries.html`), Conference (`sales_conference.html`), Breakdowns
-  (`sales_breakdowns.html`), Conferences (`sales.html`), Education Outreach
-  (`education_outreach.html`), Education Leads (`education_leads.html`), Alternate Leads
-  (`alternate_leads.html`), Insta Leads (`insta_leads.html`). Keys:
-  `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`/`education`/`educ-leads`/
-  `alternate`/`insta-leads`. **CSS:** `#salesNav` was added to the shared horizontal override
+  (`sales_breakdowns.html`), Conferences (`sales.html`). Keys:
+  `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`. **The 4 lead-review queues
+  (Education Outreach, Education Leads, Alternate Leads, Insta Leads) were REMOVED from the tab bar
+  2026-12-04** — the pages still exist, still render the Sales nav (no tab active), and stay reachable
+  by URL / inbound links; re-add them to the `items` list in `renderSalesSidebar` to restore.
+  **CSS:** `#salesNav` was added to the shared horizontal override
   block in `app.css` (reuses Marketing's `.subtab` styling; `#salesNav` gets `max-width:none` so
   the 9-tab bar runs full width) and `.sales-layout` was added to the `display:block` rule.
   Each Sales page wraps `<main>` in `<div class="sales-layout"><nav class="subtabs" id="salesNav">`

@@ -62,7 +62,7 @@ per-page `.txt` the single source of truth for that page.
 | Ad Platforms (`ad_platforms.html`) | `context/marketing/ad-platforms.txt` |
 | GA4 & Ads Leads Tracking (`ac_contact_sources.html`) + GA4 rebuild tables + Calendly | `context/marketing/ga4-leads-tracker.txt` |
 | Time Doctor Sync (`td_sync.html`, More dropdown) | `context/marketing/td-sync.txt` |
-### Sales (horizontal sub-tab bar; 9 tabs. `sales_overview.html` top-line split into 4 tabs 2026-12-04)
+### Sales (horizontal sub-tab bar; 5 tabs. `sales_overview.html` top-line split into 4 tabs 2026-12-04; Education/Alternate/Insta pages removed from the bar but still live)
 | Page / tab | Context file |
 |---|---|
 | Overview / Sales & Enquiries / Conference / Breakdowns (`sales_overview.html`, `sales_enquiries.html`, `sales_conference.html`, `sales_breakdowns.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |

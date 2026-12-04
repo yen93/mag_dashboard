@@ -17,13 +17,15 @@
   **Sales nav RESTRUCTURED to a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the
   "Sales left sidebar" description below).** `renderSalesSidebar(active)` in `app.js` now renders a
   HORIZONTAL bar into `<nav class="subtabs" id="salesNav">` (not an `<aside class="subnav">`), mirroring
-  Marketing/AI & Automation. **9 tabs, ALL inline (no "More" dropdown):** the old monolithic
+  Marketing/AI & Automation. **5 tabs, ALL inline (no "More" dropdown):** the old monolithic
   `sales_overview.html` was split into 4 tabs — Overview (`sales_overview.html`), Sales & Enquiries
   (`sales_enquiries.html`), Conference (`sales_conference.html`), Breakdowns (`sales_breakdowns.html`) —
-  followed by the existing Conferences (`sales.html`), Education Outreach (`education_outreach.html`),
-  Education Leads (`education_leads.html`), Alternate Leads (`alternate_leads.html`), Insta Leads
-  (`insta_leads.html`). Keys: `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`/
-  `education`/`educ-leads`/`alternate`/`insta-leads`. **CSS (app.css):** `#salesNav` was ADDED to the
+  followed by the existing Conferences (`sales.html`). Keys:
+  `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`. **The 4 lead-review queues
+  (Education Outreach `education_outreach.html`, Education Leads `education_leads.html`, Alternate Leads
+  `alternate_leads.html`, Insta Leads `insta_leads.html`) were REMOVED from the tab bar 2026-12-04** —
+  those pages still render the Sales nav + stay reachable by URL; re-add to `renderSalesSidebar`'s
+  `items` to restore. **CSS (app.css):** `#salesNav` was ADDED to the
   shared horizontal override block (next to `#marketingNav`/`#aiAutomationNav`) — reuses the `.subtab`
   styling, and `#salesNav` gets `max-width:none` so the 9-tab bar runs full width — and `.sales-layout`
   was added to the `display:block` stack rule. **Shared logic now lives in `public/sales_common.js`**
