@@ -1,8 +1,10 @@
 // supabase/functions/fortnightly-checkin-email/index.ts
 //
-// Fortnightly Team Check-in invite. Emails EVERYONE in public.organization_users a
+// AI & Automation Team Check-in invite. Emails EVERYONE in public.organization_users a
 // link to the dashboard's Team Check-in form (AI & Automation > Team Check-in), so the
 // team can proactively flag what's working, what's not, and where we can improve.
+// The check-in is ATTRIBUTED (de-anonymised 2026-12-02) — the form auto-fills the
+// signed-in user's name, so the invite no longer promises anonymity.
 //
 // Cadence: pg_cron fires this WEEKLY every Friday 14:00 Manila (06:00 UTC), but the
 // function only actually sends on EVERY OTHER Friday — it gates on a fortnight anchor
@@ -90,27 +92,28 @@ function buildEmailHtml(firstName: string): string {
   return `
   <!DOCTYPE html>
   <html>
-  <head><meta charset="utf-8"><title>MAG Fortnightly Team Check-in</title></head>
+  <head><meta charset="utf-8"><title>MAG AI &amp; Automation Team Check-in</title></head>
   <body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 0;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #cbd5e1;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.06);">
           <tr>
             <td style="background:#0f172a;padding:22px 28px;">
-              <div style="font-size:11px;text-transform:uppercase;color:#94a3b8;font-weight:700;letter-spacing:1px;">MyAdventure Group</div>
-              <div style="font-size:20px;font-weight:700;color:#ffffff;margin-top:3px;">Fortnightly Team Check-in</div>
+              <div style="font-size:11px;text-transform:uppercase;color:#94a3b8;font-weight:700;letter-spacing:1px;">MyAdventure Group &middot; AI &amp; Automation</div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;margin-top:3px;">AI &amp; Automation Team Check-in</div>
             </td>
           </tr>
           <tr>
             <td style="padding:26px 28px 8px;">
               <p style="font-size:15px;margin:0 0 14px;">${greeting}</p>
               <p style="font-size:14px;line-height:1.6;color:#334155;margin:0 0 14px;">
-                It's check-in time 🎉 Taking <strong>2 minutes</strong> to share how things are going helps us
-                catch what's working, fix what's not, and spot where we can improve — together.
+                It's check-in time 🎉 Taking <strong>2 minutes</strong> to share how our AI &amp; Automation
+                systems are working for you helps us catch what's working, clear the roadblocks in your
+                department, and spot new ideas we can build — together.
               </p>
               <p style="font-size:14px;line-height:1.6;color:#334155;margin:0 0 22px;">
-                Your response is <strong>completely anonymous</strong> — we never record who submitted it, so
-                please be candid.
+                Your response is <strong>attributed to you</strong> — your name is filled in automatically when
+                you sign in, so we can follow up directly on anything you raise. Please be candid.
               </p>
               <div style="text-align:center;margin:0 0 24px;">
                 <a href="${CHECKIN_FORM_URL}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:13px 30px;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;">
@@ -200,7 +203,7 @@ Deno.serve(async (req: Request) => {
           await client.send({
             from: `MAG Metrics <${GMAIL_USER}>`,
             to: r.email,
-            subject: "🗓️ Your 2-minute fortnightly check-in",
+            subject: "🗓️ Your 2-minute AI & Automation check-in",
             html: sanitizeEmailHtml(buildEmailHtml(r.firstName)),
           });
           sent++;

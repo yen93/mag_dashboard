@@ -1,0 +1,41 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-04
+Session: Update the fortnightly Team Check-in invite email (no longer anonymous; brand as "AI & Automation Team Check-in"), sanity-test, deploy the edge function, and test-send.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Update the fortnightly email: it's no longer anonymous. Also make sure it's indicated as the AI & Automations Check-in.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/ai-automation/checkin.txt, then located the sender: supabase/functions/fortnightly-checkin-email/index.ts. Edited the email HTML so it no longer says "completely anonymous / we never record who submitted it" and instead says the response is attributed to the user (name auto-filled on sign-in, so follow-ups are possible). Re-branded to "AI & Automation Team Check-in" in the header title, an "AI & Automation" eyebrow, the <title>, the intro copy, and the subject ("Your 2-minute AI & Automation check-in"). Updated the file's header comment and context/ai-automation/checkin.txt. Noted a manual edge-function redeploy (--no-verify-jwt) was needed, and asked whether to also touch the footer.
+
+--------------------------------------------------------------------------------
+USER:
+sanity-check/test
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Deno was not installed (Node v24 was), so wrote a scratchpad Node script mirroring buildEmailHtml/sanitizeEmailHtml, rendered named and no-name preview HTML files, and ran 7 assertions (no "anonymous"/"never record", new header, attributed wording, first-name greeting, "Hi there," fallback, form URL) — all passed. Grep confirmed the only remaining "anonymity" mention was the explanatory code comment. Caveat stated: this did not exercise Deno runtime, the organization_users query, the fortnight gate or SMTP.
+
+--------------------------------------------------------------------------------
+USER:
+pls deploy and test send to julienne@myadventuregroup.com.au
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+No Supabase CLI locally, so used the Supabase MCP. Listed projects and edge functions: the function lives on MAGTestProject (aivitcomiywiysrfwqxt), currently verify_jwt=false (v4). Deployed the current file with verify_jwt explicitly false -> version 5, verify_jwt=false preserved. Test-sent with ?force=1&to=julienne@... -> sent 1, failed 0.
+Then checked whether today's scheduled cron send had already happened: cron.job_run_details showed the weekly job fired 2026-12-04 06:00:00 UTC, and net._http_response showed it had sent to all 10 org users (sent 10, failed 0) with the OLD anonymous copy — about 10 minutes before the fix deployed. Next scheduled send is Fri 2026-12-18. Offered three options (do nothing / re-send corrected invite to the team / re-send with a correction note), recommending the correction-note option, and asked for approval before sending anything further. No further team-wide send was made.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp (save chat, update docs)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history; updated as_built.txt (check-in entry + Last updated line) and context/ai-automation/checkin.txt (deployed v5 + the cron-timing gotcha). CLAUDE.md left unchanged (no always-apply rule or new topic). .gitignore left unchanged (already covers .env/credential patterns). No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================
