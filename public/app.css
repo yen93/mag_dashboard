@@ -99,6 +99,7 @@ body {
    (top tab bar + any sub-nav / marketing sub-tab bar). Added to <body> by initPage. */
 .restricted-view .tabbar,
 .restricted-view .subnav,
+.restricted-view #salesNav,
 .restricted-view #marketingNav,
 .restricted-view #aiAutomationNav { display: none !important; }
 
@@ -132,28 +133,28 @@ body {
   }
 }
 
-/* ---- Marketing & AI & Automation sub-tabs (horizontal secondary tab bar) ----
-   Overrides the shared .subnav left-sidebar styling for #marketingNav and #aiAutomationNav
-   (an id selector beats the .subnav class), so Sales & Operations keep their
-   left sidebars while Marketing and AI & Automation get a horizontal tab bar.
-   The link lists (primary tabs + "More" dropdown) are built by
-   renderMarketingSidebar() and renderAiAutomationSidebar() in app.js. */
-.marketing-layout, .ai-automation-layout { display: block; }   /* stack the nav on top of the content */
-#marketingNav, #aiAutomationNav {
+/* ---- Sales, Marketing & AI & Automation sub-tabs (horizontal secondary tab bar) ----
+   Overrides the shared .subnav left-sidebar styling for #salesNav, #marketingNav and
+   #aiAutomationNav (an id selector beats the .subnav class), so Operations keeps its
+   left sidebar while Sales, Marketing and AI & Automation get a horizontal tab bar.
+   The link lists (primary tabs + optional "More" dropdown) are built by
+   renderSalesSidebar() / renderMarketingSidebar() / renderAiAutomationSidebar() in app.js. */
+.sales-layout, .marketing-layout, .ai-automation-layout { display: block; }   /* stack the nav on top of the content */
+#salesNav, #marketingNav, #aiAutomationNav {
   display: flex; flex-flow: row wrap; align-items: center; gap: 2px;
   width: 100%; max-width: 1200px; flex: none; align-self: auto;
   min-height: 0; position: static; overflow: visible;
   margin: 0 0 18px; padding: 0 24px;
   background: transparent; border: none; border-bottom: 1px solid var(--border);
 }
-#aiAutomationNav { max-width: none; }
-#marketingNav .subtab, #aiAutomationNav .subtab {
+#salesNav, #aiAutomationNav { max-width: none; }
+#salesNav .subtab, #marketingNav .subtab, #aiAutomationNav .subtab {
   padding: 11px 15px 13px; color: var(--text-muted); font-size: 14px; font-weight: 600;
   text-decoration: none; background: none; border: none; border-bottom: 2px solid transparent;
   border-radius: 0; cursor: pointer; white-space: nowrap; font-family: inherit;
 }
-#marketingNav .subtab:hover, #aiAutomationNav .subtab:hover { color: var(--text); }
-#marketingNav .subtab.active, #aiAutomationNav .subtab.active { color: var(--text); border-bottom-color: var(--accent); }
+#salesNav .subtab:hover, #marketingNav .subtab:hover, #aiAutomationNav .subtab:hover { color: var(--text); }
+#salesNav .subtab.active, #marketingNav .subtab.active, #aiAutomationNav .subtab.active { color: var(--text); border-bottom-color: var(--accent); }
 #marketingNav .more-wrap, #aiAutomationNav .more-wrap { position: relative; }
 #marketingNav .more-btn::after, #aiAutomationNav .more-btn::after { content: ' \25BE'; font-size: 11px; }
 #marketingNav .more-menu, #aiAutomationNav .more-menu {

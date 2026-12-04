@@ -14,15 +14,30 @@
   lives UNDER Sales via the Sales left sidebar (see below). The `<nav class="tabbar">`
   block is duplicated in **all 16 pages** (the 14 originals + `home.html` + `roi.html`),
   so reordering/adding a top tab = edit them all.
-  **Sales left sidebar (as of 2026-10-22):** `sales.html` ("Conferences") is reached via a
-  left sidebar (`<aside class="subnav" id="salesNav">`) shown on **2 pages** —
-  `sales_overview.html` (Overview) and `sales.html` (Conferences). Built by ONE helper
-  `renderSalesSidebar(active)` in `app.js` (same shape/single-source-of-truth as the
-  Marketing & Operations helpers — **don't hand-duplicate**); each page wraps its `<main>` in
-  `<div class="sales-layout">` + the aside, keeps **Sales** as the active top tab, and calls
-  `renderSalesSidebar('<key>')` right after `initPage`. Reuses the same `.subnav`/`.subnav-link`
-  CSS; `.sales-layout` is added alongside `.marketing-layout`/`.operations-layout` on the three
-  shared layout rules in `app.css`. `sales.html` keeps its `<title>`/heading "Conferences".
+  **Sales nav RESTRUCTURED to a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the
+  "Sales left sidebar" description below).** `renderSalesSidebar(active)` in `app.js` now renders a
+  HORIZONTAL bar into `<nav class="subtabs" id="salesNav">` (not an `<aside class="subnav">`), mirroring
+  Marketing/AI & Automation. **9 tabs, ALL inline (no "More" dropdown):** the old monolithic
+  `sales_overview.html` was split into 4 tabs — Overview (`sales_overview.html`), Sales & Enquiries
+  (`sales_enquiries.html`), Conference (`sales_conference.html`), Breakdowns (`sales_breakdowns.html`) —
+  followed by the existing Conferences (`sales.html`), Education Outreach (`education_outreach.html`),
+  Education Leads (`education_leads.html`), Alternate Leads (`alternate_leads.html`), Insta Leads
+  (`insta_leads.html`). Keys: `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`/
+  `education`/`educ-leads`/`alternate`/`insta-leads`. **CSS (app.css):** `#salesNav` was ADDED to the
+  shared horizontal override block (next to `#marketingNav`/`#aiAutomationNav`) — reuses the `.subtab`
+  styling, and `#salesNav` gets `max-width:none` so the 9-tab bar runs full width — and `.sales-layout`
+  was added to the `display:block` stack rule. **Shared logic now lives in `public/sales_common.js`**
+  (loaded after `app.js` on the 4 split tabs; every render guards its own DOM so one shared pipeline
+  serves all tabs — detail → `context/sales/overview.txt`). The 4 split tabs each call
+  `initSales('<key>')`; the 5 pre-existing Sales pages kept their own scripts and just had the aside→nav
+  swap. **All 9 Sales pages bumped to `app.js?v=32`.** `sales.html` keeps its `<title>`/heading
+  "Conferences". Frontend/nav only → needs a Cloud Run redeploy.
+
+  **Sales left sidebar (as of 2026-10-22; SUPERSEDED 2026-12-04 — see the horizontal-bar note above):**
+  `sales.html` ("Conferences") was reached via a left sidebar (`<aside class="subnav" id="salesNav">`)
+  shown on `sales_overview.html` + `sales.html`. Built by ONE helper `renderSalesSidebar(active)` in
+  `app.js`; each page wrapped its `<main>` in `<div class="sales-layout">` + the aside. `.sales-layout`
+  was then flex alongside `.marketing-layout`/`.operations-layout`.
   **Marketing nav RESTRUCTURED to a HORIZONTAL sub-tab bar (as of 2026-11-05; supersedes the
   "Marketing left sidebar" description below for NAVIGATION — the backend/page details below still
   apply).** `renderMarketingSidebar(active)` in `app.js` now renders a HORIZONTAL sub-tab bar into

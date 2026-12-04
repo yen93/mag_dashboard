@@ -1,17 +1,55 @@
-# SALES — Overview (top-line) + Conferences
+# SALES — Overview (top-line) split into 4 tabs + Conferences
 # (Signpost note. Sales is LIVE, queried at runtime from Supabase.)
 
-- **Top tab = `sales_overview.html`** ("Sales" / Overview). **Naming gotcha:** `sales.html` is the
-  **Conferences** page (legacy name), NO longer a top tab — it lives UNDER Sales via the Sales
-  left sidebar (`renderSalesSidebar(active)`; see `context/shared/navigation.txt`), which is shown
-  on `sales_overview.html` (Overview) + `sales.html` (Conferences). `sales.html` keeps its
-  `<title>`/heading "Conferences".
+- **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
+  LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
+  as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **9 tabs, all
+  inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
+  (`sales_enquiries.html`), Conference (`sales_conference.html`), Breakdowns
+  (`sales_breakdowns.html`), Conferences (`sales.html`), Education Outreach
+  (`education_outreach.html`), Education Leads (`education_leads.html`), Alternate Leads
+  (`alternate_leads.html`), Insta Leads (`insta_leads.html`). Keys:
+  `overview`/`sales-enquiries`/`conference`/`breakdowns`/`conferences`/`education`/`educ-leads`/
+  `alternate`/`insta-leads`. **CSS:** `#salesNav` was added to the shared horizontal override
+  block in `app.css` (reuses Marketing's `.subtab` styling; `#salesNav` gets `max-width:none` so
+  the 9-tab bar runs full width) and `.sales-layout` was added to the `display:block` rule.
+  Each Sales page wraps `<main>` in `<div class="sales-layout"><nav class="subtabs" id="salesNav">`
+  and keeps **Sales** as the active top tab.
+
+- **The old monolithic `sales_overview.html` (4 stacked sections) is now 4 TABS**, one section each:
+  1. **Overview** (`sales_overview.html`) — Top-Line Header: KPI cards (`#kpis`, from
+     `/api/sales/topline-cards`) + income/split/enquiry/inbound-outbound charts + the toggled
+     **AC Deals table** (`/api/sales/ac-deals`).
+  2. **Sales & Enquiries** (`sales_enquiries.html`) — Total Sales / Enquiries: Conference vs
+     MAG-Experiences income (`#salesKpis` + two stream charts, derived from ac_deals_ytd).
+  3. **Conference** (`sales_conference.html`) — Conference — Overview: deals won / win rate /
+     avg deal / demos (`#confKpis`) + per-month trends + Direct-vs-Indirect pies. Needs BOTH
+     `/api/sales/topline` (demos + DI pies) AND `/api/sales/ac-deals` (deals-derived override).
+  4. **Breakdowns** (`sales_breakdowns.html`) — Conference deeper breakdowns: static
+     "needs setup" scaffolding cards (`#deeperGrid`, no toolbar, no API).
+
+- **Shared JS: `public/sales_common.js`** (loaded AFTER `app.js` on all 4 tabs) is the single
+  source of truth for the logic split out of the old inline monolith — the date toolbar wiring,
+  AC-deals loading, and all render functions. **Every render GUARDS on the DOM it needs** (income-box
+  / salesKpis / confKpis / deeperGrid / acDealsRows / kpis / solFrom), so the SAME shared
+  `apply` / `loadTopline` / `loadAcDeals` / `loadCards` pipeline is safe on any Sales tab and only
+  paints that tab's widgets. Each page's inline `<script>` is just `initSales('<key>')`, which runs
+  `initPage('sales')` + `renderSalesSidebar(key)` + (on pages with the `#solFrom` toolbar) the data
+  loads. **The 3 new tabs keep the same `.acs-toolbar` date-range control** (From/To + 7d/30d/60d/All
+  + Reset) as the Overview; Breakdowns has no toolbar. The "See ACS Deals Table" toggle lives on the
+  Overview tab only. All Sales pages bumped to **`app.js?v=32`**; `sales_common.js?v=1`. Frontend/nav
+  only → needs a **Cloud Run redeploy**.
+
 - **Top-line KPIs** come from the cached sub-resource `server/metrics/sales-topline.js`
   (`/api/sales/topline`) reading `public.sales_topline`, refreshed weekly (Mon 6am PH) by the
-  `sales-topline-sync` Claude routine (`routines/sales-topline-sync.md`). Live: total_income,
-  bureau, tailor. "needs setup" until mirrored: direct/indirect split, speaking_enquiries,
-  inbound/outbound. See `context/shared/architecture.txt` (Cached sub-resources) + memory note
-  `sales-topline-feature`.
+  `sales-topline-sync` Claude routine. Live: total_income, bureau, tailor. "needs setup" until
+  mirrored: direct/indirect split, speaking_enquiries, inbound/outbound. See memory note
+  `sales-topline-feature`. The Overview cards (`/api/sales/topline-cards`, date-range aware) are
+  backed by `ac_deals_ytd`. **Backend endpoints were NOT changed** by the tab split.
+
+- **Naming gotcha:** `sales.html` is the **Conferences** page (legacy name, a deals data table) —
+  it keeps its `<title>`/heading "Conferences" and is now just one of the 9 inline Sales tabs.
 - **Sales sub-tabs with their own context files:** Education Outreach
   (`context/sales/education-outreach.txt`), Education Leads (`context/sales/education-leads.txt`),
   Alternate Leads (`context/sales/alternate-leads.txt`).

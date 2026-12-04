@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conference — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same responsive design as the Sales Overview tab). */
+    .content { max-width: none; overflow-anchor: none; }
+    /* Sticky filter toolbar: stays visible on top when scrolling down (like freeze row in sheets) */
+    .acs-toolbar {
+      position: sticky;
+      top: var(--topbar-h, 58px);
+      z-index: 9;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 -24px 16px -24px;
+      padding: 10px 24px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .acs-field { display: flex; flex-direction: column; gap: 4px; }
+    .acs-field label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .acs-field input[type="date"] {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 10px; font: inherit;
+    }
+    .acs-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+    .acs-quick button, .acs-reset {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .acs-quick button.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; align-self: center; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Conference — Overview</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">LIV pipeline (Keynotes // Workshops // Immersive) · Supabase cache (ac_deals_ytd)</span>
+    </div>
+
+    <!-- date-range filter (narrows the month-bucketed trend charts) -->
+    <div class="acs-toolbar">
+      <div class="acs-field">
+        <label for="solFrom">From</label>
+        <input type="date" id="solFrom" />
+      </div>
+      <div class="acs-field">
+        <label for="solTo">To</label>
+        <input type="date" id="solTo" />
+      </div>
+      <div class="acs-quick" id="solQuick">
+        <button type="button" data-days="7">7d</button>
+        <button type="button" data-days="30">30d</button>
+        <button type="button" data-days="60">60d</button>
+        <button type="button" data-days="0" class="active">All</button>
+      </div>
+      <button type="button" class="acs-reset" id="solReset">Reset</button>
+      <span class="acs-info" tabindex="0" title="KPIs & trend charts filter by the deal's created month">ⓘ</span>
+    </div>
+
+    <!-- ============ 3. CONFERENCE › OVERVIEW ============ -->
+    <div class="section-head">
+      <span class="step">3</span><h2>Conference — Overview</h2>
+    </div>
+
+    <div class="kpi-grid" id="confKpis"></div>
+
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Deals won (locked in) per month</h3><span class="chips" id="wonChips"></span></div>
+        <div class="chart-box short" id="won-box"><canvas id="wonCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Win rate per month</h3><span class="chips" id="wrChips"></span></div>
+        <div class="chart-box short" id="wr-box"><canvas id="winRateCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Won revenue per month</h3><span class="chips" id="wrevChips"></span></div>
+        <div class="chart-box short" id="wrev-box"><canvas id="wonRevCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Demos booked per month</h3><span class="chips" id="demoChips"></span></div>
+        <div class="chart-box short" id="demo-box"><canvas id="demoCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Direct vs Indirect — share of income</h3><span class="chips" id="diShareChips"></span></div>
+        <div id="diShare-body"></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Direct vs Indirect — # of leads</h3><span class="chips" id="diLeadsChips"></span></div>
+        <div id="diLeads-body"></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=32"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    initSales('conference');
+  </script>
+</body>
+</html>

@@ -464,20 +464,28 @@ function renderAiAutomationSidebar(active) {
   btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) open(); else close(); });
 }
 
-/* Sales left sidebar sub-nav. Fills the #salesNav <aside> on the Sales page and
-   its sub-pages (Conferences). `active` is the current page's key. Single source
-   of truth for the sub-nav list. */
+/* Sales sub-tab bar (horizontal, mirrors Marketing / AI & Automation). Fills the
+   #salesNav <nav> on the Sales page and its sub-pages. The former sales_overview
+   monolith is now 4 inline tabs (Overview / Sales & Enquiries / Conference /
+   Breakdowns); the remaining Sales tools (Conferences data table + the lead-review
+   queues) follow inline. `active` is the current page's key. Single source of
+   truth for the sub-nav list — don't hand-duplicate. */
 function renderSalesSidebar(active) {
   var el = document.getElementById('salesNav');
   if (!el) return;
   var items = [
-    ['overview',    'Overview',            'sales_overview.html'],
-    ['conferences', 'Conferences',         'sales.html'],
+    ['overview',         'Overview',           'sales_overview.html'],
+    ['sales-enquiries',  'Sales & Enquiries',  'sales_enquiries.html'],
+    ['conference',       'Conference',         'sales_conference.html'],
+    ['breakdowns',       'Breakdowns',         'sales_breakdowns.html'],
+    ['conferences',      'Conferences',        'sales.html'],
+    ['education',        'Education Outreach',  'education_outreach.html'],
+    ['educ-leads',       'Education Leads',     'education_leads.html'],
+    ['alternate',        'Alternate Leads',     'alternate_leads.html'],
+    ['insta-leads',      'Insta Leads',         'insta_leads.html'],
   ];
   el.innerHTML = items.map(function (it) {
-    var key = it[0], label = it[1], href = it[2];
-    var cls = 'subnav-link' + (key === active ? ' active' : '');
-    return '<a class="' + cls + '" href="' + href + '">' + label + '</a>';
+    return '<a class="subtab' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
   }).join('');
 }
 

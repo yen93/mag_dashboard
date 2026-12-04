@@ -1,0 +1,3 @@
+## main task: update the sales dept 
+- breakdown sales_overview.html's 4 sections into 4 different tabs.
+- update tabs layout. mirror the marketing dept's horizontal tabs layout.
