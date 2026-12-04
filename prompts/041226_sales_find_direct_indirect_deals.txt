@@ -1,0 +1,9 @@
+## main task:
+- find each table that edge_fx each write to.
+- i need to find which of those db tables contain at least all activecampaign_deals where group = 3 
+
+**edge_fx:**
+ac-indirect-deals-sync
+ac-google-ads-deals-sync
+ga4-ac-custom-fields-sync
+buyer-sheet-sync to direct_indirect

@@ -9,6 +9,7 @@ import { getLivDeals } from './metrics/liv-deals.js';
 import { getSalesTopline } from './metrics/sales-topline.js';
 import { getToplineCards, cleanDate } from './metrics/sales-topline-cards.js';
 import { getAcDealsTable } from './metrics/ac-deals-table.js';
+import { getSalesInbound } from './metrics/sales-inbound.js';
 import { getEducationOutreach } from './metrics/education-outreach.js';
 import { getEducationInsight } from './educationInsight.js';
 import { getMagBuyerSheet } from './metrics/mag-buyer-sheet.js';
@@ -146,6 +147,18 @@ sales.get('/ac-deals', async (_req, res) => {
   } catch (err) {
     console.error('[sales:ac-deals]', err);
     res.status(502).json({ error: 'Failed to load AC deals from data source.', detail: err.message });
+  }
+});
+// Sales › Inbound tab — inbound-enquiry LIV deals across every financial year, from the
+// Supabase caches (sales_liv_deals + activecampaign_deals + invoice_tracking). Plain
+// SELECT, no AC calls; the frontend filters by FY and aggregates client-side.
+sales.get('/inbound', async (_req, res) => {
+  try {
+    const payload = await cached('sales:inbound', getSalesInbound, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[sales:inbound]', err);
+    res.status(502).json({ error: 'Failed to load inbound metrics from data source.', detail: err.message });
   }
 });
 // Education Sector Outreach — leads, KPI cards, funnel + status breakdown, and the

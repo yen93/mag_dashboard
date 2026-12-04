@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inbound — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+
+    /* Sticky FY-toggle toolbar (mirrors the Conference tab's sticky filter bar). */
+    .acs-toolbar {
+      position: sticky;
+      top: var(--topbar-h, 58px);
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 -24px 16px -24px;
+      padding: 10px 24px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    /* Segmented FY control — THE period control for this page. */
+    .segmented {
+      display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 4px; gap: 2px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+      font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+      transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+    #inbSrc { font-size: 12px; color: var(--text-muted); }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Inbound — enquiries, demos &amp; conversion</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">LIV pipeline · AC "Inbound Enquiry" deals</span>
+    </div>
+
+    <!-- Per-FY toggle: THE period control for this page. Built from the data. -->
+    <div class="acs-toolbar">
+      <span class="muted" style="font-size:13px;font-weight:600">Financial year</span>
+      <div class="segmented" id="fyBar" aria-label="Financial year"></div>
+      <span class="acs-info" tabindex="0" title="Australian financial year (Jul–Jun). Every figure on this page filters to the selected FY.">ⓘ</span>
+      <div class="spacer"></div>
+      <span id="inbSrc"></span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="inbKpis"></div>
+
+    <!-- Trend charts -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Inbound enquiries per month</h3>
+          <span class="head-info" id="enqInfo" data-info="New inbound-enquiry deals created each month, split by deal source (Direct vs Indirect)."></span>
+          <span class="chips" id="enqChips"></span></div>
+        <div class="chart-box short" id="enq-box"><canvas id="enqCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Demos booked vs converted per month</h3>
+          <span class="head-info" id="demoInfo" data-info="Demos booked (demo date set or 'Demo organised?' = Yes) vs demos that went on to a won deal, by the deal's created month."></span>
+          <span class="chips" id="demoChips"></span></div>
+        <div class="chart-box short" id="demo-box"><canvas id="demoCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Enquiries → deals won per month</h3>
+          <span class="head-info" id="convInfo" data-info="Inbound enquiries created vs deals won each month — the raw conversion volume behind the enquiry:won ratio."></span>
+          <span class="chips" id="convChips"></span></div>
+        <div class="chart-box short" id="conv-box"><canvas id="convCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Deal source split</h3>
+          <span class="head-info" id="diInfo" data-info="Share of inbound enquiries that are Direct vs Indirect (AC 'Deal Source?') in the selected FY."></span>
+          <span class="chips" id="diChips"></span></div>
+        <div id="di-body"></div>
+      </div>
+    </div>
+
+    <!-- Deals table -->
+    <div class="grid">
+      <div class="card col-12">
+        <div class="card-head"><h3>Inbound deals</h3>
+          <span class="chips" id="tblChips"></span>
+          <div class="spacer"></div>
+          <span class="muted" id="tblCount" style="font-size:12px"></span></div>
+        <div id="inbRows"></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=33"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('inbound');          // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+      if (!currentUser()) return;    // initPage handles the sign-in gate
+
+      var PAYLOAD = null;            // the full /api/sales/inbound response
+      var SEL = 'all';              // selected FY ('all' or an fyEnd number)
+
+      // ---- helpers ----
+      function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
+      function monthsBetween(rows) {
+        // ordered 'YYYY-MM' list spanning the min→max month of the rows
+        var ms = rows.map(function (r) { return r.month; }).filter(Boolean).sort();
+        if (!ms.length) return [];
+        var out = [], cur = ms[0], end = ms[ms.length - 1], steps = 0;
+        while (cur <= end && steps++ < 240) {
+          out.push(cur);
+          var p = cur.split('-'), y = +p[0], mo = +p[1] + 1;
+          if (mo > 12) { mo = 1; y++; }
+          cur = y + '-' + (mo < 10 ? '0' : '') + mo;
+        }
+        return out;
+      }
+
+      function selectedRows() {
+        var all = (PAYLOAD.deals && PAYLOAD.deals.data) || [];
+        if (SEL === 'all') return all;
+        return all.filter(function (r) { return r.fyEnd === SEL; });
+      }
+
+      // ---- FY toggle ----
+      function buildFyBar() {
+        var bar = document.getElementById('fyBar');
+        var fys = PAYLOAD.fys || [];
+        var btns = fys.map(function (f) {
+          return '<button data-fy="' + f.fyEnd + '">' + esc(f.fy) + '</button>';
+        });
+        btns.push('<button data-fy="all">All</button>');
+        bar.innerHTML = btns.join('');
+        bar.querySelectorAll('button').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-fy');
+            SEL = (v === 'all') ? 'all' : Number(v);
+            syncFyBar();
+            render();
+          });
+        });
+        // Default to the most recent FY if one exists, else All.
+        SEL = fys.length ? fys[0].fyEnd : 'all';
+        syncFyBar();
+      }
+      function syncFyBar() {
+        document.querySelectorAll('#fyBar button').forEach(function (b) {
+          var v = b.getAttribute('data-fy');
+          var on = (SEL === 'all' && v === 'all') || (SEL !== 'all' && Number(v) === SEL);
+          b.classList.toggle('active', on);
+        });
+      }
+
+      // ---- cards ----
+      function renderCards(rows, meta) {
+        var total = rows.length;
+        var direct = rows.filter(function (r) { return r.directOrIndirect === 'Direct'; }).length;
+        var indirect = rows.filter(function (r) { return r.directOrIndirect === 'Indirect'; }).length;
+        var booked = rows.filter(function (r) { return r.demoBooked; }).length;
+        var converted = rows.filter(function (r) { return r.demoBooked && r.won; }).length;
+        var won = rows.filter(function (r) { return r.won; }).length;
+        var demoConvPct = booked ? Math.round((converted / booked) * 100) : null;
+        var ratio = won ? (total / won) : null;
+
+        renderKpis('inbKpis', [
+          { label: 'Total inbound enquiries', metric: { value: total, unit: 'count', meta: meta } },
+          { label: 'Direct enquiries', metric: { value: direct, unit: 'count', meta: meta },
+            sub: total ? Math.round((direct / total) * 100) + '% of inbound' : '' },
+          { label: 'Indirect enquiries', metric: { value: indirect, unit: 'count', meta: meta },
+            sub: total ? Math.round((indirect / total) * 100) + '% of inbound' : '' },
+          { label: 'Demos booked', metric: { value: booked, unit: 'count', meta: meta },
+            sub: total ? Math.round((booked / total) * 100) + '% of enquiries' : '' },
+          { label: 'Demos booked → converted', metric: { value: demoConvPct, unit: 'percent', meta: meta },
+            sub: booked ? (converted + ' won of ' + booked + ' demos') : 'No demos booked' },
+          { label: 'Enquiry : won ratio', metric: { value: ratio != null ? (Math.round(ratio * 10) / 10) : null, unit: 'number', meta: meta },
+            sub: won ? (total + ' enquiries : ' + won + ' won') : 'No won deals' },
+        ]);
+      }
+
+      // ---- charts ----
+      function renderCharts(rows, meta) {
+        var months = monthsBetween(rows);
+        var byMonth = {};
+        months.forEach(function (m) { byMonth[m] = { month: m, direct: 0, indirect: 0, total: 0, booked: 0, converted: 0, won: 0 }; });
+        rows.forEach(function (r) {
+          var b = byMonth[r.month]; if (!b) return;
+          b.total++;
+          if (r.directOrIndirect === 'Direct') b.direct++;
+          else if (r.directOrIndirect === 'Indirect') b.indirect++;
+          if (r.demoBooked) { b.booked++; if (r.won) b.converted++; }
+          if (r.won) b.won++;
+        });
+        var series = months.map(function (m) { return byMonth[m]; });
+
+        // 1. Inbound enquiries per month — Direct vs Indirect
+        setChips('enqChips', meta);
+        paintLine('enq-box', 'enqCanvas', series, [
+          { label: 'Direct', key: 'direct', color: '#3b6ef0' },
+          { label: 'Indirect', key: 'indirect', color: '#f0a63b' },
+        ], 'No inbound enquiries in this period.');
+
+        // 2. Demos booked vs converted per month
+        setChips('demoChips', meta);
+        paintLine('demo-box', 'demoCanvas', series, [
+          { label: 'Booked', key: 'booked', color: '#7c5cff' },
+          { label: 'Converted', key: 'converted', color: '#17a673' },
+        ], 'No demos booked in this period.');
+
+        // 3. Enquiries → deals won per month
+        setChips('convChips', meta);
+        paintLine('conv-box', 'convCanvas', series, [
+          { label: 'Enquiries', key: 'total', color: '#3b6ef0' },
+          { label: 'Won', key: 'won', color: '#17a673' },
+        ], 'No inbound deals in this period.');
+
+        // 4. Deal source split (pie)
+        var direct = rows.filter(function (r) { return r.directOrIndirect === 'Direct'; }).length;
+        var indirect = rows.filter(function (r) { return r.directOrIndirect === 'Indirect'; }).length;
+        setChips('diChips', meta);
+        var body = document.getElementById('di-body');
+        if (direct <= 0 && indirect <= 0) {
+          if (_charts['diCanvas']) { _charts['diCanvas'].destroy(); delete _charts['diCanvas']; }
+          body.innerHTML = '<div class="muted" style="padding:40px;text-align:center">No deal-source data in this period.</div>';
+        } else {
+          if (!document.getElementById('diCanvas')) {
+            if (_charts['diCanvas']) { _charts['diCanvas'].destroy(); delete _charts['diCanvas']; }
+            body.innerHTML = '<div class="chart-box short"><canvas id="diCanvas"></canvas></div>';
+          }
+          pieChart('diCanvas', [{ label: 'Direct', value: direct }, { label: 'Indirect', value: indirect }]);
+        }
+      }
+
+      function paintLine(boxId, canvasId, data, seriesDefs, emptyMsg) {
+        var box = document.getElementById(boxId);
+        if (!box) return;
+        var hasData = data.some(function (d) {
+          return seriesDefs.some(function (s) { return (d[s.key] || 0) > 0; });
+        });
+        if (!data.length || !hasData) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<div class="muted" style="padding:40px;text-align:center">' + esc(emptyMsg) + '</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<canvas id="' + canvasId + '"></canvas>';
+        }
+        lineChart(canvasId, data, seriesDefs, { xKey: 'month', xLabel: monthLabel });
+      }
+
+      // ---- table ----
+      function sourcePill(v) {
+        if (v === 'Xero') return '<span class="pill pos">Xero</span>';
+        if (v === 'AC') return '<span class="pill muted">AC</span>';
+        return '—';
+      }
+      function renderTable(rows, meta) {
+        setChips('tblChips', meta);
+        renderSortableTable('inbRows', rows, [
+          { key: 'cdate', label: 'Created', unit: 'date' },
+          { key: 'id', label: 'Deal ID', render: txt },
+          { key: 'title', label: 'Deal Title', render: txt },
+          { key: 'dealValue', label: 'Deal value', unit: 'currency' },
+          { key: 'dealValueSource', label: 'Value source', render: sourcePill },
+          { key: 'directOrIndirect', label: 'Deal source', render: txt },
+          { key: 'demoDate', label: 'Demo date', unit: 'date' },
+          { key: 'status', label: 'Status', render: statusPill },
+          { key: 'lastNote', label: 'Last note', render: txt },
+        ], {
+          searchPlaceholder: 'Search inbound deals…',
+          sortKey: 'cdate', sortDir: 'desc',
+          pageSize: 12,
+          emptyText: 'No inbound deals in this financial year.',
+          onCount: function (shown, total) {
+            var el = document.getElementById('tblCount');
+            if (el) el.textContent = shown === total ? (total + ' deals') : (shown + ' of ' + total + ' deals');
+          },
+        });
+      }
+
+      // ---- render everything for the current FY ----
+      function render() {
+        var rows = selectedRows();
+        var meta = PAYLOAD.deals.meta;
+        renderCards(rows, meta);
+        renderCharts(rows, meta);
+        renderTable(rows, meta);
+      }
+
+      // Recolour charts on theme toggle (re-render against the active FY).
+      window.onThemeChange = function () { if (PAYLOAD) renderCharts(selectedRows(), PAYLOAD.deals.meta); };
+
+      // ---- load ----
+      var host = document.getElementById('inbRows');
+      if (host) host.innerHTML = '<div class="muted" style="padding:14px">Loading inbound deals…</div>';
+      fetchJSON('/api/sales/inbound').then(function (data) {
+        PAYLOAD = data;
+        var m = (data.deals && data.deals.meta) || {};
+        var src = document.getElementById('inbSrc');
+        if (src) src.textContent = (m.note || '');
+        if (m.status === 'pending' || !(data.deals && data.deals.data && data.deals.data.length)) {
+          renderPendingBody('inbRows', m);
+          document.getElementById('inbKpis').innerHTML = '';
+          return;
+        }
+        buildFyBar();
+        render();
+      }).catch(function (err) {
+        console.error('[sales inbound]', err);
+        if (host) host.innerHTML = '<div class="needs-setup"><strong>Couldn’t load inbound deals</strong><span>' + esc(err.message) + '</span></div>';
+      });
+    })();
+  </script>
+</body>
+</html>

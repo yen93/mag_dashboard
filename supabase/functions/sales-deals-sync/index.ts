@@ -4,15 +4,27 @@
 // (never truncated) on deal_id, so the Node/Express dashboard does a plain
 // SELECT and makes zero ActiveCampaign calls at request time.
 //
-// Scope: the LIV pipeline "Keynotes // Workshops // Immersive" =
+// Scope (daily): the LIV pipeline "Keynotes // Workshops // Immersive" =
 // activecampaign_deals."group" = '3', deals CREATED in 2026.
 //
-// 10 base columns come from the Supabase AC mirror (date, account, contact,
-// replied-from-stage, status, demo date, proposal sent, owner id). The other 6
-// enriched columns (lead type, job title, last note + date, owner NAME, Magalog)
+// Base columns come from the Supabase AC mirror (date, account, contact,
+// replied-from-stage, status, demo date, proposal sent, owner id) PLUS three deal
+// custom-field dropdowns, each pulled from ONE bulk field-data feed sweep (not
+// per-deal reads):
+//   * direct_or_indirect — "Deal Source?" (field 6): Direct / Indirect / raw / null
+//   * lead_type          — "Inbound/ Outbound?" (field 14): the option label / null
+//   * demo_organised     — "Demo organised?" (field 13): Yes / No / null
+// The remaining enriched columns (job title, last note + date, owner NAME, Magalog)
 // live only in ActiveCampaign and are filled by the per-deal enrichment pass.
-// Enrichment is best-effort and incremental: bounded by ?limit=N and a
-// wall-clock budget, it drains new/changed deals over successive daily runs.
+// Enrichment is best-effort and incremental: bounded by ?limit=N and a wall-clock
+// budget, it drains new/changed deals over successive daily runs.
+//
+// Backfill mode: GET/POST ?backfill=1 (optional &from=YYYY-MM-DD, default
+// 2021-01-01) loads EVERY group-3 deal created on/after `from` — base columns +
+// direct_or_indirect — upserted on deal_id. 2026 deals stay in_scope=true (the
+// dashboard window); earlier deals are written in_scope=false so they populate
+// the direct/indirect history WITHOUT showing on the Sales page. It never touches
+// enriched_at/enrichment_attempts, so daily-enriched 2026 rows keep enrichment.
 //
 // Full source also versioned in the dashboard repo at
 // supabase/functions/sales-deals-sync/index.ts.
@@ -38,10 +50,9 @@ const YEAR_END = "2027-01-01";
 // 71 (CONTACT MADE – NO REPLY) and any pre-contact/foreign/unknown stage.
 const YES_STAGES = new Set(["70", "69", "58", "59", "15", "121", "113", "12"]);
 
-// AC CONTACT custom field ids: 39 = "Inbound/Outbound Check" (lead type),
-// 35 = "Magalog sent?". Used as a fallback when there is no equivalent
-// DEAL-level field resolved from dealCustomFieldMeta.
-const LEADTYPE_CONTACT_FIELD = "39";
+// AC CONTACT custom field id 35 = "Magalog sent?", a fallback for the magalog
+// column when the DEAL-level field is empty. (lead_type is now a base field sweep
+// of deal field 14, not a contact-field enrichment fallback.)
 const MAGALOG_CONTACT_FIELD = "35";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -58,6 +69,8 @@ interface BaseRecord {
   contact: string | null; contact_id: string | null; replied: string; status: string;
   demo_date: string | null; proposal_sent: string | null; owner: string | null;
   deal_mdate: string | null; deal_group: string; in_scope: boolean;
+  direct_or_indirect: string | null;
+  lead_type: string | null; demo_organised: string | null;
   base_synced_at: string; updated_at: string;
   enriched_at?: string | null; enrichment_attempts?: number;
 }
@@ -110,15 +123,51 @@ async function acPaginate(path: string, key: string, params: Record<string, stri
   return out;
 }
 
-interface FieldIds { leadType: string | null; jobTitle: string | null; magalog: string | null; }
+interface FieldIds {
+  leadType: string | null; jobTitle: string | null; magalog: string | null;
+  dealSource: string | null; demoOrganised: string | null;
+}
 function matchFields(meta: any[]): FieldIds {
-  const out: FieldIds = { leadType: null, jobTitle: null, magalog: null };
+  const out: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null };
   for (const m of meta) {
     const label = String(m.fieldLabel || m.label || "").toLowerCase();
     const id = String(m.id);
     if (!out.leadType && (label.includes("inbound") || label.includes("outbound"))) out.leadType = id;
     if (!out.jobTitle && label.includes("job title")) out.jobTitle = id;
     if (!out.magalog && label.includes("magalog")) out.magalog = id;
+    if (!out.dealSource && label.includes("deal source")) out.dealSource = id;
+    if (!out.demoOrganised && label.includes("demo organised")) out.demoOrganised = id;
+  }
+  return out;
+}
+
+// Deal custom-field id fallbacks (used if the label lookup above fails):
+//   6 = "Deal Source?", 14 = "Inbound/ Outbound?", 13 = "Demo organised?".
+const DEAL_SOURCE_FALLBACK_ID = "6";
+const INBOUND_FALLBACK_ID = "14";
+const DEMO_ORGANISED_FALLBACK_ID = "13";
+// AC stores the option LABEL for the Deal Source dropdown. Normalise to Direct /
+// Indirect; keep any other option label (e.g. "Post-Conference") verbatim; null unset.
+function mapDealSource(raw: string | null): string | null {
+  if (!raw) return null;
+  const s = raw.toLowerCase();
+  if (s.startsWith("indirect")) return "Indirect";
+  if (s.startsWith("direct")) return "Direct";
+  return raw;
+}
+// ONE bulk sweep of a whole deal custom-field data feed (every deal's value for
+// `fieldId` in a single paginated feed — NOT per-deal reads), filtered to the deals
+// we want. The nested feed returns rows under the key `dealCustomFieldMeta`, each
+// carrying dealId + fieldValue (same shape ac-indirect-deals-sync consumes). Returns
+// the cleaned raw value; callers map it (e.g. mapDealSource) as needed.
+async function fetchDealFieldMap(fieldId: string, scopeIds: string[]): Promise<Map<string, string | null>> {
+  const want = new Set(scopeIds.map(String));
+  const out = new Map<string, string | null>();
+  const rows = await acPaginate(`dealCustomFieldMeta/${fieldId}/dealCustomFieldData`, "dealCustomFieldMeta", {}, 200000);
+  for (const it of rows) {
+    const dealId = String(it.dealId ?? it.deal ?? "");
+    if (!dealId || !want.has(dealId)) continue;
+    out.set(dealId, cleanValue(it.fieldValue));
   }
   return out;
 }
@@ -160,6 +209,7 @@ async function fetchCustomFields(db: SupabaseClient, dealIds: string[]): Promise
 type Summary = {
   fn: string; limit: number; scope_deals: number; base_upserted: number;
   reconciled_out_of_scope: number; candidates: number; ac_enriched: number;
+  di_set: number; lead_type_set: number; demo_org_set: number;
   stopped_early: boolean; errors: string[];
 };
 
@@ -167,7 +217,7 @@ async function run(limit: number): Promise<Summary> {
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const started = Date.now();
   const now = () => new Date().toISOString();
-  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, stopped_early: false, errors: [] };
+  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, di_set: 0, lead_type_set: 0, demo_org_set: 0, stopped_early: false, errors: [] };
 
   // 1. In-scope deals from the AC mirror (group 3, created in 2026).
   const { data: dealData, error: dealErr } = await db.from("activecampaign_deals")
@@ -186,16 +236,37 @@ async function run(limit: number): Promise<Summary> {
   const customFields = await fetchCustomFields(db, deals.map((d) => String(d.id)));
 
   // Owner id -> name (one AC call for all deals). Best-effort.
+  // Also resolve the deal custom-field ids once, and sweep three deal dropdowns in
+  // single feeds → the base columns direct_or_indirect (field 6), lead_type
+  // (field 14 "Inbound/ Outbound?") and demo_organised (field 13 "Demo organised?").
   const ownerMap: Record<string, string> = {};
+  let dealFieldIds: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null };
+  let dealSourceById = new Map<string, string | null>();
+  let leadTypeById = new Map<string, string | null>();
+  let demoOrgById = new Map<string, string | null>();
   if (AC_API_URL && AC_API_TOKEN) {
     const users = await acPaginate("users", "users", {}, 2000);
     for (const u of users) ownerMap[String(u.id)] = fullName(u.firstName, u.lastName) || u.username || u.email || String(u.id);
+    const meta = await acPaginate("dealCustomFieldMeta", "dealCustomFieldMeta", {}, 2000);
+    dealFieldIds = matchFields(meta);
+    const ids = deals.map((d) => String(d.id));
+    const rawDS = await fetchDealFieldMap(dealFieldIds.dealSource ?? DEAL_SOURCE_FALLBACK_ID, ids);
+    for (const [k, v] of rawDS) dealSourceById.set(k, mapDealSource(v));
+    leadTypeById = await fetchDealFieldMap(dealFieldIds.leadType ?? INBOUND_FALLBACK_ID, ids);
+    demoOrgById = await fetchDealFieldMap(dealFieldIds.demoOrganised ?? DEMO_ORGANISED_FALLBACK_ID, ids);
   }
 
-  // 3. Existing cache rows (for change-detection + reconciliation).
-  const { data: existData } = await db.from("sales_liv_deals").select("deal_id, deal_mdate, enriched_at, enrichment_attempts");
+  // 3. Existing cache rows for the in-scope deals (change-detection). Filtered to
+  //    the scope ids so the 1000-row PostgREST cap can't truncate it now that the
+  //    table also holds the pre-2026 backfill history.
   const existing = new Map<string, { deal_mdate: string | null; enriched_at: string | null; enrichment_attempts: number | null }>();
-  for (const r of (existData ?? []) as any[]) existing.set(String(r.deal_id), r);
+  const scopeIdList = deals.map((d) => String(d.id));
+  for (let i = 0; i < scopeIdList.length; i += 200) {
+    const { data: existData } = await db.from("sales_liv_deals")
+      .select("deal_id, deal_mdate, enriched_at, enrichment_attempts")
+      .in("deal_id", scopeIdList.slice(i, i + 200));
+    for (const r of (existData ?? []) as any[]) existing.set(String(r.deal_id), r);
+  }
 
   // 4. Build + upsert base records (never truncate).
   const baseRecords: BaseRecord[] = deals.map((d) => {
@@ -211,12 +282,19 @@ async function run(limit: number): Promise<Summary> {
       replied: d.stage != null && YES_STAGES.has(String(d.stage)) ? "Yes" : "No",
       status: statusLabel(d.status), demo_date: cf?.demo_date ?? null, proposal_sent: cf?.proposal_sent ?? null,
       owner: d.owner ? (ownerMap[String(d.owner)] ?? String(d.owner)) : null,
-      deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: true, base_synced_at: now(), updated_at: now(),
+      deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: true,
+      direct_or_indirect: dealSourceById.get(String(d.id)) ?? null,
+      lead_type: leadTypeById.get(String(d.id)) ?? null,
+      demo_organised: demoOrgById.get(String(d.id)) ?? null,
+      base_synced_at: now(), updated_at: now(),
     };
     // Re-enrich from scratch when the deal changed (or is new).
     if (changed) { rec.enriched_at = null; rec.enrichment_attempts = 0; }
     return rec;
   });
+  s.di_set = baseRecords.filter((r) => r.direct_or_indirect != null).length;
+  s.lead_type_set = baseRecords.filter((r) => r.lead_type != null).length;
+  s.demo_org_set = baseRecords.filter((r) => r.demo_organised != null).length;
   const CHUNK = 100;
   for (let i = 0; i < baseRecords.length; i += CHUNK) {
     const slice = baseRecords.slice(i, i + CHUNK);
@@ -225,9 +303,11 @@ async function run(limit: number): Promise<Summary> {
   }
 
   // 5. Reconcile cache rows whose deal left scope — tag in_scope=false, never delete.
+  //    Only in_scope=true rows can need flipping (and they're only the ~2026 window),
+  //    so filter on that — keeps this under the 1000-row cap despite the backfill rows.
   const scopeIds = new Set(deals.map((d) => String(d.id)));
-  const { data: allCache } = await db.from("sales_liv_deals").select("deal_id, in_scope");
-  const dropped = ((allCache ?? []) as any[]).filter((r) => !scopeIds.has(String(r.deal_id)) && r.in_scope !== false);
+  const { data: allCache } = await db.from("sales_liv_deals").select("deal_id, in_scope").eq("in_scope", true);
+  const dropped = ((allCache ?? []) as any[]).filter((r) => !scopeIds.has(String(r.deal_id)));
   for (const r of dropped) {
     const { error } = await db.from("sales_liv_deals").update({ in_scope: false, updated_at: now() }).eq("deal_id", r.deal_id);
     if (error) s.errors.push(`reconcile ${r.deal_id}: ${error.message}`); else s.reconciled_out_of_scope++;
@@ -247,8 +327,8 @@ async function run(limit: number): Promise<Summary> {
   s.candidates = candidates.length;
   if (!candidates.length) { console.log("sales-deals-sync summary:", JSON.stringify(s)); return s; }
 
-  const meta = await acPaginate("dealCustomFieldMeta", "dealCustomFieldMeta", {}, 2000);
-  const fieldId = matchFields(meta);
+  // Deal custom-field ids were resolved once up top (dealFieldIds).
+  const fieldId = dealFieldIds;
 
   for (const rec of candidates) {
     if (Date.now() - started > WALL_CLOCK_MS - PER_DEAL_RESERVE_MS) { s.stopped_early = true; break; }
@@ -259,7 +339,6 @@ async function run(limit: number): Promise<Summary> {
       const cfd = cdRes && Array.isArray(cdRes.dealCustomFieldData) ? cdRes.dealCustomFieldData : [];
       const byField: Record<string, unknown> = {};
       for (const v of cfd) { const k = String(v.customFieldId ?? v.dealCustomFieldMetumId ?? v.custom_field_id ?? ""); if (k) byField[k] = v.fieldValue; }
-      let leadType = fieldId.leadType ? cleanValue(byField[fieldId.leadType]) : null;
       let jobTitle = fieldId.jobTitle ? cleanValue(byField[fieldId.jobTitle]) : null;
       let magalog = fieldId.magalog ? cleanValue(byField[fieldId.magalog]) : null;
 
@@ -274,7 +353,6 @@ async function run(limit: number): Promise<Summary> {
         const fvals = fvRes && Array.isArray(fvRes.fieldValues) ? fvRes.fieldValues : [];
         const byFieldC: Record<string, unknown> = {};
         for (const fv of fvals) byFieldC[String(fv.field)] = fv.value;
-        if (leadType == null) leadType = cleanValue(byFieldC[LEADTYPE_CONTACT_FIELD]);
         if (magalog == null) magalog = cleanValue(byFieldC[MAGALOG_CONTACT_FIELD]);
 
         if (jobTitle == null) {
@@ -290,7 +368,6 @@ async function run(limit: number): Promise<Summary> {
         }
       }
 
-      if (leadType != null) update.lead_type = leadType;
       if (jobTitle != null) update.job_title = jobTitle;
       if (magalog != null) update.magalog_sent = magalog;
       update.enriched_at = now();
@@ -308,12 +385,123 @@ async function run(limit: number): Promise<Summary> {
   return s;
 }
 
+// ---- One-shot backfill: all group-3 deals created on/after `from` -----------
+type BackfillSummary = {
+  fn: string; mode: string; from: string; scope_deals: number; upserted: number;
+  in_scope_rows: number; hidden_rows: number;
+  di_direct: number; di_indirect: number; di_other: number; di_unset: number;
+  lead_type_set: number; lead_inbound: number; demo_org_set: number; demo_org_yes: number;
+  duration_ms: number; errors: string[];
+};
+
+async function runBackfill(fromDate: string): Promise<BackfillSummary> {
+  const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const started = Date.now();
+  const now = () => new Date().toISOString();
+  const s: BackfillSummary = {
+    fn: "sales-deals-sync", mode: "backfill", from: fromDate, scope_deals: 0, upserted: 0,
+    in_scope_rows: 0, hidden_rows: 0, di_direct: 0, di_indirect: 0, di_other: 0, di_unset: 0,
+    lead_type_set: 0, lead_inbound: 0, demo_org_set: 0, demo_org_yes: 0,
+    duration_ms: 0, errors: [],
+  };
+  if (!AC_API_URL || !AC_API_TOKEN) { s.errors.push("Missing AC creds — backfill needs the field-6 sweep"); return s; }
+
+  // 1. Every group-3 deal created on/after `fromDate` (all years, no upper bound).
+  //    PostgREST caps a select at 1000 rows, so page through with .range() — the
+  //    full group-3 history is ~2.8k deals, well over one page.
+  const dealMap = new Map<string, DealRow>();
+  const PAGE = 1000;
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await db.from("activecampaign_deals")
+      .select("id, title, account, contact, owner, stage, status, cdate, mdate")
+      .eq("group", GROUP_ID).gte("cdate", fromDate)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (error) { s.errors.push(`scope deals @${offset}: ${error.message}`); return s; }
+    for (const r of (data ?? []) as unknown as DealRow[]) dealMap.set(String(r.id), r);
+    if (!data || data.length < PAGE) break;
+  }
+  const deals = Array.from(dealMap.values());
+  s.scope_deals = deals.length;
+  if (!deals.length) { s.duration_ms = Date.now() - started; return s; }
+
+  // 2. Resolve related entities + owners (same derivation as the daily base pass).
+  const accounts = await fetchByIds<{ id: string; name: string | null }>(db, "activecampaign_accounts", "id, name", deals.map((d) => d.account ?? "").filter(Boolean));
+  const contacts = await fetchByIds<{ id: string; firstName: string | null; lastName: string | null }>(db, "activecampaign_contacts", "id, firstName, lastName", deals.map((d) => d.contact ?? "").filter(Boolean));
+  const customFields = await fetchCustomFields(db, deals.map((d) => String(d.id)));
+  const ownerMap: Record<string, string> = {};
+  const users = await acPaginate("users", "users", {}, 2000);
+  for (const u of users) ownerMap[String(u.id)] = fullName(u.firstName, u.lastName) || u.username || u.email || String(u.id);
+
+  // 3. Bulk sweeps → Direct/Indirect (field 6), lead_type (field 14) and
+  //    demo_organised (field 13) for every deal in range, one feed each.
+  const meta = await acPaginate("dealCustomFieldMeta", "dealCustomFieldMeta", {}, 2000);
+  const fids = matchFields(meta);
+  const ids = deals.map((d) => String(d.id));
+  const dealSourceById = new Map<string, string | null>();
+  for (const [k, v] of await fetchDealFieldMap(fids.dealSource ?? DEAL_SOURCE_FALLBACK_ID, ids)) dealSourceById.set(k, mapDealSource(v));
+  const leadTypeById = await fetchDealFieldMap(fids.leadType ?? INBOUND_FALLBACK_ID, ids);
+  const demoOrgById = await fetchDealFieldMap(fids.demoOrganised ?? DEMO_ORGANISED_FALLBACK_ID, ids);
+
+  // 4. Build rows. 2026 deals keep in_scope=true (the dashboard window); earlier
+  //    deals are hidden (in_scope=false) — present only for the direct/indirect
+  //    history. We DON'T include enriched_at/enrichment_attempts, so a daily-enriched
+  //    2026 row keeps its enrichment through this upsert.
+  const records = deals.map((d) => {
+    const acc = d.account ? accounts.get(String(d.account)) : undefined;
+    const con = d.contact ? contacts.get(String(d.contact)) : undefined;
+    const cf = customFields.get(String(d.id));
+    const account = cleanValue(acc?.name) || cleanValue((d.title ?? "").split("//")[0]);
+    const di = dealSourceById.get(String(d.id)) ?? null;
+    const leadType = leadTypeById.get(String(d.id)) ?? null;
+    const demoOrg = demoOrgById.get(String(d.id)) ?? null;
+    const inScope = String(d.cdate ?? "") >= YEAR_START && String(d.cdate ?? "") < YEAR_END;
+    if (inScope) s.in_scope_rows++; else s.hidden_rows++;
+    if (di === "Direct") s.di_direct++;
+    else if (di === "Indirect") s.di_indirect++;
+    else if (di) s.di_other++;
+    else s.di_unset++;
+    if (leadType) { s.lead_type_set++; if (leadType.toLowerCase().startsWith("inbound")) s.lead_inbound++; }
+    if (demoOrg) { s.demo_org_set++; if (demoOrg.toLowerCase() === "yes") s.demo_org_yes++; }
+    return {
+      deal_id: String(d.id), date_created: d.cdate, account, account_id: d.account ? String(d.account) : null,
+      contact: fullName(con?.firstName, con?.lastName), contact_id: d.contact ? String(d.contact) : null,
+      replied: d.stage != null && YES_STAGES.has(String(d.stage)) ? "Yes" : "No",
+      status: statusLabel(d.status), demo_date: cf?.demo_date ?? null, proposal_sent: cf?.proposal_sent ?? null,
+      owner: d.owner ? (ownerMap[String(d.owner)] ?? String(d.owner)) : null,
+      deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: inScope,
+      direct_or_indirect: di, lead_type: leadType, demo_organised: demoOrg,
+      base_synced_at: now(), updated_at: now(),
+    };
+  });
+
+  const CHUNK = 100;
+  for (let i = 0; i < records.length; i += CHUNK) {
+    const slice = records.slice(i, i + CHUNK);
+    const { error } = await db.from("sales_liv_deals").upsert(slice, { onConflict: "deal_id" });
+    if (error) s.errors.push(`backfill upsert @${i}: ${error.message}`); else s.upserted += slice.length;
+  }
+  s.duration_ms = Date.now() - started;
+  console.log("sales-deals-sync backfill summary:", JSON.stringify(s));
+  return s;
+}
+
 Deno.serve(async (req: Request) => {
   const params = new URL(req.url).searchParams;
+  const sync = params.get("sync") === "1" || params.get("sync") === "true";
+  const backfill = params.get("backfill") === "1" || params.get("backfill") === "true";
+
+  if (backfill) {
+    const from = params.get("from") || "2021-01-01";
+    if (sync) { const summary = await runBackfill(from); return json({ mode: "backfill-sync", ...summary }); }
+    const work = runBackfill(from).catch((e) => console.error("backfill failed:", e instanceof Error ? e.message : String(e)));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
+    return json({ mode: "backfill-async", status: "accepted", from }, 202);
+  }
+
   const limitParam = params.get("limit");
   let limit = limitParam ? parseInt(limitParam, 10) : DEFAULT_LIMIT;
   if (!Number.isFinite(limit) || limit <= 0) limit = DEFAULT_LIMIT;
-  const sync = params.get("sync") === "1" || params.get("sync") === "true";
   if (sync) { const summary = await run(limit); return json({ mode: "sync", ...summary }); }
   const work = run(limit).catch((e) => console.error("run failed:", e instanceof Error ? e.message : String(e)));
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);

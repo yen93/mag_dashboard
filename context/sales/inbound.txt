@@ -1,0 +1,86 @@
+INBOUND TAB — context (context/sales/inbound.txt)
+=================================================
+Sales sub-tab "Inbound" (key `inbound`), sits between Conference and Breakdowns in the
+horizontal sub-tab bar. Page: public/sales_inbound.html. Added 2026-12-04.
+Tracks the LIV pipeline's INBOUND-ENQUIRY deals across every financial year, with a
+per-FY toggle, 6 KPI cards, 4 charts and a deals table.
+
+WHAT "INBOUND" MEANS
+--------------------
+A deal counts as inbound when the AC "Inbound/ Outbound?" deal custom field
+(dealCustomFieldMeta id 14) resolves to an "Inbound Enquiry" option. That value is
+mirrored onto `sales_liv_deals.lead_type` by the `sales-deals-sync` edge function's BASE
+field sweep (daily run + the `?backfill=1` pass back to 2021), so coverage spans FY22→FY27,
+not just the in-scope 2026 rows. Filter in SQL: `lower(coalesce(lead_type,'')) like 'inbound%'`.
+Current data: ~766 inbound deals total (FY22:63, FY23:122, FY24:132, FY25:196, FY26:183, FY27:68).
+
+BACKEND
+-------
+Route: `GET /api/sales/inbound` (server/index.js, inside the `sales` Router → requireAuth +
+requireFullAccess). Handler `getSalesInbound` in server/metrics/sales-inbound.js. Cached 10 min
+(`cached('sales:inbound', …)`). NO ActiveCampaign calls at request time — a single SELECT over
+three Supabase caches:
+  • public.sales_liv_deals      — direct_or_indirect / demo_date / demo_organised / status /
+                                  last_note / lead_type / date_created (per deal). Reads ALL rows
+                                  (does NOT filter in_scope — the backfilled pre-2026 history is
+                                  exactly what the older FYs need).
+  • public.activecampaign_deals — deal title + value (AC mirror), LEFT JOIN on id::text.
+  • public.invoice_tracking     — Xero engagement_fee, matched by `ac_deal_title = deal title`
+                                  (lower/btrim both sides) via a LEFT JOIN LATERAL sum().
+
+Per-row derived fields (computed in SQL so the frontend stays thin):
+  fyEnd  = AU financial year ending-year: month>=7 ? year+1 : year (from date_created)
+  month  = to_char(date_created,'YYYY-MM')
+  dealValue       = COALESCE(engagement_fee, round(ad.value/100,2))   -- AC value is CENTS ÷100
+  dealValueSource = engagement_fee present → 'Xero', else value present → 'AC', else null
+  demoBooked      = (demo_date IS NOT NULL OR lower(demo_organised)='yes')   -- user's chosen OR rule
+  won             = (status = 'won')
+NOTE: no currency conversion — AC values are mixed AUD/USD, shown as stored. Xero match rate is
+low (~18/766) because invoice_tracking only covers invoiced deals with an exactly-matching title;
+that's expected — engagement_fee is the Xero figure WHERE available, AC value is the fallback.
+
+Response shape: `{ asOf, fys:[{fyEnd,fy}], deals: section(rows,{source,status,note}) }`.
+`fys` = distinct FYs present, newest first, for building the toggle. Returns ALL inbound rows
+in one payload (<1000 rows); the frontend filters by FY + aggregates client-side (same approach
+as the Marketing ROI tab).
+
+FRONTEND (public/sales_inbound.html)
+------------------------------------
+Self-contained inline script (IIFE). Calls `initSales('inbound')` (from sales_common.js, loaded
+after app.js) ONLY for login / top-bar / theme / sub-tab highlight — it then does its own data
+load. Mirrors sales_conference.html chrome (sticky `.acs-toolbar`, wide `.content`).
+
+Period control = segmented FY toggle `#fyBar`, built from `payload.fys` (same pattern as roi.html's
+fyBar) + an "All" button. Defaults to the most recent FY. SEL='all' or an fyEnd number; `selectedRows()`
+filters client-side; `render()` repaints cards+charts+table. `window.onThemeChange` re-renders charts.
+
+6 KPI cards (renderKpis #inbKpis): Total inbound enquiries · Direct enquiries · Indirect enquiries ·
+Demos booked · Demos booked → converted % (converted = demoBooked AND won) · Enquiry:won ratio
+(total/won, 1-dp). Direct/Indirect come from `direct_or_indirect` ('Direct'/'Indirect').
+
+4 charts: (1) Inbound enquiries/month — Direct vs Indirect lines; (2) Demos booked vs converted/month;
+(3) Enquiries → deals won/month; (4) Deal-source split doughnut (Direct vs Indirect). lineChart +
+pieChart from app.js; months auto-spanned min→max of the selected rows.
+
+Table (renderSortableTable #inbRows) — the prompt's 9 columns: Created (date) · Deal ID · Deal Title ·
+Deal value (currency) · Value source (Xero/AC pill) · Deal source · Demo date · Status (statusPill) ·
+Last note. Searchable, pageSize 12, default sort cdate desc.
+
+DESIGN DECISION — no new cache table. The prompt asked "view table cached daily?". Chose NOT to add
+one: all three source tables are already cached and refreshed daily, and live-querying them FY-filtered
+(same pattern as liv-deals.js / roi.js) avoids a redundant sync. If query cost ever matters, a daily
+materialized `sales_inbound_deals` view could be added, but it's unnecessary at this volume.
+
+CACHE-BUST / DEPLOY
+-------------------
+app.js gained the `['inbound','Inbound','sales_inbound.html']` sidebar item (renderSalesSidebar),
+so app.js?v= bumped 32→33 on the 9 Sales-family pages; sales_inbound.html ships at v=33.
+New route + new page ⇒ a Cloud Run redeploy is required (done manually by the user — Claude never
+deploys). Until redeploy the tab 404s in production.
+
+GOTCHAS
+-------
+• lead_type for older FYs exists ONLY because of the field-14 backfill sweep in sales-deals-sync; if
+  that sweep is ever scoped back to 2026-only, the pre-2026 FYs lose their inbound classification.
+• demoBooked uses demo_date OR demo_organised='Yes' (user's call) — demo_date alone is sparse (~54 rows).
+• direct_or_indirect can be null (deal source unset) — such rows count toward Total but not Direct/Indirect.

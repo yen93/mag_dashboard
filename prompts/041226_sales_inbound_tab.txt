@@ -1,0 +1,24 @@
+## main task: update sales dept
+- create a new tab called "Inbound" next to sales_conference.html
+- display a table that contains columns as listed in table_columns (should we create a view table to be cached daily? what is the best approach?)
+- add per fy toggle. 
+- add cards and month to month graphs that tell us all we need to see based on important_metrics. decide on which ones will become cards and which ones to become graphs.
+
+**table_columns:**
+sales_liv_deals.deal_id
+activecampaign_deals.title
+activecampaign_deals.cdate
+invoice_tracking.engagement_fee (activecampaign_deals.value)
+deal_value_source (Xero/AC)
+sales_liv_deals.direct_or_indirect
+sales_liv_deals.demo_date
+sales_liv_deals.status
+sales_liv_deals.last_note
+
+**important_metrics:**
+Total Inbound Enquiries
+No. of direct enquiries
+No. of indirect enquiries
+No. of demos booked
+Demos Booked vs Demos Converted %
+Ratio of inbound enuiry: deal won
