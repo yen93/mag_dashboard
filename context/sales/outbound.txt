@@ -1,0 +1,78 @@
+OUTBOUND TAB — context (context/sales/outbound.txt)
+===================================================
+Sales sub-tab "Outbound" (key `outbound`), sits between Inbound and Breakdowns in the
+horizontal sub-tab bar. Page: public/sales_outbound.html. Added 2026-12-05.
+Mirror of the Inbound tab, but for OUTBOUND-OUTREACH LIV deals: per-FY toggle, 6 KPI
+cards, 4 charts and a deals table. Built off the SAME sales_liv_deals cache as Inbound.
+
+WHAT "OUTBOUND" MEANS
+--------------------
+Scope = sales_liv_deals rows whose `lead_type` is an outreach channel, per the product
+owner's definition (SQL ILIKE, so case-insensitive, matches the full AC option labels):
+  • Cold         — lead_type ILIKE '%cold%'          ("Outbound - COLD (INDUSTRY BASED)", ~937)
+  • Social media — lead_type ILIKE '%social media%'   ("Outbound - SOCIAL MEDIA SCROLLING …" +
+                                                       "Social Media", ~749)
+  • Prior        — lead_type ILIKE '%prior%'          (forward-compat; 0 rows today)
+Excludes "Inbound Enquiry", "Outbound opportunity" (5), and null lead_type. Total in scope
+~1,686 deals, FY22→FY27. lead_type is mirrored from AC field 14 by sales-deals-sync's base
+sweep + the ?backfill pass, so coverage spans every FY (not just in-scope 2026).
+
+METRIC DEFINITIONS (all from sales_liv_deals; from the owner's answers 2026-12-05)
+  • No. of outreach         = row count in scope (card "Total outreach"; split cold/social).
+  • Leads replied           = stage_id IS NOT NULL AND stage_id <> '71'
+                              (71 = CONTACT MADE – NO REPLY; anything else = replied/moved on).
+  • Demos booked            = demo_date IS NOT NULL OR lower(demo_organised) = 'yes'.
+      ⚠ The owner first wrote "demo_organised IS NOT NULL OR demo_date IS NOT NULL", but
+      demo_organised is 'No' for ~1,534 rows / 'Yes' for ~77, so IS NOT NULL would count ~1,616
+      (≈ every deal) as booked. We use the 'Yes'/has-date rule (same as Inbound) → ~82 booked.
+      If the owner truly wants the literal version, flip the SQL in sales-outbound.js.
+  • Locked-in engagements   = status = 'won' (~45). "Win rate" = won / total outreach.
+  • Engagement revenue      = sum(dealValue) over won rows. dealValue = Xero engagement_fee
+                              (invoice_tracking) when matched, else AC value (CENTS ÷100);
+                              dealValueSource = 'Xero' | 'AC'. No currency conversion.
+
+BACKEND
+-------
+Route: `GET /api/sales/outbound` (server/index.js, sales Router → requireAuth +
+requireFullAccess). Handler `getSalesOutbound` in server/metrics/sales-outbound.js. Cached
+10 min (`cached('sales:outbound', …)`). NO ActiveCampaign calls — one SELECT over three
+Supabase caches (sales_liv_deals + activecampaign_deals LEFT JOIN on id::text + invoice_tracking
+LEFT JOIN LATERAL sum on ac_deal_title = title). Reads ALL rows (NOT in_scope) so older FYs
+are covered. Per-row derived fields computed in SQL: fyEnd, month, channel, replied, demoBooked,
+won, dealValue, dealValueSource. Response shape identical to Inbound:
+`{ asOf, fys:[{fyEnd,fy}], deals: section(rows,{source,status,note}) }`. Returns ALL rows in
+one payload (<2000); the frontend filters by FY + aggregates client-side.
+
+FRONTEND (public/sales_outbound.html)
+------------------------------------
+Self-contained IIFE, cloned from sales_inbound.html (ids inb→out). `initSales('outbound')` for
+chrome only, then its own data load. Period control = segmented FY toggle `#fyBar` (from
+payload.fys + "All"), defaults to the most recent FY.
+6 KPI cards (#outKpis): Total outreach (cold/social split) · Leads replied (+% of outreach) ·
+Demos booked (+%) · Locked-in engagements (+win rate) · Engagement revenue (currency) ·
+Avg engagement value (revenue/won).
+4 charts: (1) Outreach/month — Cold vs Social (vs Prior if present) lines; (2) Outreach funnel/
+month — Outreach→Replied→Demos→Won lines; (3) Engagement revenue/month line; (4) Channel split
+doughnut. lineChart/pieChart from app.js; months auto-spanned.
+Table (#outRows): Created · Deal ID · Deal Title · Lead type · Stage (stage_id) · Demo
+(demo_date, else demo_organised) · Status (statusPill) · Deal value (currency) · Value source
+(Xero/AC pill). Searchable, pageSize 12, default sort cdate desc.
+
+DESIGN DECISION — no new cache table (same call as Inbound). All three source tables are
+already cached + refreshed daily by sales-deals-sync; live-querying FY-filtered avoids a
+redundant sync. stage_id itself is filled by sales-deals-sync step 4b (daily refresh).
+
+CACHE-BUST / DEPLOY
+-------------------
+app.js gained the `['outbound','Outbound','sales_outbound.html']` sidebar item
+(renderSalesSidebar), so app.js?v= bumped 33→34 on all 10 Sales-family pages; sales_outbound.html
+ships at v=34. New route + new page ⇒ a Cloud Run redeploy is required (done manually by the
+user — Claude never deploys). Until redeploy the tab 404s in production.
+
+GOTCHAS
+-------
+• Shares Inbound's gotchas: lead_type for older FYs exists only via the field-14 backfill sweep;
+  Xero match rate is low (engagement_fee only where an invoice title matches).
+• stage_id must be populated (sales-deals-sync ≥ v33) or "Leads replied" reads as every row
+  (null <> '71' handling: replied requires stage_id NOT NULL).
+• "Prior" channel has no rows yet — the Prior series/slice only appears once such lead_types exist.

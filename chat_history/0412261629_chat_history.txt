@@ -1,0 +1,56 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-04
+Session: sales-deals-sync coverage/backfill (direct_or_indirect, lead_type, demo_organised) and the new Sales > Inbound tab
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Prompt file 041226_sales_find_direct_indirect_deals.txt: which tables do 4 edge functions write to, and does sales-deals-sync cover all group = 3 deals?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Analysed the functions' target tables. Confirmed sales-deals-sync is scoped to group 3 and deals created in 2026 only.
+
+--------------------------------------------------------------------------------
+USER:
+Add direct_or_indirect to sales_liv_deals, populate it in sales-deals-sync, and backfill from 2021. (Chose: pre-2026 rows hidden via in_scope=false; authoritative AC field-6 sweep.)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added the column (migration 20261204120000), a bulk field-6 sweep and a ?backfill=1 mode to the edge function. First backfill returned only 998 deals because of PostgREST's 1000-row cap; fixed by paginating with .range() and hardening existData/reconcile reads. Redeployed (verify_jwt:false); backfill loaded 2765 deals (Direct 2019 / Indirect 427). Memory note updated.
+
+--------------------------------------------------------------------------------
+USER:
+/q: which table holds the Xero engagement fee and deal title, and is there a regular sync?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Answered read-only: invoice_tracking (engagement_fee, ac_deal_title), synced daily by a scheduled Claude Code routine via the Xero MCP.
+
+--------------------------------------------------------------------------------
+USER:
+Prompt file 041226_sales_inbound_tab.txt: new Sales "Inbound" tab with a 9-column table, per-FY toggle, cards and month-by-month graphs for the listed inbound metrics; asks whether a cached view table is needed.
+(Chose: backfill all FYs; demo booked = demo_date OR demo_organised = Yes.)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Found "Inbound/ Outbound?" is AC deal field 14 and "Demo organised?" is field 13; added demo_organised (migration 20261204130000), swept both as base columns, redeployed sales-deals-sync v32 and re-ran the backfill (763 inbound deals across FY22-FY27). Decided no new cache table: the tab live-queries the existing daily caches.
+Built server/metrics/sales-inbound.js + route GET /api/sales/inbound, public/sales_inbound.html (FY toggle, 6 cards, 4 charts, sortable table), sidebar entry in app.js (app.js?v=33 on the 9 Sales pages), context/sales/inbound.txt, CLAUDE.md map row and a memory note. Verified the SQL live (18 Xero-matched, 747 AC-value, 1 none) and ran node --check on edited files. Reminded that a manual Cloud Run redeploy is needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm
+--------------------------------------------------------------------------------
+ASSISTANT:
+Output a one-line conventional commit command (feat(sales): add per-FY Inbound sub-tab ... backfill).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt; context/sales/inbound.txt and the CLAUDE.md map row were already created earlier this session.
+
+================================================================================
+END OF EXPORT
+================================================================================

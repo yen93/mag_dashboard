@@ -1,0 +1,39 @@
+## main task: update sales dept
+- create a new tab called "Outbound" next to sales_conference.html
+- display a table that contains columns as listed in table_columns 
+- add per fy toggle same as in Marketing tabs. 
+- add cards and month to month graphs that tell us all we need to see based on important_metrics. decide on which ones will become cards and which ones to become graphs.
+- see sales_inbound.html as reference
+
+**table_columns:**
+sales_liv_deals.lead_type
+sales_liv_deals.stage_id
+sales_liv_deals.demo_organised OR sales_liv_deals.demo_date
+sales_liv_deals.status
+Value (see deal_value)
+Value source (Xero/AC)
+
+**deal_value:**
+invoice_tracking.engagement_fee - main source (Xero)
+activecampaign_deals.value - fallback (AC)
+
+**important_metrics:**
+No. of outreach - cold, social media scrolling
+No. of outreach lead replied
+No. of demos booked
+No. of outbound locked in engagements
+Revenue of outbound locked in engagements
+
+"No. of outreach - cold, social media scrolling": sales_liv_deals.lead_type ilike '%cold%'
+sales_liv_deals.lead_type ilike '%social media%'
+sales_liv_deals.lead_type ilike '%prior%'
+
+"No. of outreach lead replied": 
+sales_liv_deals.stage_id != 71
+
+"No. of demos booked": 
+sales_liv_deals.demo_organised is not null
+OR 
+sales_liv_deals.demo_date is not null
+
+

@@ -480,6 +480,7 @@ function renderSalesSidebar(active) {
     ['sales-enquiries',  'Sales & Enquiries',  'sales_enquiries.html'],
     ['conference',       'Conference',         'sales_conference.html'],
     ['inbound',          'Inbound',            'sales_inbound.html'],
+    ['outbound',         'Outbound',           'sales_outbound.html'],
     ['breakdowns',       'Breakdowns',         'sales_breakdowns.html'],
     ['conferences',      'Conferences',        'sales.html'],
   ];

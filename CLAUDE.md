@@ -67,6 +67,7 @@ per-page `.txt` the single source of truth for that page.
 |---|---|
 | Overview / Sales & Enquiries / Conference / Breakdowns (`sales_overview.html`, `sales_enquiries.html`, `sales_conference.html`, `sales_breakdowns.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |
 | Inbound (`sales_inbound.html`) | `context/sales/inbound.txt` |
+| Outbound (`sales_outbound.html`) | `context/sales/outbound.txt` |
 | Education Outreach (`education_outreach.html`) | `context/sales/education-outreach.txt` |
 | Education Leads (`education_leads.html`) | `context/sales/education-leads.txt` |
 | Alternate Leads (`alternate_leads.html`) | `context/sales/alternate-leads.txt` |

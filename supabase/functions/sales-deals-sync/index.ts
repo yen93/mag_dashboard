@@ -14,6 +14,10 @@
 //   * direct_or_indirect — "Deal Source?" (field 6): Direct / Indirect / raw / null
 //   * lead_type          — "Inbound/ Outbound?" (field 14): the option label / null
 //   * demo_organised     — "Demo organised?" (field 13): Yes / No / null
+// stage_id mirrors activecampaign_deals.stage (the deal's pipeline stage id, e.g.
+// "71" = CONTACT MADE – NO REPLY) as text, kept consistent with the other id cols.
+// A dedicated set-based step (4b) refreshes stage_id for EVERY row in the cache on
+// each daily run — the pre-2026 backfill rows included — not just the in-scope batch.
 // The remaining enriched columns (job title, last note + date, owner NAME, Magalog)
 // live only in ActiveCampaign and are filled by the per-deal enrichment pass.
 // Enrichment is best-effort and incremental: bounded by ?limit=N and a wall-clock
@@ -69,6 +73,7 @@ interface BaseRecord {
   contact: string | null; contact_id: string | null; replied: string; status: string;
   demo_date: string | null; proposal_sent: string | null; owner: string | null;
   deal_mdate: string | null; deal_group: string; in_scope: boolean;
+  stage_id: string | null;
   direct_or_indirect: string | null;
   lead_type: string | null; demo_organised: string | null;
   base_synced_at: string; updated_at: string;
@@ -209,7 +214,7 @@ async function fetchCustomFields(db: SupabaseClient, dealIds: string[]): Promise
 type Summary = {
   fn: string; limit: number; scope_deals: number; base_upserted: number;
   reconciled_out_of_scope: number; candidates: number; ac_enriched: number;
-  di_set: number; lead_type_set: number; demo_org_set: number;
+  di_set: number; lead_type_set: number; demo_org_set: number; stage_updated: number;
   stopped_early: boolean; errors: string[];
 };
 
@@ -217,7 +222,7 @@ async function run(limit: number): Promise<Summary> {
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const started = Date.now();
   const now = () => new Date().toISOString();
-  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, di_set: 0, lead_type_set: 0, demo_org_set: 0, stopped_early: false, errors: [] };
+  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, di_set: 0, lead_type_set: 0, demo_org_set: 0, stage_updated: 0, stopped_early: false, errors: [] };
 
   // 1. In-scope deals from the AC mirror (group 3, created in 2026).
   const { data: dealData, error: dealErr } = await db.from("activecampaign_deals")
@@ -283,6 +288,7 @@ async function run(limit: number): Promise<Summary> {
       status: statusLabel(d.status), demo_date: cf?.demo_date ?? null, proposal_sent: cf?.proposal_sent ?? null,
       owner: d.owner ? (ownerMap[String(d.owner)] ?? String(d.owner)) : null,
       deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: true,
+      stage_id: d.stage != null ? String(d.stage) : null,
       direct_or_indirect: dealSourceById.get(String(d.id)) ?? null,
       lead_type: leadTypeById.get(String(d.id)) ?? null,
       demo_organised: demoOrgById.get(String(d.id)) ?? null,
@@ -300,6 +306,60 @@ async function run(limit: number): Promise<Summary> {
     const slice = baseRecords.slice(i, i + CHUNK);
     const { error } = await db.from("sales_liv_deals").upsert(slice, { onConflict: "deal_id" });
     if (error) s.errors.push(`base upsert: ${error.message}`); else s.base_upserted += slice.length;
+  }
+
+  // 4b. Stage refresh for EVERY row in the cache (not just the daily in-scope
+  //     batch): mirror activecampaign_deals.stage -> sales_liv_deals.stage_id for
+  //     all group-3 deals, including the pre-2026 backfill rows the daily pass
+  //     above never rebuilds. Set-based and bounded: one AC-mirror sweep + one
+  //     cache sweep, then at most (#distinct stages x 200-id chunks) UPDATEs,
+  //     grouped by target stage. UPDATE-only — it never inserts, so it can't
+  //     create phantom rows for deals absent from the cache.
+  try {
+    const PAGE = 1000;
+    // (a) deal_id -> stage from the AC mirror (all group-3 deals, all years).
+    const stageByDeal = new Map<string, string | null>();
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await db.from("activecampaign_deals")
+        .select("id, stage").eq("group", GROUP_ID)
+        .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
+      if (error) { s.errors.push(`stage mirror @${offset}: ${error.message}`); break; }
+      for (const r of (data ?? []) as any[]) stageByDeal.set(String(r.id), r.stage != null ? String(r.stage) : null);
+      if (!data || data.length < PAGE) break;
+    }
+    // (b) sweep the cache; bucket rows whose stage_id is stale by desired value
+    //     ("" key = NULL target). Rows with no mirror match are left untouched.
+    const buckets = new Map<string, string[]>();
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await db.from("sales_liv_deals")
+        .select("deal_id, stage_id").order("deal_id", { ascending: true }).range(offset, offset + PAGE - 1);
+      if (error) { s.errors.push(`stage cache @${offset}: ${error.message}`); break; }
+      for (const r of (data ?? []) as any[]) {
+        const id = String(r.deal_id);
+        if (!stageByDeal.has(id)) continue;
+        const desired = stageByDeal.get(id) ?? null;
+        const current = (r.stage_id ?? null) as string | null;
+        if (desired === current) continue;
+        const key = desired ?? "";
+        let arr = buckets.get(key);
+        if (!arr) { arr = []; buckets.set(key, arr); }
+        arr.push(id);
+      }
+      if (!data || data.length < PAGE) break;
+    }
+    // (c) apply: one UPDATE per (distinct stage x 200-id chunk).
+    for (const [key, ids] of buckets) {
+      const val = key === "" ? null : key;
+      for (let i = 0; i < ids.length; i += 200) {
+        const slice = ids.slice(i, i + 200);
+        const { error } = await db.from("sales_liv_deals")
+          .update({ stage_id: val, updated_at: now() }).in("deal_id", slice);
+        if (error) s.errors.push(`stage update (${key || "null"}): ${error.message}`);
+        else s.stage_updated += slice.length;
+      }
+    }
+  } catch (err) {
+    s.errors.push(`stage refresh: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // 5. Reconcile cache rows whose deal left scope — tag in_scope=false, never delete.
@@ -470,6 +530,7 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
       status: statusLabel(d.status), demo_date: cf?.demo_date ?? null, proposal_sent: cf?.proposal_sent ?? null,
       owner: d.owner ? (ownerMap[String(d.owner)] ?? String(d.owner)) : null,
       deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: inScope,
+      stage_id: d.stage != null ? String(d.stage) : null,
       direct_or_indirect: di, lead_type: leadType, demo_organised: demoOrg,
       base_synced_at: now(), updated_at: now(),
     };

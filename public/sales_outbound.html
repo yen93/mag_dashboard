@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outbound — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+
+    /* Sticky FY-toggle toolbar (mirrors the Conference / Inbound tabs). */
+    .acs-toolbar {
+      position: sticky;
+      top: var(--topbar-h, 58px);
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 -24px 16px -24px;
+      padding: 10px 24px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    /* Segmented FY control — THE period control for this page. */
+    .segmented {
+      display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 4px; gap: 2px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+      font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+      transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+    #outSrc { font-size: 12px; color: var(--text-muted); }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Outbound — outreach, replies &amp; locked-in engagements</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">LIV pipeline · cold &amp; social-media outreach deals</span>
+    </div>
+
+    <!-- Per-FY toggle: THE period control for this page. Built from the data. -->
+    <div class="acs-toolbar">
+      <span class="muted" style="font-size:13px;font-weight:600">Financial year</span>
+      <div class="segmented" id="fyBar" aria-label="Financial year"></div>
+      <span class="acs-info" tabindex="0" title="Australian financial year (Jul–Jun). Every figure on this page filters to the selected FY.">ⓘ</span>
+      <div class="spacer"></div>
+      <span id="outSrc"></span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="outKpis"></div>
+
+    <!-- Trend charts -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Outreach per month</h3>
+          <span class="head-info" id="reachInfo" data-info="New outbound-outreach deals created each month, split by channel — Cold (industry-based) vs Social-media scrolling."></span>
+          <span class="chips" id="reachChips"></span></div>
+        <div class="chart-box short" id="reach-box"><canvas id="reachCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Outreach funnel per month</h3>
+          <span class="head-info" id="funnelInfo" data-info="For deals created each month: total outreach → replied (stage past 'Contact made – no reply') → demos booked → locked-in engagements (won)."></span>
+          <span class="chips" id="funnelChips"></span></div>
+        <div class="chart-box short" id="funnel-box"><canvas id="funnelCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Revenue of locked-in engagements per month</h3>
+          <span class="head-info" id="revInfo" data-info="Deal value of won outbound engagements, by the deal's created month. Xero engagement fee where available, else the AC deal value."></span>
+          <span class="chips" id="revChips"></span></div>
+        <div class="chart-box short" id="rev-box"><canvas id="revCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Outreach channel split</h3>
+          <span class="head-info" id="chInfo" data-info="Share of outbound outreach by channel (Cold vs Social-media vs Prior) in the selected FY."></span>
+          <span class="chips" id="chChips"></span></div>
+        <div id="ch-body"></div>
+      </div>
+    </div>
+
+    <!-- Deals table -->
+    <div class="grid">
+      <div class="card col-12">
+        <div class="card-head"><h3>Outbound deals</h3>
+          <span class="chips" id="tblChips"></span>
+          <div class="spacer"></div>
+          <span class="muted" id="tblCount" style="font-size:12px"></span></div>
+        <div id="outRows"></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=34"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('outbound');         // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+      if (!currentUser()) return;    // initPage handles the sign-in gate
+
+      var PAYLOAD = null;            // the full /api/sales/outbound response
+      var SEL = 'all';              // selected FY ('all' or an fyEnd number)
+
+      // ---- helpers ----
+      function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
+      function monthsBetween(rows) {
+        var ms = rows.map(function (r) { return r.month; }).filter(Boolean).sort();
+        if (!ms.length) return [];
+        var out = [], cur = ms[0], end = ms[ms.length - 1], steps = 0;
+        while (cur <= end && steps++ < 240) {
+          out.push(cur);
+          var p = cur.split('-'), y = +p[0], mo = +p[1] + 1;
+          if (mo > 12) { mo = 1; y++; }
+          cur = y + '-' + (mo < 10 ? '0' : '') + mo;
+        }
+        return out;
+      }
+      function selectedRows() {
+        var all = (PAYLOAD.deals && PAYLOAD.deals.data) || [];
+        if (SEL === 'all') return all;
+        return all.filter(function (r) { return r.fyEnd === SEL; });
+      }
+
+      // ---- FY toggle ----
+      function buildFyBar() {
+        var bar = document.getElementById('fyBar');
+        var fys = PAYLOAD.fys || [];
+        var btns = fys.map(function (f) {
+          return '<button data-fy="' + f.fyEnd + '">' + esc(f.fy) + '</button>';
+        });
+        btns.push('<button data-fy="all">All</button>');
+        bar.innerHTML = btns.join('');
+        bar.querySelectorAll('button').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-fy');
+            SEL = (v === 'all') ? 'all' : Number(v);
+            syncFyBar();
+            render();
+          });
+        });
+        SEL = fys.length ? fys[0].fyEnd : 'all';
+        syncFyBar();
+      }
+      function syncFyBar() {
+        document.querySelectorAll('#fyBar button').forEach(function (b) {
+          var v = b.getAttribute('data-fy');
+          var on = (SEL === 'all' && v === 'all') || (SEL !== 'all' && Number(v) === SEL);
+          b.classList.toggle('active', on);
+        });
+      }
+
+      // ---- aggregates ----
+      function agg(rows) {
+        var a = { total: rows.length, cold: 0, social: 0, prior: 0, replied: 0, booked: 0, won: 0, revenue: 0 };
+        rows.forEach(function (r) {
+          if (r.channel === 'Cold') a.cold++;
+          else if (r.channel === 'Social media') a.social++;
+          else if (r.channel === 'Prior') a.prior++;
+          if (r.replied) a.replied++;
+          if (r.demoBooked) a.booked++;
+          if (r.won) { a.won++; a.revenue += Number(r.dealValue) || 0; }
+        });
+        return a;
+      }
+
+      // ---- cards ----
+      function renderCards(rows, meta) {
+        var a = agg(rows);
+        var pct = function (n) { return a.total ? Math.round((n / a.total) * 100) + '% of outreach' : ''; };
+        renderKpis('outKpis', [
+          { label: 'Total outreach', metric: { value: a.total, unit: 'count', meta: meta },
+            sub: a.total ? (a.cold + ' cold · ' + a.social + ' social' + (a.prior ? ' · ' + a.prior + ' prior' : '')) : '' },
+          { label: 'Leads replied', metric: { value: a.replied, unit: 'count', meta: meta }, sub: pct(a.replied) },
+          { label: 'Demos booked', metric: { value: a.booked, unit: 'count', meta: meta }, sub: pct(a.booked) },
+          { label: 'Locked-in engagements', metric: { value: a.won, unit: 'count', meta: meta },
+            sub: a.total ? Math.round((a.won / a.total) * 100) + '% win rate' : '' },
+          { label: 'Engagement revenue', metric: { value: a.revenue, unit: 'currency', meta: meta },
+            sub: a.won ? (a.won + ' won engagements') : 'No won engagements' },
+          { label: 'Avg engagement value', metric: { value: a.won ? Math.round(a.revenue / a.won) : null, unit: 'currency', meta: meta },
+            sub: a.won ? 'per locked-in engagement' : '' },
+        ]);
+      }
+
+      // ---- charts ----
+      function renderCharts(rows, meta) {
+        var months = monthsBetween(rows);
+        var byMonth = {};
+        months.forEach(function (m) { byMonth[m] = { month: m, cold: 0, social: 0, prior: 0, total: 0, replied: 0, booked: 0, won: 0, revenue: 0 }; });
+        rows.forEach(function (r) {
+          var b = byMonth[r.month]; if (!b) return;
+          b.total++;
+          if (r.channel === 'Cold') b.cold++;
+          else if (r.channel === 'Social media') b.social++;
+          else if (r.channel === 'Prior') b.prior++;
+          if (r.replied) b.replied++;
+          if (r.demoBooked) b.booked++;
+          if (r.won) { b.won++; b.revenue += Number(r.dealValue) || 0; }
+        });
+        var series = months.map(function (m) { return byMonth[m]; });
+        var anyPrior = rows.some(function (r) { return r.channel === 'Prior'; });
+
+        // 1. Outreach per month — Cold vs Social (vs Prior)
+        setChips('reachChips', meta);
+        var reachDefs = [
+          { label: 'Cold', key: 'cold', color: '#3b6ef0' },
+          { label: 'Social media', key: 'social', color: '#f0a63b' },
+        ];
+        if (anyPrior) reachDefs.push({ label: 'Prior', key: 'prior', color: '#7c5cff' });
+        paintLine('reach-box', 'reachCanvas', series, reachDefs, 'No outreach in this period.');
+
+        // 2. Outreach funnel per month
+        setChips('funnelChips', meta);
+        paintLine('funnel-box', 'funnelCanvas', series, [
+          { label: 'Outreach', key: 'total', color: '#3b6ef0' },
+          { label: 'Replied', key: 'replied', color: '#f0a63b' },
+          { label: 'Demos booked', key: 'booked', color: '#7c5cff' },
+          { label: 'Won', key: 'won', color: '#17a673' },
+        ], 'No outreach in this period.');
+
+        // 3. Revenue of locked-in engagements per month
+        setChips('revChips', meta);
+        paintLine('rev-box', 'revCanvas', series, [
+          { label: 'Engagement revenue', key: 'revenue', color: '#17a673' },
+        ], 'No won-engagement revenue in this period.');
+
+        // 4. Channel split (pie)
+        var a = agg(rows);
+        setChips('chChips', meta);
+        var body = document.getElementById('ch-body');
+        var slices = [
+          { label: 'Cold', value: a.cold },
+          { label: 'Social media', value: a.social },
+        ];
+        if (a.prior) slices.push({ label: 'Prior', value: a.prior });
+        if (a.cold <= 0 && a.social <= 0 && a.prior <= 0) {
+          if (_charts['chCanvas']) { _charts['chCanvas'].destroy(); delete _charts['chCanvas']; }
+          body.innerHTML = '<div class="muted" style="padding:40px;text-align:center">No outreach in this period.</div>';
+        } else {
+          if (!document.getElementById('chCanvas')) {
+            if (_charts['chCanvas']) { _charts['chCanvas'].destroy(); delete _charts['chCanvas']; }
+            body.innerHTML = '<div class="chart-box short"><canvas id="chCanvas"></canvas></div>';
+          }
+          pieChart('chCanvas', slices);
+        }
+      }
+
+      function paintLine(boxId, canvasId, data, seriesDefs, emptyMsg) {
+        var box = document.getElementById(boxId);
+        if (!box) return;
+        var hasData = data.some(function (d) {
+          return seriesDefs.some(function (s) { return (d[s.key] || 0) > 0; });
+        });
+        if (!data.length || !hasData) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<div class="muted" style="padding:40px;text-align:center">' + esc(emptyMsg) + '</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<canvas id="' + canvasId + '"></canvas>';
+        }
+        lineChart(canvasId, data, seriesDefs, { xKey: 'month', xLabel: monthLabel });
+      }
+
+      // ---- table ----
+      function sourcePill(v) {
+        if (v === 'Xero') return '<span class="pill pos">Xero</span>';
+        if (v === 'AC') return '<span class="pill muted">AC</span>';
+        return '—';
+      }
+      function demoCell(v, row) {
+        if (row.demoDate) return (typeof fmtDate === 'function') ? esc(fmtDate(row.demoDate)) : esc(String(row.demoDate));
+        if (row.demoOrganised) return esc(String(row.demoOrganised));
+        return '—';
+      }
+      function renderTable(rows, meta) {
+        setChips('tblChips', meta);
+        renderSortableTable('outRows', rows, [
+          { key: 'cdate', label: 'Created', unit: 'date' },
+          { key: 'id', label: 'Deal ID', render: txt },
+          { key: 'title', label: 'Deal Title', render: txt },
+          { key: 'leadType', label: 'Lead type', render: txt },
+          { key: 'stageId', label: 'Stage', render: txt },
+          { key: 'demoDate', label: 'Demo', render: demoCell },
+          { key: 'status', label: 'Status', render: statusPill },
+          { key: 'dealValue', label: 'Deal value', unit: 'currency' },
+          { key: 'dealValueSource', label: 'Value source', render: sourcePill },
+        ], {
+          searchPlaceholder: 'Search outbound deals…',
+          sortKey: 'cdate', sortDir: 'desc',
+          pageSize: 12,
+          emptyText: 'No outbound deals in this financial year.',
+          onCount: function (shown, total) {
+            var el = document.getElementById('tblCount');
+            if (el) el.textContent = shown === total ? (total + ' deals') : (shown + ' of ' + total + ' deals');
+          },
+        });
+      }
+
+      // ---- render everything for the current FY ----
+      function render() {
+        var rows = selectedRows();
+        var meta = PAYLOAD.deals.meta;
+        renderCards(rows, meta);
+        renderCharts(rows, meta);
+        renderTable(rows, meta);
+      }
+
+      window.onThemeChange = function () { if (PAYLOAD) renderCharts(selectedRows(), PAYLOAD.deals.meta); };
+
+      // ---- load ----
+      var host = document.getElementById('outRows');
+      if (host) host.innerHTML = '<div class="muted" style="padding:14px">Loading outbound deals…</div>';
+      fetchJSON('/api/sales/outbound').then(function (data) {
+        PAYLOAD = data;
+        var m = (data.deals && data.deals.meta) || {};
+        var src = document.getElementById('outSrc');
+        if (src) src.textContent = (m.note || '');
+        if (m.status === 'pending' || !(data.deals && data.deals.data && data.deals.data.length)) {
+          renderPendingBody('outRows', m);
+          document.getElementById('outKpis').innerHTML = '';
+          return;
+        }
+        buildFyBar();
+        render();
+      }).catch(function (err) {
+        console.error('[sales outbound]', err);
+        if (host) host.innerHTML = '<div class="needs-setup"><strong>Couldn’t load outbound deals</strong><span>' + esc(err.message) + '</span></div>';
+      });
+    })();
+  </script>
+</body>
+</html>
