@@ -1,0 +1,7 @@
+## main task: update sales-deals-sync
+- alter table sales_liv_deals add new_cols
+- update function add new step to populate/update new_cols
+
+**new_cols:**
+1. post_event_gift_sent: "Post conference gift sent?" AC field
+2. post_event_vids_sold: "Upsell: Post conference video series"

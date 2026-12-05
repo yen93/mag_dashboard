@@ -4,11 +4,12 @@
 - **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
   LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
   as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
-  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **7 tabs, all
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **8 tabs, all
   inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
   (`sales_enquiries.html`), Conference (`sales_conference.html`), Inbound (`sales_inbound.html`),
-  Outbound (`sales_outbound.html`), Breakdowns (`sales_breakdowns.html`), Conferences (`sales.html`).
-  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`breakdowns`/`conferences`.
+  Outbound (`sales_outbound.html`), Post Conference (`sales_post_conference.html`),
+  Breakdowns (`sales_breakdowns.html`), Conferences (`sales.html`).
+  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`breakdowns`/`conferences`.
   **The 4 lead-review queues
   (Education Outreach, Education Leads, Alternate Leads, Insta Leads) were REMOVED from the tab bar
   2026-12-04** — the pages still exist, still render the Sales nav (no tab active), and stay reachable
@@ -55,3 +56,15 @@
 - **Sales sub-tabs with their own context files:** Education Outreach
   (`context/sales/education-outreach.txt`), Education Leads (`context/sales/education-leads.txt`),
   Alternate Leads (`context/sales/alternate-leads.txt`).
+
+- **`sales_liv_deals` base-sweep columns (filled by `sales-deals-sync` — daily + `?backfill=1`):**
+  the function sweeps five AC deal custom-field dropdowns in single bulk feeds →
+  `direct_or_indirect` (field 6), `lead_type` (field 14), `demo_organised` (field 13), and
+  (added 2026-12-05) `post_event_gift_sent` (field 51 "Post conference gift sent?", Yes/No) +
+  `post_event_vids_sold` (field 52 "Upsell: Post conference video series", Yes/No). The two
+  post-event columns are **present and populated but not yet surfaced on any tab** — ready for a
+  future post-conference view. They are null across all rows today because the AC fields are new
+  (created 2026-09-23) and not yet set on any group-3 deal. Same fetchDealFieldMap mechanism as
+  demo_organised, which is why it was safe to add. Migration
+  `20261205120000_add_post_event_cols_to_sales_liv_deals.sql`; edge fn redeployed (v34,
+  verify_jwt=false). No dashboard route/page change ⇒ no Cloud Run redeploy needed for this.

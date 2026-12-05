@@ -1,0 +1,60 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-05
+Session: sales_liv_deals stage_id refresh in sales-deals-sync + new Sales "Outbound" tab (click-to-filter KPI cards, stage names)
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Asked for the stage id of "CONTACT MADE - NO REPLY" in group 3 / pipeline "Keynotes // Workshops // Immersive (LIV)", then whether it is an int (they plan to add a stage_id column to sales_liv_deals).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Looked it up in ActiveCampaign: stage id 71. Advised storing it as text to match the table's other id columns (AC returns ids as JSON strings).
+
+--------------------------------------------------------------------------------
+USER:
+Asked for an edge function to populate stage_id daily at 5am PH Mon-Fri; then (after interrupting) asked which edge function updates sales_liv_deals daily; then asked to instead add a new step to sales-deals-sync that updates stage_id for all deals in the table.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Identified sales-deals-sync (pg_cron job 7, 0 22 * * 0-4 UTC = 6am PH Mon-Fri). The stage_id column did not actually exist yet, so applied migration add_stage_id_to_sales_liv_deals (text column). Added step 4b to the function: a set-based, UPDATE-only refresh of stage_id for EVERY row from the activecampaign_deals mirror (no AC API calls, no phantom inserts, upsert-only rule respected), plus stage_id on the base/backfill record builders and a stage_updated counter. Deployed as v33 with verify_jwt=false. User chose to keep the 6am PH schedule and run it now: one-shot run returned stage_updated 2403, 0 errors; stage 71 = 1497 rows, 4 nulls.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed to prompts/051226_sales_outbound_tab.txt: build an Outbound Sales tab (table of lead_type, stage_id, demo, status, value, value source; per-FY toggle; cards + month-to-month graphs per important_metrics), using sales_inbound.html as reference. Answered scoping questions: outreach via lead_type ILIKE cold / social media / prior; replied = stage_id != 71; demos booked defined from demo_organised/demo_date. Later confirmed demos = demo_organised = 'Yes' OR demo_date is not null.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Built server/metrics/sales-outbound.js (GET /api/sales/outbound, cached 10 min, one SELECT over sales_liv_deals + activecampaign_deals + invoice_tracking), registered the route in server/index.js, added the Outbound item to renderSalesSidebar in app.js, created public/sales_outbound.html (6 KPI cards, 4 charts, searchable deals table, FY segmented toggle), bumped app.js?v 33->34 on 10 Sales pages, and wrote context/sales/outbound.txt plus CLAUDE.md/overview.txt/memory updates. Flagged that the literal "demo_organised IS NOT NULL" would count ~every deal as booked (the 'No' rows); the 'Yes'/has-date rule (~82) matched the user's confirmed definition. Needs a manual Cloud Run redeploy (Claude never deploys).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Provided a conventional-commit line for the Outbound tab + stage_id refresh (later committed by the user as 07395c9).
+
+--------------------------------------------------------------------------------
+USER:
+"when we click on a card. it should auto filter the table to show the rows that are counted by the card. this should be in the design md"
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Implemented click-to-filter on the Outbound KPI cards: CARD_FILTERS list (order matches rendered cards), wireCards/syncCards/cardFilterRows; cards upgraded to role=button/tabindex; one active card at a time (.cardsel + aria-pressed); Total outreach or re-click clears; cards/charts keep the full FY, only the table narrows; "Filtered to X - Show all" note by the table heading. Documented the pattern in DESIGN_GUIDE.md section 5 ("Click-to-filter cards") and context/sales/outbound.txt. Then /cm produced a commit line.
+
+--------------------------------------------------------------------------------
+USER:
+"display the stage value not the id."
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Listed group-3 stages from ActiveCampaign and found a few ids in the data (57, 56, 87, 13) that no longer exist in AC. Checked ac_deals_ytd, which carries stage_id + stage_name. Updated sales-outbound.js to LEFT JOIN a stage_id->stage_name lookup from ac_deals_ytd and emit a "stage" field (fallback "Stage <id>" for deleted legacy stages); the table's Stage column now renders the name with the id in a hover tooltip. Verified the SQL against the live DB. Updated context/sales/outbound.txt. Needs a Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built / CLAUDE.md / context / .gitignore (no git).
+
+================================================================================
+END OF EXPORT
+================================================================================

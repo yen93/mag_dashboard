@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Post Conference — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+
+    /* Sticky FY-toggle toolbar (mirrors the Conference / Inbound / Outbound tabs). */
+    .acs-toolbar {
+      position: sticky;
+      top: var(--topbar-h, 58px);
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 -24px 16px -24px;
+      padding: 10px 24px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    /* Segmented FY control — THE period control for this page. */
+    .segmented {
+      display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 4px; gap: 2px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+      font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+      transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+    #pcSrc { font-size: 12px; color: var(--text-muted); }
+
+    /* Click-to-filter KPI cards: clicking a card narrows the deals table below to
+       exactly the rows that card counts (design-system pattern — DESIGN_GUIDE §5). */
+    #pcKpis .kpi.kpi-click { cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+    #pcKpis .kpi.kpi-click:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    #pcKpis .kpi.kpi-click:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+    /* A lifted card must out-rank the sticky FY bar so its ⓘ tooltip isn't clipped. */
+    #pcKpis .kpi.kpi-click:hover, #pcKpis .kpi.kpi-click:focus-within { position: relative; z-index: 40; }
+    #pcKpis .kpi.cardsel {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    #pcKpis .kpi.cardsel .value { color: var(--accent); }
+
+    /* "Filtered to …" note + clear control beside the deals-table heading. */
+    .cardfilter-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+    .cardfilter-note strong { color: var(--text); font-weight: 700; }
+    .cardfilter-note .cf-clear {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+      border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: color .14s ease, border-color .14s ease;
+    }
+    .cardfilter-note .cf-clear:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Post Conference — gifts &amp; video-package upsell on won engagements</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">LIV pipeline · won conference deals</span>
+    </div>
+
+    <!-- Per-FY toggle: THE period control for this page. Built from the data. -->
+    <div class="acs-toolbar">
+      <span class="muted" style="font-size:13px;font-weight:600">Financial year</span>
+      <div class="segmented" id="fyBar" aria-label="Financial year"></div>
+      <span class="acs-info" tabindex="0" title="Australian financial year (Jul–Jun). Every figure on this page filters to the selected FY (by the deal's created date).">ⓘ</span>
+      <div class="spacer"></div>
+      <span id="pcSrc"></span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="pcKpis"></div>
+
+    <!-- Trend charts -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Won deals &amp; post-conference actions per month</h3>
+          <span class="head-info" id="actInfo" data-info="For deals created each month: won conference engagements, how many had a post-conference gift sent, and how many bought the video package."></span>
+          <span class="chips" id="actChips"></span></div>
+        <div class="chart-box short" id="act-box"><canvas id="actCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Revenue per month</h3>
+          <span class="head-info" id="revInfo" data-info="Deal value of won engagements by the deal's created month: total engagement revenue vs the revenue of deals that bought the post-conference video package. Xero engagement fee where available, else the AC deal value."></span>
+          <span class="chips" id="revChips"></span></div>
+        <div class="chart-box short" id="rev-box"><canvas id="revCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Post-conference gifts sent</h3>
+          <span class="head-info" id="giftInfo" data-info="Share of won deals that had a post-conference gift sent (Yes / No / not recorded) in the selected FY."></span>
+          <span class="chips" id="giftChips"></span></div>
+        <div id="gift-body"></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Post-conference video package</h3>
+          <span class="head-info" id="vidsInfo" data-info="Share of won deals that bought the post-conference video package (Yes / No / not recorded) in the selected FY."></span>
+          <span class="chips" id="vidsChips"></span></div>
+        <div id="vids-body"></div>
+      </div>
+    </div>
+
+    <!-- Deals table -->
+    <div class="grid">
+      <div class="card col-12">
+        <div class="card-head"><h3>Won conference deals</h3>
+          <span class="chips" id="tblChips"></span>
+          <span class="cardfilter-note" id="tblFilterNote"></span>
+          <div class="spacer"></div>
+          <span class="muted" id="tblCount" style="font-size:12px"></span></div>
+        <div id="pcRows"></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=35"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('post-conference');  // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+      if (!currentUser()) return;    // initPage handles the sign-in gate
+
+      var PAYLOAD = null;            // the full /api/sales/post-conference response
+      var SEL = 'all';              // selected FY ('all' or an fyEnd number)
+
+      // ---- card → table filter ----
+      // Each KPI card can filter the deals table to exactly the rows it counts.
+      // ORDER MUST MATCH the cards rendered in renderCards() below.
+      var CARD_FILTERS = [
+        { key: 'all',     pred: null,                                  rowsLabel: 'won conference deals' },
+        { key: 'gift',    pred: function (r) { return r.giftYes; },    rowsLabel: 'deals with a gift sent' },
+        { key: 'vids',    pred: function (r) { return r.vidsYes; },    rowsLabel: 'deals with a video package' },
+        { key: 'vidsrev', pred: function (r) { return r.vidsYes; },    rowsLabel: 'video-package deals' },
+        { key: 'revenue', pred: null,                                  rowsLabel: 'won conference deals' },
+        { key: 'avg',     pred: null,                                  rowsLabel: 'won conference deals' },
+      ];
+      var CARDSEL = null;           // null = no card filter (table shows every FY row)
+
+      // ---- helpers ----
+      function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
+      function monthsBetween(rows) {
+        var ms = rows.map(function (r) { return r.month; }).filter(Boolean).sort();
+        if (!ms.length) return [];
+        var out = [], cur = ms[0], end = ms[ms.length - 1], steps = 0;
+        while (cur <= end && steps++ < 240) {
+          out.push(cur);
+          var p = cur.split('-'), y = +p[0], mo = +p[1] + 1;
+          if (mo > 12) { mo = 1; y++; }
+          cur = y + '-' + (mo < 10 ? '0' : '') + mo;
+        }
+        return out;
+      }
+      function selectedRows() {
+        var all = (PAYLOAD.deals && PAYLOAD.deals.data) || [];
+        if (SEL === 'all') return all;
+        return all.filter(function (r) { return r.fyEnd === SEL; });
+      }
+
+      // ---- FY toggle ----
+      function buildFyBar() {
+        var bar = document.getElementById('fyBar');
+        var fys = PAYLOAD.fys || [];
+        var btns = fys.map(function (f) {
+          return '<button data-fy="' + f.fyEnd + '">' + esc(f.fy) + '</button>';
+        });
+        btns.push('<button data-fy="all">All</button>');
+        bar.innerHTML = btns.join('');
+        bar.querySelectorAll('button').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-fy');
+            SEL = (v === 'all') ? 'all' : Number(v);
+            syncFyBar();
+            render();
+          });
+        });
+        SEL = fys.length ? fys[0].fyEnd : 'all';
+        syncFyBar();
+      }
+      function syncFyBar() {
+        document.querySelectorAll('#fyBar button').forEach(function (b) {
+          var v = b.getAttribute('data-fy');
+          var on = (SEL === 'all' && v === 'all') || (SEL !== 'all' && Number(v) === SEL);
+          b.classList.toggle('active', on);
+        });
+      }
+
+      // ---- aggregates ----
+      function agg(rows) {
+        var a = { total: rows.length, gift: 0, giftNo: 0, giftUnset: 0,
+                  vids: 0, vidsNo: 0, vidsUnset: 0, revenue: 0, vidsRevenue: 0 };
+        rows.forEach(function (r) {
+          if (r.giftYes) a.gift++;
+          else if (r.giftSent) a.giftNo++;
+          else a.giftUnset++;
+          if (r.vidsYes) { a.vids++; a.vidsRevenue += Number(r.dealValue) || 0; }
+          else if (r.vidsSold) a.vidsNo++;
+          else a.vidsUnset++;
+          a.revenue += Number(r.dealValue) || 0;
+        });
+        return a;
+      }
+
+      // ---- cards ----
+      function renderCards(rows, meta) {
+        var a = agg(rows);
+        var pct = function (n) { return a.total ? Math.round((n / a.total) * 100) + '% of won' : ''; };
+        renderKpis('pcKpis', [
+          { label: 'Won conference deals', metric: { value: a.total, unit: 'count', meta: meta },
+            sub: a.total ? 'locked-in engagements' : '' },
+          { label: 'Post-conference gifts sent', metric: { value: a.gift, unit: 'count', meta: meta }, sub: pct(a.gift) },
+          { label: 'Video packages sold', metric: { value: a.vids, unit: 'count', meta: meta }, sub: pct(a.vids) },
+          { label: 'Video-package revenue', metric: { value: a.vidsRevenue, unit: 'currency', meta: meta },
+            sub: a.vids ? (a.vids + ' package' + (a.vids === 1 ? '' : 's')) : 'No packages sold' },
+          { label: 'Total engagement revenue', metric: { value: a.revenue, unit: 'currency', meta: meta },
+            sub: a.total ? (a.total + ' won deal' + (a.total === 1 ? '' : 's')) : '' },
+          { label: 'Avg deal value', metric: { value: a.total ? Math.round(a.revenue / a.total) : null, unit: 'currency', meta: meta },
+            sub: a.total ? 'per won deal' : '' },
+        ]);
+      }
+
+      // ---- charts ----
+      function renderCharts(rows, meta) {
+        var months = monthsBetween(rows);
+        var byMonth = {};
+        months.forEach(function (m) { byMonth[m] = { month: m, won: 0, gift: 0, vids: 0, revenue: 0, vidsRevenue: 0 }; });
+        rows.forEach(function (r) {
+          var b = byMonth[r.month]; if (!b) return;
+          b.won++;
+          if (r.giftYes) b.gift++;
+          if (r.vidsYes) { b.vids++; b.vidsRevenue += Number(r.dealValue) || 0; }
+          b.revenue += Number(r.dealValue) || 0;
+        });
+        var series = months.map(function (m) { return byMonth[m]; });
+
+        // 1. Won deals & post-conference actions per month
+        setChips('actChips', meta);
+        paintLine('act-box', 'actCanvas', series, [
+          { label: 'Won deals', key: 'won', color: '#3b6ef0' },
+          { label: 'Gifts sent', key: 'gift', color: '#f0a63b' },
+          { label: 'Video packages', key: 'vids', color: '#7c5cff' },
+        ], 'No won deals in this period.');
+
+        // 2. Revenue per month — total vs video-package
+        setChips('revChips', meta);
+        paintLine('rev-box', 'revCanvas', series, [
+          { label: 'Total engagement revenue', key: 'revenue', color: '#17a673' },
+          { label: 'Video-package revenue', key: 'vidsRevenue', color: '#7c5cff' },
+        ], 'No revenue in this period.');
+
+        // 3. Gifts-sent split (doughnut)
+        var a = agg(rows);
+        setChips('giftChips', meta);
+        paintSplit('gift-body', 'giftCanvas', [
+          { label: 'Gift sent', value: a.gift },
+          { label: 'No gift', value: a.giftNo },
+          { label: 'Not recorded', value: a.giftUnset },
+        ]);
+
+        // 4. Video-package split (doughnut)
+        setChips('vidsChips', meta);
+        paintSplit('vids-body', 'vidsCanvas', [
+          { label: 'Package bought', value: a.vids },
+          { label: 'No package', value: a.vidsNo },
+          { label: 'Not recorded', value: a.vidsUnset },
+        ]);
+      }
+
+      function paintLine(boxId, canvasId, data, seriesDefs, emptyMsg) {
+        var box = document.getElementById(boxId);
+        if (!box) return;
+        var hasData = data.some(function (d) {
+          return seriesDefs.some(function (s) { return (d[s.key] || 0) > 0; });
+        });
+        if (!data.length || !hasData) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<div class="muted" style="padding:40px;text-align:center">' + esc(emptyMsg) + '</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<canvas id="' + canvasId + '"></canvas>';
+        }
+        lineChart(canvasId, data, seriesDefs, { xKey: 'month', xLabel: monthLabel });
+      }
+
+      function paintSplit(boxId, canvasId, slices) {
+        var body = document.getElementById(boxId);
+        if (!body) return;
+        var any = slices.some(function (s) { return (s.value || 0) > 0; });
+        if (!any) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          body.innerHTML = '<div class="muted" style="padding:40px;text-align:center">No won deals in this period.</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          body.innerHTML = '<div class="chart-box short"><canvas id="' + canvasId + '"></canvas></div>';
+        }
+        pieChart(canvasId, slices.filter(function (s) { return (s.value || 0) > 0; }));
+      }
+
+      // ---- table ----
+      function sourcePill(v) {
+        if (v === 'Xero') return '<span class="pill pos">Xero</span>';
+        if (v === 'AC') return '<span class="pill muted">AC</span>';
+        return '—';
+      }
+      function yesNoPill(v) {
+        if (v === null || v === undefined || v === '') return '—';
+        var s = String(v);
+        if (/^yes$/i.test(s)) return '<span class="pill pos">Yes</span>';
+        if (/^no$/i.test(s)) return '<span class="pill muted">No</span>';
+        return esc(s);
+      }
+      function stageCell(v, row) {
+        if (v === null || v === undefined || v === '') return '—';
+        var tip = (row.stageId !== null && row.stageId !== undefined && row.stageId !== '')
+          ? ' title="Stage id ' + esc(String(row.stageId)) + '"' : '';
+        return '<span' + tip + '>' + esc(String(v)) + '</span>';
+      }
+      function demoCell(v, row) {
+        if (row.demoDate) return (typeof fmtDate === 'function') ? esc(fmtDate(row.demoDate)) : esc(String(row.demoDate));
+        if (row.demoOrganised) return esc(String(row.demoOrganised));
+        return '—';
+      }
+      function renderTable(rows, meta) {
+        setChips('tblChips', meta);
+        renderSortableTable('pcRows', rows, [
+          { key: 'cdate', label: 'Created', unit: 'date' },
+          { key: 'id', label: 'Deal ID', render: txt },
+          { key: 'title', label: 'Deal Title', render: txt },
+          { key: 'leadType', label: 'Lead type', render: txt },
+          { key: 'stage', label: 'Stage', render: stageCell },
+          { key: 'demoDate', label: 'Demo', render: demoCell },
+          { key: 'status', label: 'Status', render: statusPill },
+          { key: 'dealValue', label: 'Deal value', unit: 'currency' },
+          { key: 'dealValueSource', label: 'Value source', render: sourcePill },
+          { key: 'giftSent', label: 'Gift sent', render: yesNoPill },
+          { key: 'vidsSold', label: 'Video pkg', render: yesNoPill },
+        ], {
+          searchPlaceholder: 'Search won deals…',
+          sortKey: 'cdate', sortDir: 'desc',
+          pageSize: 12,
+          emptyText: 'No won conference deals in this financial year.',
+          onCount: function (shown, total) {
+            var el = document.getElementById('tblCount');
+            if (el) el.textContent = shown === total ? (total + ' deals') : (shown + ' of ' + total + ' deals');
+          },
+        });
+      }
+
+      // ---- card → table filter wiring ----
+      function cardDef() {
+        if (!CARDSEL) return null;
+        for (var i = 0; i < CARD_FILTERS.length; i++) if (CARD_FILTERS[i].key === CARDSEL) return CARD_FILTERS[i];
+        return null;
+      }
+      function cardFilterRows(rows) {
+        var d = cardDef();
+        return (d && d.pred) ? rows.filter(d.pred) : rows;
+      }
+      function setCard(key) {
+        // 'all' (Won deals) or re-clicking the active card clears the filter.
+        CARDSEL = (!key || key === 'all' || key === CARDSEL) ? null : key;
+        renderTable(cardFilterRows(selectedRows()), PAYLOAD.deals.meta);
+        syncCards();
+      }
+      function wireCards() {
+        var nodes = document.querySelectorAll('#pcKpis .kpi');
+        nodes.forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          node.classList.add('kpi-click');
+          node.setAttribute('role', 'button');
+          node.setAttribute('tabindex', '0');
+          node.setAttribute('aria-label', 'Filter the deals table to ' + def.rowsLabel);
+          node.onclick = function () { setCard(def.key); };
+          node.onkeydown = function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCard(def.key); }
+          };
+        });
+      }
+      function syncCards() {
+        var d = cardDef();
+        document.querySelectorAll('#pcKpis .kpi').forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          // "Won conference deals" reads as selected whenever no explicit card filter is set.
+          var on = CARDSEL ? (def.key === CARDSEL) : (def.key === 'all');
+          node.classList.toggle('cardsel', on);
+          node.setAttribute('aria-pressed', String(on));
+        });
+        var note = document.getElementById('tblFilterNote');
+        if (note) {
+          if (d) {
+            note.innerHTML = 'Filtered to <strong>' + esc(d.rowsLabel) + '</strong>' +
+              '<button type="button" class="cf-clear" aria-label="Show all deals">Show all ✕</button>';
+            note.querySelector('.cf-clear').onclick = function () { setCard('all'); };
+          } else {
+            note.innerHTML = '';
+          }
+        }
+      }
+
+      // ---- render everything for the current FY ----
+      function render() {
+        var rows = selectedRows();
+        var meta = PAYLOAD.deals.meta;
+        renderCards(rows, meta);   // cards + charts always reflect the whole FY…
+        wireCards();               // (rebuilt each render → re-wire click handlers)
+        renderCharts(rows, meta);
+        renderTable(cardFilterRows(rows), meta);  // …only the table honours the card filter
+        syncCards();
+      }
+
+      window.onThemeChange = function () { if (PAYLOAD) renderCharts(selectedRows(), PAYLOAD.deals.meta); };
+
+      // ---- load ----
+      var host = document.getElementById('pcRows');
+      if (host) host.innerHTML = '<div class="muted" style="padding:14px">Loading won conference deals…</div>';
+      fetchJSON('/api/sales/post-conference').then(function (data) {
+        PAYLOAD = data;
+        var m = (data.deals && data.deals.meta) || {};
+        var src = document.getElementById('pcSrc');
+        if (src) src.textContent = (m.note || '');
+        if (m.status === 'pending' || !(data.deals && data.deals.data && data.deals.data.length)) {
+          renderPendingBody('pcRows', m);
+          document.getElementById('pcKpis').innerHTML = '';
+          return;
+        }
+        buildFyBar();
+        render();
+      }).catch(function (err) {
+        console.error('[sales post-conference]', err);
+        if (host) host.innerHTML = '<div class="needs-setup"><strong>Couldn’t load post-conference deals</strong><span>' + esc(err.message) + '</span></div>';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import { getToplineCards, cleanDate } from './metrics/sales-topline-cards.js';
 import { getAcDealsTable } from './metrics/ac-deals-table.js';
 import { getSalesInbound } from './metrics/sales-inbound.js';
 import { getSalesOutbound } from './metrics/sales-outbound.js';
+import { getSalesPostConference } from './metrics/sales-post-conference.js';
 import { getEducationOutreach } from './metrics/education-outreach.js';
 import { getEducationInsight } from './educationInsight.js';
 import { getMagBuyerSheet } from './metrics/mag-buyer-sheet.js';
@@ -173,6 +174,19 @@ sales.get('/outbound', async (_req, res) => {
   } catch (err) {
     console.error('[sales:outbound]', err);
     res.status(502).json({ error: 'Failed to load outbound metrics from data source.', detail: err.message });
+  }
+});
+// Sales › Post Conference tab — WON LIV conference deals and their post-conference follow-up
+// (gift sent + video-package upsell) across every financial year, from the Supabase caches
+// (sales_liv_deals + activecampaign_deals + invoice_tracking). Plain SELECT, no AC calls; the
+// frontend filters by FY and aggregates client-side.
+sales.get('/post-conference', async (_req, res) => {
+  try {
+    const payload = await cached('sales:post-conference', getSalesPostConference, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[sales:post-conference]', err);
+    res.status(502).json({ error: 'Failed to load post-conference metrics from data source.', detail: err.message });
   }
 });
 // Education Sector Outreach — leads, KPI cards, funnel + status breakdown, and the

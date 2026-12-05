@@ -1,0 +1,86 @@
+POST CONFERENCE TAB — context (context/sales/post-conference.txt)
+================================================================
+Sales sub-tab "Post Conference" (key `post-conference`), sits between Outbound and Breakdowns
+in the horizontal sub-tab bar. Page: public/sales_post_conference.html. Added 2026-12-05.
+Mirror of the Outbound tab (which mirrors Inbound): per-FY toggle, 6 KPI cards, 4 charts, a
+deals table. Built off the SAME sales_liv_deals cache — NO new cache table.
+
+WHAT "POST CONFERENCE" MEANS  (scope decided with the product owner 2026-12-05)
+------------------------------------------------------------------------------
+Scope = the WON deals in the LIV pipeline (group 3) → `sales_liv_deals.status = 'won'`, across
+EVERY financial year (reads ALL rows, not in_scope). This is the universe eligible for a
+post-conference gift / video-package upsell. ~392 won deals today (FY22:145, FY23:60, FY24:51,
+FY25:75, FY26:44, FY27:17).
+  ⚠ NOT scoped by lead_type. We deliberately did NOT filter to lead_type='Post-Conference'
+    (0 rows — no deal carries that AC "Inbound/Outbound?" option) nor to "a post_event field is
+    set" (both fields still null everywhere). The owner chose "all won conference deals" so the
+    cohort is populated now and the two post-conference metrics read as a share of won deals.
+  lead_type is therefore shown as a TABLE COLUMN (origin channel of each won deal), not a filter.
+
+THE TWO POST-CONFERENCE SIGNALS (the important_metrics)
+-------------------------------------------------------
+From the sales_liv_deals columns added 2026-12-05 (see context/sales/overview.txt + the
+post-conf-sync chat): both are AC deal-field Yes/No dropdowns, filled by sales-deals-sync's base
+sweep + ?backfill=1.
+  • post_event_gift_sent  (field 51 "Post conference gift sent?")      → "gifts sent" metric
+  • post_event_vids_sold  (field 52 "Upsell: Post conference video series") → "video package" metric
+BOTH ARE NULL ON EVERY ROW TODAY (fields new 2026-09-23, not yet tagged). So the gift/video
+cards read 0 and the gift/video doughnuts show 100% "Not recorded" until the team starts tagging.
+The won-deals cohort + revenue are live now. SQL booleans: giftYes = lower(post_event_gift_sent)
+='yes'; vidsYes = lower(post_event_vids_sold)='yes'.
+
+BACKEND
+-------
+Route: `GET /api/sales/post-conference` (server/index.js, inside the `sales` Router → requireAuth
++ requireFullAccess, so the `restricted` partner role 403s). Handler `getSalesPostConference` in
+server/metrics/sales-post-conference.js. Cached 10 min (`cached('sales:post-conference', …)`).
+NO ActiveCampaign calls — one SELECT over three Supabase caches (sales_liv_deals +
+activecampaign_deals LEFT JOIN on id::text + invoice_tracking LEFT JOIN LATERAL sum on
+ac_deal_title = title). Reads ALL won rows (every FY). Per-row derived in SQL: fyEnd, month,
+stage (stage_id→stage_name via ac_deals_ytd lookup, else "Stage <id>"), demoBooked, won, giftYes,
+vidsYes, dealValue, dealValueSource. Response shape identical to Inbound/Outbound:
+`{ asOf, fys:[{fyEnd,fy}], deals: section(rows,{source,status,note}) }`. ALL rows in one payload
+(<400); the frontend filters by FY + aggregates client-side.
+
+deal_value (same rule as Inbound/Outbound): COALESCE(invoice_tracking.engagement_fee [Xero],
+round(activecampaign_deals.value/100,2) [AC]); dealValueSource = 'Xero' | 'AC' | null. AC value
+is CENTS ÷100; no currency conversion (mixed AUD/USD, shown as stored). Xero match rate is low
+(title-exact join) — AC value is the fallback.
+
+FRONTEND (public/sales_post_conference.html)
+--------------------------------------------
+Self-contained IIFE, cloned from sales_outbound.html (ids out→pc). `initSales('post-conference')`
+for chrome only, then its own data load. Period control = segmented FY toggle `#fyBar`
+(payload.fys + "All"), defaults to the most recent FY.
+6 KPI cards (#pcKpis): Won conference deals · Post-conference gifts sent (+% of won) · Video
+packages sold (+% of won) · Video-package revenue (currency) · Total engagement revenue · Avg
+deal value. The two important_metrics are cards 2 (gifts) + 4 (video revenue).
+CLICK-TO-FILTER (DESIGN_GUIDE §5): clicking a card narrows the deals table to the rows it counts
+(Gifts→giftYes, Video pkgs/Video revenue→vidsYes, Won/Total rev/Avg→all=clears). One active at a
+time (CARD_FILTERS order matches the rendered cards). Cards/charts stay on the full FY; only the
+table narrows. "Filtered to X · Show all ✕" note by the table heading.
+4 charts: (1) Won deals & post-conference actions/month — Won vs Gifts sent vs Video packages
+(lines); (2) Revenue/month — Total engagement revenue vs Video-package revenue (lines); (3)
+Gifts-sent doughnut (Yes/No/Not recorded); (4) Video-package doughnut (Yes/No/Not recorded).
+lineChart/pieChart from app.js; months auto-spanned. paintSplit() guards the doughnuts.
+Table (#pcRows) — the prompt's columns + standard context cols: Created · Deal ID · Deal Title ·
+Lead type · Stage (NAME, stage_id in tooltip) · Demo (demo_date else demo_organised) · Status
+(statusPill) · Deal value (currency) · Value source (Xero/AC pill) · Gift sent (Yes/No pill) ·
+Video pkg (Yes/No pill). Searchable, pageSize 12, default sort cdate desc.
+
+CACHE-BUST / DEPLOY
+-------------------
+app.js gained the `['post-conference','Post Conference','sales_post_conference.html']` sidebar
+item (renderSalesSidebar), so app.js?v= bumped 34→35 on the 11 Sales-family pages;
+sales_post_conference.html ships at v=35. New route + new page ⇒ a Cloud Run redeploy is required
+(done manually by the user — Claude never deploys). Until redeploy the tab 404s in production.
+
+GOTCHAS
+-------
+• Gift/video figures are 0 until deals are tagged in AC (fields 51/52, new 2026-09-23). This is a
+  data reality, not a bug — the same sales-deals-sync base sweep that fills demo_organised fills
+  these two columns (verified in the post-conf-sync task).
+• Scope is status='won' only — a deal that is later re-opened/lost drops off the tab automatically
+  on the next sales-deals-sync run (status is re-derived each run).
+• No currency conversion; Xero match rate is low (engagement_fee only where an invoice title
+  matches). Most rows use the AC value fallback (esp. older FYs).

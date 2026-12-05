@@ -11,9 +11,11 @@
 // replied-from-stage, status, demo date, proposal sent, owner id) PLUS three deal
 // custom-field dropdowns, each pulled from ONE bulk field-data feed sweep (not
 // per-deal reads):
-//   * direct_or_indirect — "Deal Source?" (field 6): Direct / Indirect / raw / null
-//   * lead_type          — "Inbound/ Outbound?" (field 14): the option label / null
-//   * demo_organised     — "Demo organised?" (field 13): Yes / No / null
+//   * direct_or_indirect    — "Deal Source?" (field 6): Direct / Indirect / raw / null
+//   * lead_type             — "Inbound/ Outbound?" (field 14): the option label / null
+//   * demo_organised        — "Demo organised?" (field 13): Yes / No / null
+//   * post_event_gift_sent  — "Post conference gift sent?" (field 51): Yes / No / null
+//   * post_event_vids_sold  — "Upsell: Post conference video series" (field 52): Yes / No / null
 // stage_id mirrors activecampaign_deals.stage (the deal's pipeline stage id, e.g.
 // "71" = CONTACT MADE – NO REPLY) as text, kept consistent with the other id cols.
 // A dedicated set-based step (4b) refreshes stage_id for EVERY row in the cache on
@@ -76,6 +78,7 @@ interface BaseRecord {
   stage_id: string | null;
   direct_or_indirect: string | null;
   lead_type: string | null; demo_organised: string | null;
+  post_event_gift_sent: string | null; post_event_vids_sold: string | null;
   base_synced_at: string; updated_at: string;
   enriched_at?: string | null; enrichment_attempts?: number;
 }
@@ -131,9 +134,10 @@ async function acPaginate(path: string, key: string, params: Record<string, stri
 interface FieldIds {
   leadType: string | null; jobTitle: string | null; magalog: string | null;
   dealSource: string | null; demoOrganised: string | null;
+  postGift: string | null; postVids: string | null;
 }
 function matchFields(meta: any[]): FieldIds {
-  const out: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null };
+  const out: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null, postGift: null, postVids: null };
   for (const m of meta) {
     const label = String(m.fieldLabel || m.label || "").toLowerCase();
     const id = String(m.id);
@@ -142,6 +146,10 @@ function matchFields(meta: any[]): FieldIds {
     if (!out.magalog && label.includes("magalog")) out.magalog = id;
     if (!out.dealSource && label.includes("deal source")) out.dealSource = id;
     if (!out.demoOrganised && label.includes("demo organised")) out.demoOrganised = id;
+    // "Post conference gift sent?" — "gift" is unique to this deal field.
+    if (!out.postGift && label.includes("gift")) out.postGift = id;
+    // "Upsell: Post conference video series" — "video series" is unique to this field.
+    if (!out.postVids && label.includes("video series")) out.postVids = id;
   }
   return out;
 }
@@ -151,6 +159,8 @@ function matchFields(meta: any[]): FieldIds {
 const DEAL_SOURCE_FALLBACK_ID = "6";
 const INBOUND_FALLBACK_ID = "14";
 const DEMO_ORGANISED_FALLBACK_ID = "13";
+const POST_GIFT_FALLBACK_ID = "51";   // "Post conference gift sent?"
+const POST_VIDS_FALLBACK_ID = "52";   // "Upsell: Post conference video series"
 // AC stores the option LABEL for the Deal Source dropdown. Normalise to Direct /
 // Indirect; keep any other option label (e.g. "Post-Conference") verbatim; null unset.
 function mapDealSource(raw: string | null): string | null {
@@ -214,7 +224,8 @@ async function fetchCustomFields(db: SupabaseClient, dealIds: string[]): Promise
 type Summary = {
   fn: string; limit: number; scope_deals: number; base_upserted: number;
   reconciled_out_of_scope: number; candidates: number; ac_enriched: number;
-  di_set: number; lead_type_set: number; demo_org_set: number; stage_updated: number;
+  di_set: number; lead_type_set: number; demo_org_set: number;
+  post_gift_set: number; post_vids_set: number; stage_updated: number;
   stopped_early: boolean; errors: string[];
 };
 
@@ -222,7 +233,7 @@ async function run(limit: number): Promise<Summary> {
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const started = Date.now();
   const now = () => new Date().toISOString();
-  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, di_set: 0, lead_type_set: 0, demo_org_set: 0, stage_updated: 0, stopped_early: false, errors: [] };
+  const s: Summary = { fn: "sales-deals-sync", limit, scope_deals: 0, base_upserted: 0, reconciled_out_of_scope: 0, candidates: 0, ac_enriched: 0, di_set: 0, lead_type_set: 0, demo_org_set: 0, post_gift_set: 0, post_vids_set: 0, stage_updated: 0, stopped_early: false, errors: [] };
 
   // 1. In-scope deals from the AC mirror (group 3, created in 2026).
   const { data: dealData, error: dealErr } = await db.from("activecampaign_deals")
@@ -241,14 +252,18 @@ async function run(limit: number): Promise<Summary> {
   const customFields = await fetchCustomFields(db, deals.map((d) => String(d.id)));
 
   // Owner id -> name (one AC call for all deals). Best-effort.
-  // Also resolve the deal custom-field ids once, and sweep three deal dropdowns in
+  // Also resolve the deal custom-field ids once, and sweep five deal dropdowns in
   // single feeds → the base columns direct_or_indirect (field 6), lead_type
-  // (field 14 "Inbound/ Outbound?") and demo_organised (field 13 "Demo organised?").
+  // (field 14 "Inbound/ Outbound?"), demo_organised (field 13 "Demo organised?"),
+  // post_event_gift_sent (field 51 "Post conference gift sent?") and
+  // post_event_vids_sold (field 52 "Upsell: Post conference video series").
   const ownerMap: Record<string, string> = {};
-  let dealFieldIds: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null };
+  let dealFieldIds: FieldIds = { leadType: null, jobTitle: null, magalog: null, dealSource: null, demoOrganised: null, postGift: null, postVids: null };
   let dealSourceById = new Map<string, string | null>();
   let leadTypeById = new Map<string, string | null>();
   let demoOrgById = new Map<string, string | null>();
+  let postGiftById = new Map<string, string | null>();
+  let postVidsById = new Map<string, string | null>();
   if (AC_API_URL && AC_API_TOKEN) {
     const users = await acPaginate("users", "users", {}, 2000);
     for (const u of users) ownerMap[String(u.id)] = fullName(u.firstName, u.lastName) || u.username || u.email || String(u.id);
@@ -259,6 +274,8 @@ async function run(limit: number): Promise<Summary> {
     for (const [k, v] of rawDS) dealSourceById.set(k, mapDealSource(v));
     leadTypeById = await fetchDealFieldMap(dealFieldIds.leadType ?? INBOUND_FALLBACK_ID, ids);
     demoOrgById = await fetchDealFieldMap(dealFieldIds.demoOrganised ?? DEMO_ORGANISED_FALLBACK_ID, ids);
+    postGiftById = await fetchDealFieldMap(dealFieldIds.postGift ?? POST_GIFT_FALLBACK_ID, ids);
+    postVidsById = await fetchDealFieldMap(dealFieldIds.postVids ?? POST_VIDS_FALLBACK_ID, ids);
   }
 
   // 3. Existing cache rows for the in-scope deals (change-detection). Filtered to
@@ -292,6 +309,8 @@ async function run(limit: number): Promise<Summary> {
       direct_or_indirect: dealSourceById.get(String(d.id)) ?? null,
       lead_type: leadTypeById.get(String(d.id)) ?? null,
       demo_organised: demoOrgById.get(String(d.id)) ?? null,
+      post_event_gift_sent: postGiftById.get(String(d.id)) ?? null,
+      post_event_vids_sold: postVidsById.get(String(d.id)) ?? null,
       base_synced_at: now(), updated_at: now(),
     };
     // Re-enrich from scratch when the deal changed (or is new).
@@ -301,6 +320,8 @@ async function run(limit: number): Promise<Summary> {
   s.di_set = baseRecords.filter((r) => r.direct_or_indirect != null).length;
   s.lead_type_set = baseRecords.filter((r) => r.lead_type != null).length;
   s.demo_org_set = baseRecords.filter((r) => r.demo_organised != null).length;
+  s.post_gift_set = baseRecords.filter((r) => r.post_event_gift_sent != null).length;
+  s.post_vids_set = baseRecords.filter((r) => r.post_event_vids_sold != null).length;
   const CHUNK = 100;
   for (let i = 0; i < baseRecords.length; i += CHUNK) {
     const slice = baseRecords.slice(i, i + CHUNK);
@@ -451,6 +472,7 @@ type BackfillSummary = {
   in_scope_rows: number; hidden_rows: number;
   di_direct: number; di_indirect: number; di_other: number; di_unset: number;
   lead_type_set: number; lead_inbound: number; demo_org_set: number; demo_org_yes: number;
+  post_gift_set: number; post_vids_set: number;
   duration_ms: number; errors: string[];
 };
 
@@ -462,6 +484,7 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
     fn: "sales-deals-sync", mode: "backfill", from: fromDate, scope_deals: 0, upserted: 0,
     in_scope_rows: 0, hidden_rows: 0, di_direct: 0, di_indirect: 0, di_other: 0, di_unset: 0,
     lead_type_set: 0, lead_inbound: 0, demo_org_set: 0, demo_org_yes: 0,
+    post_gift_set: 0, post_vids_set: 0,
     duration_ms: 0, errors: [],
   };
   if (!AC_API_URL || !AC_API_TOKEN) { s.errors.push("Missing AC creds — backfill needs the field-6 sweep"); return s; }
@@ -493,8 +516,9 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
   const users = await acPaginate("users", "users", {}, 2000);
   for (const u of users) ownerMap[String(u.id)] = fullName(u.firstName, u.lastName) || u.username || u.email || String(u.id);
 
-  // 3. Bulk sweeps → Direct/Indirect (field 6), lead_type (field 14) and
-  //    demo_organised (field 13) for every deal in range, one feed each.
+  // 3. Bulk sweeps → Direct/Indirect (field 6), lead_type (field 14),
+  //    demo_organised (field 13), post_event_gift_sent (field 51) and
+  //    post_event_vids_sold (field 52) for every deal in range, one feed each.
   const meta = await acPaginate("dealCustomFieldMeta", "dealCustomFieldMeta", {}, 2000);
   const fids = matchFields(meta);
   const ids = deals.map((d) => String(d.id));
@@ -502,6 +526,8 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
   for (const [k, v] of await fetchDealFieldMap(fids.dealSource ?? DEAL_SOURCE_FALLBACK_ID, ids)) dealSourceById.set(k, mapDealSource(v));
   const leadTypeById = await fetchDealFieldMap(fids.leadType ?? INBOUND_FALLBACK_ID, ids);
   const demoOrgById = await fetchDealFieldMap(fids.demoOrganised ?? DEMO_ORGANISED_FALLBACK_ID, ids);
+  const postGiftById = await fetchDealFieldMap(fids.postGift ?? POST_GIFT_FALLBACK_ID, ids);
+  const postVidsById = await fetchDealFieldMap(fids.postVids ?? POST_VIDS_FALLBACK_ID, ids);
 
   // 4. Build rows. 2026 deals keep in_scope=true (the dashboard window); earlier
   //    deals are hidden (in_scope=false) — present only for the direct/indirect
@@ -515,6 +541,8 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
     const di = dealSourceById.get(String(d.id)) ?? null;
     const leadType = leadTypeById.get(String(d.id)) ?? null;
     const demoOrg = demoOrgById.get(String(d.id)) ?? null;
+    const postGift = postGiftById.get(String(d.id)) ?? null;
+    const postVids = postVidsById.get(String(d.id)) ?? null;
     const inScope = String(d.cdate ?? "") >= YEAR_START && String(d.cdate ?? "") < YEAR_END;
     if (inScope) s.in_scope_rows++; else s.hidden_rows++;
     if (di === "Direct") s.di_direct++;
@@ -523,6 +551,8 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
     else s.di_unset++;
     if (leadType) { s.lead_type_set++; if (leadType.toLowerCase().startsWith("inbound")) s.lead_inbound++; }
     if (demoOrg) { s.demo_org_set++; if (demoOrg.toLowerCase() === "yes") s.demo_org_yes++; }
+    if (postGift) s.post_gift_set++;
+    if (postVids) s.post_vids_set++;
     return {
       deal_id: String(d.id), date_created: d.cdate, account, account_id: d.account ? String(d.account) : null,
       contact: fullName(con?.firstName, con?.lastName), contact_id: d.contact ? String(d.contact) : null,
@@ -532,6 +562,7 @@ async function runBackfill(fromDate: string): Promise<BackfillSummary> {
       deal_mdate: d.mdate, deal_group: GROUP_ID, in_scope: inScope,
       stage_id: d.stage != null ? String(d.stage) : null,
       direct_or_indirect: di, lead_type: leadType, demo_organised: demoOrg,
+      post_event_gift_sent: postGift, post_event_vids_sold: postVids,
       base_synced_at: now(), updated_at: now(),
     };
   });

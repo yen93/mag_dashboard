@@ -1,0 +1,24 @@
+## main task: update sales dept
+- create a new tab called "Post Conference" next to sales_outbound.html
+- display a table that contains columns as listed in table_columns 
+- add per fy toggle same as in Marketing tabs. 
+- add cards and month to month graphs that tell us all we need to see based on important_metrics. decide on which ones will become cards and which ones to become graphs.
+- see sales_outbound.html as reference
+
+**table_columns:**
+sales_liv_deals.lead_type
+sales_liv_deals.stage_id
+sales_liv_deals.demo_organised OR sales_liv_deals.demo_date
+sales_liv_deals.status
+Value (see deal_value)
+Value source (Xero/AC)
+post_event_gift_sent
+post_event_vids_sold
+
+**deal_value:**
+invoice_tracking.engagement_fee - main source (Xero)
+activecampaign_deals.value - fallback (AC)
+
+**important_metrics:**
+Number of post confererence gifts sent
+Post Conference video package - revenue
