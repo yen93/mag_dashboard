@@ -51,6 +51,13 @@ payload.fys + "All"), defaults to the most recent FY.
 6 KPI cards (#outKpis): Total outreach (cold/social split) · Leads replied (+% of outreach) ·
 Demos booked (+%) · Locked-in engagements (+win rate) · Engagement revenue (currency) ·
 Avg engagement value (revenue/won).
+CLICK-TO-FILTER (added 2026-12-05, see DESIGN_GUIDE §5 "Click-to-filter cards"): clicking a
+KPI card narrows the deals table below to exactly the rows that card counts (Replied→replied,
+Demos booked→demoBooked, Locked-in/Revenue/Avg→won; Total outreach→all = clears). One card
+active at a time (`.cardsel` + aria-pressed); cards/charts stay on the full FY — only the table
+narrows. A "Filtered to X · Show all ✕" note sits by the table heading. Driven by CARD_FILTERS
+(order matches the rendered cards) + wireCards/syncCards/cardFilterRows in the page IIFE; the
+KPIs are shared renderKpis() <div>s upgraded to role=button/tabindex after each render.
 4 charts: (1) Outreach/month — Cold vs Social (vs Prior if present) lines; (2) Outreach funnel/
 month — Outreach→Replied→Demos→Won lines; (3) Engagement revenue/month line; (4) Channel split
 doughnut. lineChart/pieChart from app.js; months auto-spanned.

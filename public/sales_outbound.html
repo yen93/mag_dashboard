@@ -39,6 +39,29 @@
     .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
     .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
     #outSrc { font-size: 12px; color: var(--text-muted); }
+
+    /* Click-to-filter KPI cards: clicking a card narrows the deals table below to
+       exactly the rows that card counts (design-system pattern — DESIGN_GUIDE §5). */
+    #outKpis .kpi.kpi-click { cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+    #outKpis .kpi.kpi-click:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    #outKpis .kpi.kpi-click:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+    /* A lifted card must out-rank the sticky FY bar so its ⓘ tooltip isn't clipped. */
+    #outKpis .kpi.kpi-click:hover, #outKpis .kpi.kpi-click:focus-within { position: relative; z-index: 40; }
+    #outKpis .kpi.cardsel {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    #outKpis .kpi.cardsel .value { color: var(--accent); }
+
+    /* "Filtered to …" note + clear control beside the deals-table heading. */
+    .cardfilter-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+    .cardfilter-note strong { color: var(--text); font-weight: 700; }
+    .cardfilter-note .cf-clear {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+      border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: color .14s ease, border-color .14s ease;
+    }
+    .cardfilter-note .cf-clear:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -114,6 +137,7 @@
       <div class="card col-12">
         <div class="card-head"><h3>Outbound deals</h3>
           <span class="chips" id="tblChips"></span>
+          <span class="cardfilter-note" id="tblFilterNote"></span>
           <div class="spacer"></div>
           <span class="muted" id="tblCount" style="font-size:12px"></span></div>
         <div id="outRows"></div>
@@ -133,6 +157,19 @@
 
       var PAYLOAD = null;            // the full /api/sales/outbound response
       var SEL = 'all';              // selected FY ('all' or an fyEnd number)
+
+      // ---- card → table filter ----
+      // Each KPI card can filter the deals table to exactly the rows it counts.
+      // ORDER MUST MATCH the cards rendered in renderCards() below.
+      var CARD_FILTERS = [
+        { key: 'all',     pred: null,                                  rowsLabel: 'all outreach' },
+        { key: 'replied', pred: function (r) { return r.replied; },    rowsLabel: 'leads that replied' },
+        { key: 'booked',  pred: function (r) { return r.demoBooked; }, rowsLabel: 'demos booked' },
+        { key: 'won',     pred: function (r) { return r.won; },        rowsLabel: 'locked-in engagements' },
+        { key: 'revenue', pred: function (r) { return r.won; },        rowsLabel: 'won engagements' },
+        { key: 'avg',     pred: function (r) { return r.won; },        rowsLabel: 'won engagements' },
+      ];
+      var CARDSEL = null;           // null = no card filter (table shows every FY row)
 
       // ---- helpers ----
       function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
@@ -330,13 +367,68 @@
         });
       }
 
+      // ---- card → table filter wiring ----
+      function cardDef() {
+        if (!CARDSEL) return null;
+        for (var i = 0; i < CARD_FILTERS.length; i++) if (CARD_FILTERS[i].key === CARDSEL) return CARD_FILTERS[i];
+        return null;
+      }
+      function cardFilterRows(rows) {
+        var d = cardDef();
+        return (d && d.pred) ? rows.filter(d.pred) : rows;
+      }
+      function setCard(key) {
+        // 'all' (Total outreach) or re-clicking the active card clears the filter.
+        CARDSEL = (!key || key === 'all' || key === CARDSEL) ? null : key;
+        renderTable(cardFilterRows(selectedRows()), PAYLOAD.deals.meta);
+        syncCards();
+      }
+      function wireCards() {
+        var nodes = document.querySelectorAll('#outKpis .kpi');
+        nodes.forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          node.classList.add('kpi-click');
+          node.setAttribute('role', 'button');
+          node.setAttribute('tabindex', '0');
+          node.setAttribute('aria-label', 'Filter the deals table to ' + def.rowsLabel);
+          node.onclick = function () { setCard(def.key); };
+          node.onkeydown = function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCard(def.key); }
+          };
+        });
+      }
+      function syncCards() {
+        var d = cardDef();
+        document.querySelectorAll('#outKpis .kpi').forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          // "Total outreach" reads as selected whenever no explicit card filter is set.
+          var on = CARDSEL ? (def.key === CARDSEL) : (def.key === 'all');
+          node.classList.toggle('cardsel', on);
+          node.setAttribute('aria-pressed', String(on));
+        });
+        var note = document.getElementById('tblFilterNote');
+        if (note) {
+          if (d) {
+            note.innerHTML = 'Filtered to <strong>' + esc(d.rowsLabel) + '</strong>' +
+              '<button type="button" class="cf-clear" aria-label="Show all deals">Show all ✕</button>';
+            note.querySelector('.cf-clear').onclick = function () { setCard('all'); };
+          } else {
+            note.innerHTML = '';
+          }
+        }
+      }
+
       // ---- render everything for the current FY ----
       function render() {
         var rows = selectedRows();
         var meta = PAYLOAD.deals.meta;
-        renderCards(rows, meta);
+        renderCards(rows, meta);   // cards + charts always reflect the whole FY…
+        wireCards();               // (rebuilt each render → re-wire click handlers)
         renderCharts(rows, meta);
-        renderTable(rows, meta);
+        renderTable(cardFilterRows(rows), meta);  // …only the table honours the card filter
+        syncCards();
       }
 
       window.onThemeChange = function () { if (PAYLOAD) renderCharts(selectedRows(), PAYLOAD.deals.meta); };

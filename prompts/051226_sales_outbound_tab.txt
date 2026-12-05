@@ -32,7 +32,7 @@ sales_liv_deals.lead_type ilike '%prior%'
 sales_liv_deals.stage_id != 71
 
 "No. of demos booked": 
-sales_liv_deals.demo_organised is not null
+sales_liv_deals.demo_organised = 'Yes'
 OR 
 sales_liv_deals.demo_date is not null
 

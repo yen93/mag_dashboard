@@ -275,10 +275,43 @@ Grid: `.kpi-grid` (auto-fit, `minmax(192px, 1fr)`, `gap:14px`). Tile anatomy:
 - **Headline emphasis** — the first tile gets a tinted gradient background +
   accent value via `.kpi-grid .kpi:first-child` (used for the ROAS headline /
   Marketing-revenue card). Use it for the single most important number.
-- **Clickable KPI** — when a tile acts as a filter, render it as
-  `<button class="kpi" …>`; it inherits a stronger hover lift. Keep it keyboard-
-  focusable.
+- **Clickable KPI** — when a tile acts as a filter, make it operable: either render
+  it as `<button class="kpi" …>`, or (when the tiles come from the shared
+  `renderKpis()`, which emits `<div>`s) upgrade each node after render with
+  `role="button"`, `tabindex="0"`, an `aria-label`, and `click` + Enter/Space
+  handlers. Keep it keyboard-focusable with a visible focus ring.
 - **Hover** — subtle `translateY(-3px)` + accent top bar fade-in (page-local).
+
+### Click-to-filter cards ⭐
+
+**On a page that pairs KPI cards with a detail table, clicking a card filters the
+table to exactly the rows that card counts.** A card shows a *count of rows*
+("Leads replied", "Demos booked", "Locked-in engagements"); clicking it is the
+natural way to ask "which rows are those?" — so narrow the table below to that
+subset. `sales_outbound.html` is the reference implementation.
+
+Rules:
+
+- **One card active at a time** (mutually exclusive, like the segmented toggle).
+  Selected state is a **class** (`.cardsel`: accent inset ring + accent value) plus
+  `aria-pressed="true"` — never inline style.
+- **The "total" card is the clear.** The headline/total tile (e.g. "Total outreach")
+  represents *every* row, so selecting it — or **re-clicking the active card** —
+  clears the filter and shows the full table. With no filter set, mark the total
+  card as the selected one, so exactly one card always reads as active.
+- **Each card maps to a predicate over the same rows the table renders**, kept in one
+  ordered list whose order matches the rendered cards (so card *i* ↔ filter *i*).
+  Cards that count the *same* subset (e.g. "Revenue" and "Avg value" both over won
+  deals) may share a predicate.
+- **Cards/charts keep the full period scope; only the table narrows.** Clicking a
+  card must not change the KPI numbers or the charts — they still describe the whole
+  selected FY. Filter the table's row set alone.
+- **Show the active filter + an escape hatch.** Put a "Filtered to **X** · Show all ✕"
+  note beside the table heading; the ✕ clears back to all rows. The filter is a
+  *view*, not a mode — it must be obvious and one click to undo.
+- **Keyboard + a11y.** `role="button"`, `tabindex="0"`, `aria-label` naming what it
+  filters to, Enter/Space activate, visible focus ring. If the card lifts on hover
+  near a sticky bar, add the `z-index` lift so its ⓘ tooltip isn't clipped (see §6).
 
 ---
 
