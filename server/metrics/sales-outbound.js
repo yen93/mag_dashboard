@@ -53,6 +53,14 @@ const SELECT = `
          WHEN s.lead_type ILIKE '%prior%'        THEN 'Prior'
          ELSE 'Other' END                                  AS "channel",
     s.stage_id       AS "stageId",
+    -- Human-readable stage label. ac_deals_ytd carries the live stage_id → stage_name
+    -- map (self-maintaining), so renamed stages stay correct; a handful of fully-deleted
+    -- legacy stages have no name anywhere → fall back to "Stage <id>".
+    CASE
+      WHEN st.stage_name IS NOT NULL AND btrim(st.stage_name) <> '' THEN st.stage_name
+      WHEN s.stage_id IS NOT NULL   AND btrim(s.stage_id)   <> '' THEN 'Stage ' || s.stage_id
+      ELSE NULL
+    END                                                    AS "stage",
     (s.stage_id IS NOT NULL AND s.stage_id <> '71')        AS "replied",
     s.demo_date      AS "demoDate",
     s.demo_organised AS "demoOrganised",
@@ -66,6 +74,12 @@ const SELECT = `
          ELSE NULL END                                     AS "dealValueSource"
   FROM public.sales_liv_deals s
   LEFT JOIN public.activecampaign_deals ad ON ad.id::text = s.deal_id::text
+  LEFT JOIN (
+    SELECT DISTINCT ON (stage_id) stage_id::text AS sid, stage_name
+    FROM public.ac_deals_ytd
+    WHERE stage_name IS NOT NULL AND btrim(stage_name) <> ''
+    ORDER BY stage_id, deal_updated_at DESC NULLS LAST
+  ) st ON st.sid = s.stage_id::text
   LEFT JOIN LATERAL (
     SELECT sum(it.engagement_fee) AS engagement_fee
     FROM public.invoice_tracking it

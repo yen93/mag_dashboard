@@ -61,7 +61,9 @@ KPIs are shared renderKpis() <div>s upgraded to role=button/tabindex after each 
 4 charts: (1) Outreach/month — Cold vs Social (vs Prior if present) lines; (2) Outreach funnel/
 month — Outreach→Replied→Demos→Won lines; (3) Engagement revenue/month line; (4) Channel split
 doughnut. lineChart/pieChart from app.js; months auto-spanned.
-Table (#outRows): Created · Deal ID · Deal Title · Lead type · Stage (stage_id) · Demo
+Table (#outRows): Created · Deal ID · Deal Title · Lead type · Stage (NAME not id — stage_name
+resolved in SQL via a stage_id→stage_name lookup over ac_deals_ytd; fully-deleted legacy stages
+with no name fall back to "Stage <id>"; the numeric id is kept in the cell's title tooltip) · Demo
 (demo_date, else demo_organised) · Status (statusPill) · Deal value (currency) · Value source
 (Xero/AC pill). Searchable, pageSize 12, default sort cdate desc.
 

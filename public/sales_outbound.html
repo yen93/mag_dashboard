@@ -338,6 +338,12 @@
         if (v === 'AC') return '<span class="pill muted">AC</span>';
         return '—';
       }
+      function stageCell(v, row) {
+        if (v === null || v === undefined || v === '') return '—';
+        var tip = (row.stageId !== null && row.stageId !== undefined && row.stageId !== '')
+          ? ' title="Stage id ' + esc(String(row.stageId)) + '"' : '';
+        return '<span' + tip + '>' + esc(String(v)) + '</span>';
+      }
       function demoCell(v, row) {
         if (row.demoDate) return (typeof fmtDate === 'function') ? esc(fmtDate(row.demoDate)) : esc(String(row.demoDate));
         if (row.demoOrganised) return esc(String(row.demoOrganised));
@@ -350,7 +356,7 @@
           { key: 'id', label: 'Deal ID', render: txt },
           { key: 'title', label: 'Deal Title', render: txt },
           { key: 'leadType', label: 'Lead type', render: txt },
-          { key: 'stageId', label: 'Stage', render: txt },
+          { key: 'stage', label: 'Stage', render: stageCell },
           { key: 'demoDate', label: 'Demo', render: demoCell },
           { key: 'status', label: 'Status', render: statusPill },
           { key: 'dealValue', label: 'Deal value', unit: 'currency' },
