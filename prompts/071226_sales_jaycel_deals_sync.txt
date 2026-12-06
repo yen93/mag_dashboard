@@ -1,0 +1,31 @@
+## main task:
+- create new_tbls
+- create a new edge function to do steps_list.
+- sched edge function to run mon-fri @ 5:30 am ph time.
+- run edge function as full execution mirroring on sched full run once it's created.
+
+**new_tbls:**
+1. trojan_horse_deals
+2. exec_x_master_deals
+
+**steps_list:**
+1. get all deals from pipeline_1 and deal values of trojan_horse fields from each deal.
+2. upsert new_tbls.1 from prev step output
+3. get all deals from pipeline_2 and deal values of exec_x fields from each deal.
+4. upsert new_tbls.2 from prev step output
+
+**pipeline_1:**
+"PROJECT TROJAN HORSE: POST CONFERENCE (JAYCEL)"
+
+**pipeline_2:**
+"EXECUTIVE X MASTER (JAYCEL)"
+
+**trojan_horse:**
+"Debrief call organised?"
+status
+"Debrief Call Fathom Link"
+
+**exec_x:**
+"Invited to Executive X?"
+"Executive X Participant"
+"Post Executive X debrief call?"

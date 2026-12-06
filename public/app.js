@@ -482,6 +482,7 @@ function renderSalesSidebar(active) {
     ['inbound',          'Inbound',            'sales_inbound.html'],
     ['outbound',         'Outbound',           'sales_outbound.html'],
     ['post-conference',  'Post Conference',    'sales_post_conference.html'],
+    ['trojan-horse',     'Trojan Horse',       'sales_trojan_horse.html'],
     ['breakdowns',       'Breakdowns',         'sales_breakdowns.html'],
     ['conferences',      'Conferences',        'sales.html'],
   ];

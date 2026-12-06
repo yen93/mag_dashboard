@@ -12,6 +12,7 @@ import { getAcDealsTable } from './metrics/ac-deals-table.js';
 import { getSalesInbound } from './metrics/sales-inbound.js';
 import { getSalesOutbound } from './metrics/sales-outbound.js';
 import { getSalesPostConference } from './metrics/sales-post-conference.js';
+import { getSalesTrojanHorse } from './metrics/sales-trojan-horse.js';
 import { getEducationOutreach } from './metrics/education-outreach.js';
 import { getEducationInsight } from './educationInsight.js';
 import { getMagBuyerSheet } from './metrics/mag-buyer-sheet.js';
@@ -187,6 +188,19 @@ sales.get('/post-conference', async (_req, res) => {
   } catch (err) {
     console.error('[sales:post-conference]', err);
     res.status(502).json({ error: 'Failed to load post-conference metrics from data source.', detail: err.message });
+  }
+});
+// Sales › Trojan Horse tab — JAYCEL's Project Trojan Horse (dealGroup 17) + Executive X
+// Master (dealGroup 14) post-conference pipelines in one combined view, across every FY,
+// from the Supabase caches (trojan_horse_deals + exec_x_master_deals + invoice_tracking).
+// Plain SELECT, no AC calls; the frontend filters by FY and aggregates client-side.
+sales.get('/trojan-horse', async (_req, res) => {
+  try {
+    const payload = await cached('sales:trojan-horse', getSalesTrojanHorse, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[sales:trojan-horse]', err);
+    res.status(502).json({ error: 'Failed to load Trojan Horse metrics from data source.', detail: err.message });
   }
 });
 // Education Sector Outreach — leads, KPI cards, funnel + status breakdown, and the

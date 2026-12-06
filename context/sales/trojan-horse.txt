@@ -1,0 +1,92 @@
+TROJAN HORSE TAB — context (context/sales/trojan-horse.txt)
+==========================================================
+Sales sub-tab "Trojan Horse" (key `trojan-horse`), sits BETWEEN Post Conference and Breakdowns in
+the horizontal sub-tab bar. Page: public/sales_trojan_horse.html. Added 2026-12-07. Cloned from the
+Post Conference tab (ids pc→th): per-FY segmented toggle, 6 KPI cards (click-to-filter), 4 charts,
+one combined deals table. From prompt `prompts/071226_sales_trojan_horse_tab.txt`.
+
+WHAT IT SHOWS
+-------------
+JAYCEL's two post-conference NURTURE pipelines in one combined view:
+  • "PROJECT TROJAN HORSE: POST CONFERENCE (JAYCEL)" = AC dealGroup 17 → public.trojan_horse_deals
+  • "EXECUTIVE X MASTER (JAYCEL)"                     = AC dealGroup 14 → public.exec_x_master_deals
+These two caches hold DISJOINT deals (a deal is in exactly one pipeline), so the brief's "join …
+all columns" = a UNION of both into one list, each row tagged `pipeline` ('Trojan Horse' |
+'Exec X Master'), carrying every substantive column of both (the other pipeline's custom fields are
+null on a row). Caches are filled weekdays 05:30 PH by the `jaycel-deals-sync` edge fn — see
+`context/shared/data-pipeline.txt` + memory `jaycel-pipeline-deal-caches`. NO new cache table was
+made for this tab; it reads the two jaycel caches + invoice_tracking.
+
+THE FOUR important_metrics (brief) → computed CLIENT-SIDE from per-row flags
+---------------------------------------------------------------------------
+1. "Debrief calls : Engagements delivered" — debriefYes / (all Trojan Horse deals).
+     debriefYes = lower(debrief_call_organised)='yes'  (AC field 29, checkbox).
+2. "Debrief delivered : Debrief organised" — debriefDelivered / debriefYes.
+     debriefDelivered = debrief_call_fathom_link present (not null/''/n-a/none/-)  (AC field 43).
+3. "Exec X invites : Exec X accepted" — execXAccepted / invitedExecXYes  (Exec X pipeline only).
+     invitedExecXYes = lower(invited_to_executive_x)='yes' (field 30);
+     execXAccepted   = executive_x_participant not null/'' (field 9).
+4. "# Post-Exec X debrief calls delivered" — count(post_executive_x_debrief_call not null) (field 53).
+
+Metrics 1 & 2 live in the Trojan Horse pipeline; 3 & 4 in Exec X Master. Division-by-zero → the
+ratio card shows "—" (fmt() renders null as —).
+
+CARDS vs GRAPHS (the brief said "decide")
+-----------------------------------------
+6 KPI cards (#thKpis), click-to-filter the table (DESIGN_GUIDE §5; CARD_FILTERS order == card order):
+  1 Engagements delivered (count, Trojan deals) · 2 Debrief calls : engagements (%) [metric 1] ·
+  3 Debrief delivered : organised (%) [metric 2] · 4 Exec X invites : accepted (%) [metric 3] ·
+  5 Post-Exec X debrief calls (count) [metric 4] · 6 Combined pipeline value (currency; = the
+  "clear filter" card). Clicking a card narrows ONLY the table to the rows it counts; cards/charts
+  stay on the whole FY.
+4 charts: (1) line "Trojan Horse debrief funnel/month" = Engagements vs Debrief organised vs Debrief
+  delivered (metrics 1+2); (2) line "Exec X invite funnel/month" = Exec X deals vs Invited vs
+  Accepted vs Post-Exec X debrief (metrics 3+4); (3) doughnut Debrief organised (Yes/No/Not
+  recorded); (4) doughnut Exec X acceptance (Accepted / Invited-not-accepted / Not invited).
+
+TABLE (#thRows) — the combined "all columns" deal list
+------------------------------------------------------
+Pipeline (pill) · Created · Deal ID · Deal Title · Account · Contact · Owner · Stage (name, stage_id
+in tooltip) · Status (statusPill) · Value · Value source (Xero/AC pill) · Currency · Debrief
+organised (Yes/No pill) · Debrief Fathom link (→ "link ↗" when a URL) · Invited to Exec X (Yes/No) ·
+Exec X participant · Post-Exec X debrief. (Plumbing cols — account_id/contact_id/owner_id/
+synced_at/updated_at — deliberately NOT shown; names are the useful form.) Searchable, pageSize 12,
+default sort Created desc.
+
+deal_value (brief's rule, same as Post Conference): COALESCE(invoice_tracking.engagement_fee [Xero,
+title-exact join on ac_deal_title=title], cache `value` [AC value already ÷100 at sync]).
+dealValueSource = 'Xero' | 'AC' | null. NB Xero match rate here is GOOD (trojan deal titles mirror
+the LIV engagement titles) — most Trojan Horse rows resolve a real Xero fee, unlike the AC value=0.
+
+STAGE NAMES
+-----------
+Groups 14/17 are NOT in ac_deals_ytd (LIV-only), so the metric uses a hardcoded stage_names VALUES
+map (165 UNQUALIFIED / 172 QUALIFIED / 196 ARCHIVED / 223 ACCEPTED|Spring 2026 / 226 DECLINED… /
+230 TO INVITE|Autumn 2027 / 231 HEADBOX FAMIL), fallback "Stage <id>". Update the map if AC renames
+a stage in either pipeline.
+
+BACKEND
+-------
+Route `GET /api/sales/trojan-horse` (server/index.js, sales Router → requireAuth + requireFullAccess,
+so the `restricted` partner role 403s). Handler `getSalesTrojanHorse` in
+server/metrics/sales-trojan-horse.js. Cached 10 min (`cached('sales:trojan-horse', …)`). NO AC calls
+— one SELECT: UNION of the two caches + stage_names CTE + invoice_tracking LEFT JOIN LATERAL. Reads
+ALL rows (every FY). Response shape identical to Post Conference:
+`{ asOf, fys:[{fyEnd,fy}], deals: section(rows,{source,status,note}) }`; frontend filters by FY +
+aggregates client-side.
+
+DATA REALITY (not bugs)
+-----------------------
+• Exec X "Invited to Executive X?" (field 30) + "Post Exec X debrief call?" (field 53) are 0-set on
+  group-14 deals today → metric 3 denominator (invited) is 0 (card shows "—") and metric 4 is 0.
+  One Exec X deal has a participant (accepted=1, FY22). These populate as the team tags in AC.
+• Debrief (Trojan) IS populated: ~10 organised, ~4 delivered across FYs today.
+• FY is by the deal's created date (date_created). FYs present: FY22–FY27.
+
+CACHE-BUST / DEPLOY
+-------------------
+app.js gained the `['trojan-horse','Trojan Horse','sales_trojan_horse.html']` sidebar item
+(renderSalesSidebar, after post-conference), so app.js?v= bumped 35→36 on the 12 Sales-family pages;
+sales_trojan_horse.html ships at v=36. New route + new page ⇒ a Cloud Run redeploy is required (done
+manually by the user — Claude never deploys). Until redeploy the tab 404s in production. No DB change
+for THIS tab (the two caches + jaycel-deals-sync already existed from the prior task).

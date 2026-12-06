@@ -4,12 +4,13 @@
 - **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
   LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
   as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
-  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **8 tabs, all
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **9 tabs, all
   inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
   (`sales_enquiries.html`), Conference (`sales_conference.html`), Inbound (`sales_inbound.html`),
   Outbound (`sales_outbound.html`), Post Conference (`sales_post_conference.html`),
+  Trojan Horse (`sales_trojan_horse.html`, added 2026-12-07, between Post Conference and Breakdowns),
   Breakdowns (`sales_breakdowns.html`), Conferences (`sales.html`).
-  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`breakdowns`/`conferences`.
+  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`/`breakdowns`/`conferences`.
   **The 4 lead-review queues
   (Education Outreach, Education Leads, Alternate Leads, Insta Leads) were REMOVED from the tab bar
   2026-12-04** — the pages still exist, still render the Sales nav (no tab active), and stay reachable

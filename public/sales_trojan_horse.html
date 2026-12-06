@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trojan Horse — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+
+    /* Sticky FY-toggle toolbar (mirrors the Conference / Inbound / Outbound / Post Conference tabs). */
+    .acs-toolbar {
+      position: sticky;
+      top: var(--topbar-h, 58px);
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 -24px 16px -24px;
+      padding: 10px 24px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    /* Segmented FY control — THE period control for this page (same as Marketing tabs). */
+    .segmented {
+      display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 4px; gap: 2px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+      font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+      transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+    #thSrc { font-size: 12px; color: var(--text-muted); }
+
+    /* Click-to-filter KPI cards: clicking a card narrows the deals table below to
+       exactly the rows that card counts (design-system pattern — DESIGN_GUIDE §5). */
+    #thKpis .kpi.kpi-click { cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+    #thKpis .kpi.kpi-click:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    #thKpis .kpi.kpi-click:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+    #thKpis .kpi.kpi-click:hover, #thKpis .kpi.kpi-click:focus-within { position: relative; z-index: 40; }
+    #thKpis .kpi.cardsel {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    #thKpis .kpi.cardsel .value { color: var(--accent); }
+
+    /* "Filtered to …" note + clear control beside the deals-table heading. */
+    .cardfilter-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+    .cardfilter-note strong { color: var(--text); font-weight: 700; }
+    .cardfilter-note .cf-clear {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+      border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: color .14s ease, border-color .14s ease;
+    }
+    .cardfilter-note .cf-clear:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+
+    /* Pipeline tag pill in the combined table. */
+    .pl-pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+    .pl-pill.th { background: color-mix(in srgb, #f0a63b 18%, transparent); color:#b3791f; }
+    .pl-pill.ex { background: color-mix(in srgb, #7c5cff 18%, transparent); color:#6a4be0; }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Trojan Horse — post-conference nurture &amp; Executive X funnel</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">Project Trojan Horse + Executive X Master pipelines</span>
+    </div>
+
+    <!-- Per-FY toggle: THE period control for this page. Built from the data. -->
+    <div class="acs-toolbar">
+      <span class="muted" style="font-size:13px;font-weight:600">Financial year</span>
+      <div class="segmented" id="fyBar" aria-label="Financial year"></div>
+      <span class="acs-info" tabindex="0" title="Australian financial year (Jul–Jun). Every figure on this page filters to the selected FY (by the deal's created date).">ⓘ</span>
+      <div class="spacer"></div>
+      <span id="thSrc"></span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="thKpis"></div>
+
+    <!-- Trend charts -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Project Trojan Horse — debrief funnel per month</h3>
+          <span class="head-info" id="thActInfo" data-info="Trojan Horse engagements created each month, how many had a debrief call organised ('Debrief call organised?' = Yes), and how many debrief calls were delivered (a 'Debrief Call Fathom Link' recorded). Covers metrics 1 & 2."></span>
+          <span class="chips" id="thActChips"></span></div>
+        <div class="chart-box short" id="th-act-box"><canvas id="thActCanvas"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Executive X — invite funnel per month</h3>
+          <span class="head-info" id="thExxInfo" data-info="Executive X Master deals created each month: how many were invited to Executive X ('Invited to Executive X?' = Yes), how many accepted ('Executive X Participant' filled), and how many had a post-Executive X debrief call. Covers metrics 3 & 4."></span>
+          <span class="chips" id="thExxChips"></span></div>
+        <div class="chart-box short" id="th-exx-box"><canvas id="thExxCanvas"></canvas></div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Debrief calls organised</h3>
+          <span class="head-info" id="thDebInfo" data-info="Share of Trojan Horse engagements that had a debrief call organised (Yes / No / not recorded) in the selected FY."></span>
+          <span class="chips" id="thDebChips"></span></div>
+        <div id="th-deb-body"></div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Executive X acceptance</h3>
+          <span class="head-info" id="thExaInfo" data-info="Executive X Master deals split by outcome: accepted (participant filled), invited but not yet accepted, and not invited, in the selected FY."></span>
+          <span class="chips" id="thExaChips"></span></div>
+        <div id="th-exa-body"></div>
+      </div>
+    </div>
+
+    <!-- Combined deals table (trojan_horse_deals ∪ exec_x_master_deals, all columns) -->
+    <div class="grid">
+      <div class="card col-12">
+        <div class="card-head"><h3>Trojan Horse &amp; Executive X deals</h3>
+          <span class="chips" id="thTblChips"></span>
+          <span class="cardfilter-note" id="thTblFilterNote"></span>
+          <div class="spacer"></div>
+          <span class="muted" id="thTblCount" style="font-size:12px"></span></div>
+        <div id="thRows"></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=36"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('trojan-horse');  // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+      if (!currentUser()) return;    // initPage handles the sign-in gate
+
+      var PAYLOAD = null;            // the full /api/sales/trojan-horse response
+      var SEL = 'all';              // selected FY ('all' or an fyEnd number)
+
+      // ---- card → table filter ----
+      // Each KPI card can filter the combined deals table to exactly the rows it counts.
+      // ORDER MUST MATCH the cards rendered in renderCards() below.
+      var CARD_FILTERS = [
+        { key: 'engagements', pred: function (r) { return r.pipeline === 'Trojan Horse'; },                      rowsLabel: 'Trojan Horse engagements' },
+        { key: 'debrief',     pred: function (r) { return r.pipeline === 'Trojan Horse' && r.debriefYes; },      rowsLabel: 'deals with a debrief organised' },
+        { key: 'delivered',   pred: function (r) { return r.pipeline === 'Trojan Horse' && r.debriefDelivered; },rowsLabel: 'deals with a debrief call delivered' },
+        { key: 'execx',       pred: function (r) { return r.pipeline === 'Exec X Master' && r.execXAccepted; },  rowsLabel: 'Executive X accepted deals' },
+        { key: 'postexx',     pred: function (r) { return r.pipeline === 'Exec X Master' && r.postExecXDebriefSet; }, rowsLabel: 'deals with a post-Exec X debrief' },
+        { key: 'value',       pred: null,                                                                        rowsLabel: 'all deals' },
+      ];
+      var CARDSEL = null;           // null = no card filter (table shows every selected-FY row)
+
+      // ---- helpers ----
+      function txt(v) { return (v === null || v === undefined || v === '') ? '—' : esc(String(v)); }
+      function monthsBetween(rows) {
+        var ms = rows.map(function (r) { return r.month; }).filter(Boolean).sort();
+        if (!ms.length) return [];
+        var out = [], cur = ms[0], end = ms[ms.length - 1], steps = 0;
+        while (cur <= end && steps++ < 240) {
+          out.push(cur);
+          var p = cur.split('-'), y = +p[0], mo = +p[1] + 1;
+          if (mo > 12) { mo = 1; y++; }
+          cur = y + '-' + (mo < 10 ? '0' : '') + mo;
+        }
+        return out;
+      }
+      function selectedRows() {
+        var all = (PAYLOAD.deals && PAYLOAD.deals.data) || [];
+        if (SEL === 'all') return all;
+        return all.filter(function (r) { return r.fyEnd === SEL; });
+      }
+
+      // ---- FY toggle ----
+      function buildFyBar() {
+        var bar = document.getElementById('fyBar');
+        var fys = PAYLOAD.fys || [];
+        var btns = fys.map(function (f) {
+          return '<button data-fy="' + f.fyEnd + '">' + esc(f.fy) + '</button>';
+        });
+        btns.push('<button data-fy="all">All</button>');
+        bar.innerHTML = btns.join('');
+        bar.querySelectorAll('button').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-fy');
+            SEL = (v === 'all') ? 'all' : Number(v);
+            syncFyBar();
+            render();
+          });
+        });
+        SEL = fys.length ? fys[0].fyEnd : 'all';
+        syncFyBar();
+      }
+      function syncFyBar() {
+        document.querySelectorAll('#fyBar button').forEach(function (b) {
+          var v = b.getAttribute('data-fy');
+          var on = (SEL === 'all' && v === 'all') || (SEL !== 'all' && Number(v) === SEL);
+          b.classList.toggle('active', on);
+        });
+      }
+
+      // ---- aggregates ----
+      function agg(rows) {
+        var a = {
+          deals: rows.length, trojan: 0, execx: 0,
+          debriefYes: 0, debriefNo: 0, debriefUnset: 0, debriefDelivered: 0,
+          invited: 0, accepted: 0, invitedNotAccepted: 0, notInvited: 0, postExecX: 0,
+          value: 0,
+        };
+        rows.forEach(function (r) {
+          a.value += Number(r.dealValue) || 0;
+          if (r.pipeline === 'Trojan Horse') {
+            a.trojan++;
+            if (r.debriefYes) a.debriefYes++;
+            else if (r.debriefOrganised) a.debriefNo++;   // explicit 'No'
+            else a.debriefUnset++;
+            if (r.debriefDelivered) a.debriefDelivered++;
+          } else {
+            a.execx++;
+            if (r.invitedExecXYes) a.invited++;
+            if (r.execXAccepted) a.accepted++;
+            else if (r.invitedExecXYes) a.invitedNotAccepted++;
+            else a.notInvited++;
+            if (r.postExecXDebriefSet) a.postExecX++;
+          }
+        });
+        return a;
+      }
+      function pctOf(n, d) { return d ? Math.round((n / d) * 100) : null; }
+
+      // ---- cards ----
+      function renderCards(rows, meta) {
+        var a = agg(rows);
+        renderKpis('thKpis', [
+          { label: 'Engagements delivered', metric: { value: a.trojan, unit: 'count', meta: meta },
+            sub: 'Project Trojan Horse deals' },
+          { label: 'Debrief calls : engagements', metric: { value: pctOf(a.debriefYes, a.trojan), unit: 'percent', meta: meta },
+            sub: a.debriefYes + ' of ' + a.trojan + ' engagements' },
+          { label: 'Debrief delivered : organised', metric: { value: pctOf(a.debriefDelivered, a.debriefYes), unit: 'percent', meta: meta },
+            sub: a.debriefDelivered + ' of ' + a.debriefYes + ' organised' },
+          { label: 'Exec X invites : accepted', metric: { value: pctOf(a.accepted, a.invited), unit: 'percent', meta: meta },
+            sub: a.accepted + ' accepted · ' + a.invited + ' invited' },
+          { label: 'Post-Exec X debrief calls', metric: { value: a.postExecX, unit: 'count', meta: meta },
+            sub: 'of ' + a.execx + ' Exec X deal' + (a.execx === 1 ? '' : 's') },
+          { label: 'Combined pipeline value', metric: { value: a.value, unit: 'currency', meta: meta },
+            sub: a.deals + ' deals · ' + a.trojan + ' TH / ' + a.execx + ' Exec X' },
+        ]);
+      }
+
+      // ---- charts ----
+      function renderCharts(rows, meta) {
+        var months = monthsBetween(rows);
+        var byMonth = {};
+        months.forEach(function (m) {
+          byMonth[m] = { month: m, eng: 0, debrief: 0, delivered: 0, exx: 0, invited: 0, accepted: 0, postexx: 0 };
+        });
+        rows.forEach(function (r) {
+          var b = byMonth[r.month]; if (!b) return;
+          if (r.pipeline === 'Trojan Horse') {
+            b.eng++;
+            if (r.debriefYes) b.debrief++;
+            if (r.debriefDelivered) b.delivered++;
+          } else {
+            b.exx++;
+            if (r.invitedExecXYes) b.invited++;
+            if (r.execXAccepted) b.accepted++;
+            if (r.postExecXDebriefSet) b.postexx++;
+          }
+        });
+        var series = months.map(function (m) { return byMonth[m]; });
+
+        // 1. Trojan Horse debrief funnel per month (metrics 1 & 2)
+        setChips('thActChips', meta);
+        paintLine('th-act-box', 'thActCanvas', series, [
+          { label: 'Engagements', key: 'eng', color: '#3b6ef0' },
+          { label: 'Debrief organised', key: 'debrief', color: '#f0a63b' },
+          { label: 'Debrief delivered', key: 'delivered', color: '#17a673' },
+        ], 'No Trojan Horse deals in this period.');
+
+        // 2. Executive X invite funnel per month (metrics 3 & 4)
+        setChips('thExxChips', meta);
+        paintLine('th-exx-box', 'thExxCanvas', series, [
+          { label: 'Exec X deals', key: 'exx', color: '#3b6ef0' },
+          { label: 'Invited', key: 'invited', color: '#f0a63b' },
+          { label: 'Accepted', key: 'accepted', color: '#17a673' },
+          { label: 'Post-Exec X debrief', key: 'postexx', color: '#7c5cff' },
+        ], 'No Executive X deals in this period.');
+
+        var a = agg(rows);
+
+        // 3. Debrief-organised split (doughnut)
+        setChips('thDebChips', meta);
+        paintSplit('th-deb-body', 'thDebCanvas', [
+          { label: 'Organised', value: a.debriefYes },
+          { label: 'Not organised', value: a.debriefNo },
+          { label: 'Not recorded', value: a.debriefUnset },
+        ], 'No Trojan Horse deals in this period.');
+
+        // 4. Executive X acceptance split (doughnut)
+        setChips('thExaChips', meta);
+        paintSplit('th-exa-body', 'thExaCanvas', [
+          { label: 'Accepted', value: a.accepted },
+          { label: 'Invited, not accepted', value: a.invitedNotAccepted },
+          { label: 'Not invited', value: a.notInvited },
+        ], 'No Executive X deals in this period.');
+      }
+
+      function paintLine(boxId, canvasId, data, seriesDefs, emptyMsg) {
+        var box = document.getElementById(boxId);
+        if (!box) return;
+        var hasData = data.some(function (d) {
+          return seriesDefs.some(function (s) { return (d[s.key] || 0) > 0; });
+        });
+        if (!data.length || !hasData) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<div class="muted" style="padding:40px;text-align:center">' + esc(emptyMsg) + '</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          box.innerHTML = '<canvas id="' + canvasId + '"></canvas>';
+        }
+        lineChart(canvasId, data, seriesDefs, { xKey: 'month', xLabel: monthLabel });
+      }
+
+      function paintSplit(boxId, canvasId, slices, emptyMsg) {
+        var body = document.getElementById(boxId);
+        if (!body) return;
+        var any = slices.some(function (s) { return (s.value || 0) > 0; });
+        if (!any) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          body.innerHTML = '<div class="muted" style="padding:40px;text-align:center">' + esc(emptyMsg || 'No data in this period.') + '</div>';
+          return;
+        }
+        if (!document.getElementById(canvasId)) {
+          if (_charts[canvasId]) { _charts[canvasId].destroy(); delete _charts[canvasId]; }
+          body.innerHTML = '<div class="chart-box short"><canvas id="' + canvasId + '"></canvas></div>';
+        }
+        pieChart(canvasId, slices.filter(function (s) { return (s.value || 0) > 0; }));
+      }
+
+      // ---- table ----
+      function pipelinePill(v) {
+        if (v === 'Trojan Horse') return '<span class="pl-pill th">Trojan Horse</span>';
+        if (v === 'Exec X Master') return '<span class="pl-pill ex">Exec X Master</span>';
+        return txt(v);
+      }
+      function sourcePill(v) {
+        if (v === 'Xero') return '<span class="pill pos">Xero</span>';
+        if (v === 'AC') return '<span class="pill muted">AC</span>';
+        return '—';
+      }
+      function yesNoPill(v) {
+        if (v === null || v === undefined || v === '') return '—';
+        var s = String(v);
+        if (/^yes$/i.test(s)) return '<span class="pill pos">Yes</span>';
+        if (/^no$/i.test(s)) return '<span class="pill muted">No</span>';
+        return esc(s);
+      }
+      function linkCell(v) {
+        if (v === null || v === undefined || v === '') return '—';
+        var s = String(v);
+        if (/^https?:\/\//i.test(s)) return '<a href="' + esc(s) + '" target="_blank" rel="noopener">link ↗</a>';
+        return esc(s);
+      }
+      function stageCell(v, row) {
+        if (v === null || v === undefined || v === '') return '—';
+        var tip = (row.stageId !== null && row.stageId !== undefined && row.stageId !== '')
+          ? ' title="Stage id ' + esc(String(row.stageId)) + '"' : '';
+        return '<span' + tip + '>' + esc(String(v)) + '</span>';
+      }
+      function renderTable(rows, meta) {
+        setChips('thTblChips', meta);
+        renderSortableTable('thRows', rows, [
+          { key: 'pipeline', label: 'Pipeline', render: pipelinePill },
+          { key: 'cdate', label: 'Created', unit: 'date' },
+          { key: 'id', label: 'Deal ID', render: txt },
+          { key: 'title', label: 'Deal Title', render: txt },
+          { key: 'account', label: 'Account', render: txt },
+          { key: 'contact', label: 'Contact', render: txt },
+          { key: 'owner', label: 'Owner', render: txt },
+          { key: 'stage', label: 'Stage', render: stageCell },
+          { key: 'status', label: 'Status', render: statusPill },
+          { key: 'dealValue', label: 'Value', unit: 'currency' },
+          { key: 'dealValueSource', label: 'Value source', render: sourcePill },
+          { key: 'currency', label: 'Currency', render: function (v) { return v ? esc(String(v).toUpperCase()) : '—'; } },
+          { key: 'debriefOrganised', label: 'Debrief organised', render: yesNoPill },
+          { key: 'debriefFathom', label: 'Debrief Fathom link', render: linkCell },
+          { key: 'invitedExecX', label: 'Invited to Exec X', render: yesNoPill },
+          { key: 'execXParticipant', label: 'Exec X participant', render: txt },
+          { key: 'postExecXDebrief', label: 'Post-Exec X debrief', render: yesNoPill },
+        ], {
+          searchPlaceholder: 'Search deals…',
+          sortKey: 'cdate', sortDir: 'desc',
+          pageSize: 12,
+          emptyText: 'No Trojan Horse / Executive X deals in this financial year.',
+          onCount: function (shown, total) {
+            var el = document.getElementById('thTblCount');
+            if (el) el.textContent = shown === total ? (total + ' deals') : (shown + ' of ' + total + ' deals');
+          },
+        });
+      }
+
+      // ---- card → table filter wiring ----
+      function cardDef() {
+        if (!CARDSEL) return null;
+        for (var i = 0; i < CARD_FILTERS.length; i++) if (CARD_FILTERS[i].key === CARDSEL) return CARD_FILTERS[i];
+        return null;
+      }
+      function cardFilterRows(rows) {
+        var d = cardDef();
+        return (d && d.pred) ? rows.filter(d.pred) : rows;
+      }
+      function setCard(key) {
+        // 'value' (Combined pipeline value) or re-clicking the active card clears the filter.
+        CARDSEL = (!key || key === 'value' || key === CARDSEL) ? null : key;
+        renderTable(cardFilterRows(selectedRows()), PAYLOAD.deals.meta);
+        syncCards();
+      }
+      function wireCards() {
+        var nodes = document.querySelectorAll('#thKpis .kpi');
+        nodes.forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          node.classList.add('kpi-click');
+          node.setAttribute('role', 'button');
+          node.setAttribute('tabindex', '0');
+          node.setAttribute('aria-label', 'Filter the deals table to ' + def.rowsLabel);
+          node.onclick = function () { setCard(def.key); };
+          node.onkeydown = function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCard(def.key); }
+          };
+        });
+      }
+      function syncCards() {
+        var d = cardDef();
+        document.querySelectorAll('#thKpis .kpi').forEach(function (node, i) {
+          var def = CARD_FILTERS[i];
+          if (!def) return;
+          // "Combined pipeline value" reads as selected whenever no explicit card filter is set.
+          var on = CARDSEL ? (def.key === CARDSEL) : (def.key === 'value');
+          node.classList.toggle('cardsel', on);
+          node.setAttribute('aria-pressed', String(on));
+        });
+        var note = document.getElementById('thTblFilterNote');
+        if (note) {
+          if (d) {
+            note.innerHTML = 'Filtered to <strong>' + esc(d.rowsLabel) + '</strong>' +
+              '<button type="button" class="cf-clear" aria-label="Show all deals">Show all ✕</button>';
+            note.querySelector('.cf-clear').onclick = function () { setCard('value'); };
+          } else {
+            note.innerHTML = '';
+          }
+        }
+      }
+
+      // ---- render everything for the current FY ----
+      function render() {
+        var rows = selectedRows();
+        var meta = PAYLOAD.deals.meta;
+        renderCards(rows, meta);   // cards + charts always reflect the whole FY…
+        wireCards();               // (rebuilt each render → re-wire click handlers)
+        renderCharts(rows, meta);
+        renderTable(cardFilterRows(rows), meta);  // …only the table honours the card filter
+        syncCards();
+      }
+
+      window.onThemeChange = function () { if (PAYLOAD) renderCharts(selectedRows(), PAYLOAD.deals.meta); };
+
+      // ---- load ----
+      var host = document.getElementById('thRows');
+      if (host) host.innerHTML = '<div class="muted" style="padding:14px">Loading Trojan Horse &amp; Executive X deals…</div>';
+      fetchJSON('/api/sales/trojan-horse').then(function (data) {
+        PAYLOAD = data;
+        var m = (data.deals && data.deals.meta) || {};
+        var src = document.getElementById('thSrc');
+        if (src) src.textContent = (m.note || '');
+        if (m.status === 'pending' || !(data.deals && data.deals.data && data.deals.data.length)) {
+          renderPendingBody('thRows', m);
+          document.getElementById('thKpis').innerHTML = '';
+          return;
+        }
+        buildFyBar();
+        render();
+      }).catch(function (err) {
+        console.error('[sales trojan-horse]', err);
+        if (host) host.innerHTML = '<div class="needs-setup"><strong>Couldn’t load Trojan Horse deals</strong><span>' + esc(err.message) + '</span></div>';
+      });
+    })();
+  </script>
+</body>
+</html>

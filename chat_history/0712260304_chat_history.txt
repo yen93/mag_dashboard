@@ -1,0 +1,61 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-07
+Session: Sales Post Conference — sales-deals-sync gained post_event_gift_sent / post_event_vids_sold columns, new Sales "Post Conference" tab, commit message
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompt file 051226_sales_post_conf_sync.txt: add two columns
+(post_event_gift_sent, post_event_vids_sold) to sales_liv_deals and add a step to
+the sales-deals-sync edge function that populates them.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Found the AC deal custom fields via list_deal_custom_fields (field 51 "Post conference
+gift sent?" and field 52 "Upsell: Post conference video series", both Yes/No). Applied
+migration 20261205120000_add_post_event_cols_to_sales_liv_deals.sql. Edited
+supabase/functions/sales-deals-sync/index.ts (FieldIds, matchFields, fallback ids
+51/52, BaseRecord, run() and runBackfill(), counters) and deployed as v34 with
+verify_jwt=false; verified deployed source matches disk. Upsert-only preserved.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompt file 051226_sales_post_conf_tab.txt: new Sales sub-tab "Post
+Conference" with a table (lead_type, stage_id, demo, status, Value with Xero/AC
+fallback, Value source, gift sent, video sold), per-FY toggle, cards + month graphs.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+No deal carries lead_type 'Post-Conference' and both new columns are null everywhere,
+so asked which deals the tab should show. User chose "Won conference deals"
+(status='won', ~392 rows FY22-27).
+
+Built: server/metrics/sales-post-conference.js, route GET /api/sales/post-conference
+(cached 10 min) in server/index.js, public/sales_post_conference.html (FY toggle, 6
+click-to-filter KPI cards, 4 charts, deals table), sidebar item in public/app.js,
+app.js?v=34->35 on 11 Sales pages. Docs: context/sales/post-conference.txt (new),
+context/sales/overview.txt, CLAUDE.md map, memory note. Verified SQL, node --check,
+server boot, route gated 401, page 200. Needs a manual Cloud Run redeploy (not done
+by Claude).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Output a single feat(sales) commit line covering the tab and the sync columns (the
+work was committed as 849afa3).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat, update as_built, CLAUDE.md/context, .gitignore (no git).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this file; updated as_built.txt (header + sales_liv_deals entry). CLAUDE.md and
+context/ were already updated during the feature work, so no further edits.
+
+================================================================================
+END OF EXPORT
+================================================================================

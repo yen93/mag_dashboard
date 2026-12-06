@@ -1,0 +1,24 @@
+## main task: update sales dept
+- create a new tab called "Trojan Horse" next to ref_tab
+- display a table that contains columns as listed in table_columns 
+- add per fy toggle same as in Marketing tabs. 
+- add cards and month to month graphs that tell us all we need to see based on important_metrics. decide on which ones will become cards and which ones to become graphs.
+- see ref_tab as reference
+
+**ref_tab:**
+sales_post_conference.html
+
+**table_columns:**
+join trojan_horse_deals and exec_x_master_deals. all columns
+Value (see deal_value)
+Value source (Xero/AC)
+
+**deal_value:**
+invoice_tracking.engagement_fee - main source (Xero)
+activecampaign_deals.value - fallback (AC)
+
+**important_metrics:**
+1. "Ratio of Debrief calls: Engagements delivered" ("Debrief call organised?" custom field under "Project Trojan Horse")
+2. "Ratio of debrief Invites: Debrief Calls Delivered" ("Debrief call organised?" : "Debrief Call Fathom Link")
+3. "Ratio of Exec X Invites: Exec X Accepted" ("EXECUTIVE X MASTER (JAYCEL)" pipeline deals where "Invited to Executive X?" custom field under "Executive X" = "Yes" : "Executive X Participant" is not null)
+4. "# of Post-Executive X Debrief Calls delivered" ("Post executive X debrief call?" custom field is not null)

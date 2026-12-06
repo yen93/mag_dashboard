@@ -1,6 +1,36 @@
 # DATA PIPELINE — ActiveCampaign mirror syncs + attribution caches
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
+  - **JAYCEL post-conference pipeline caches (`public.trojan_horse_deals` +
+    `public.exec_x_master_deals`, NEW 2026-12-07)** — two UPSERT-only caches (PK
+    `deal_id`, never truncated) of ALL deals in two AC dealGroups, filled by the
+    **`jaycel-deals-sync` edge fn** (`verify_jwt=false`; weekday cron
+    `jaycel-deals-sync-weekday` jobid 56, `30 21 * * 0-4` = **05:30 PH**, 30 min after
+    `activecampaign-deals-sync` so the mirror is fresh). Base deal cols
+    (title/value[cents→$]/currency/status[open/won/lost]/stage_id/account/contact/owner/
+    dates) come from the `activecampaign_deals` mirror (+ accounts/contacts for names,
+    AC `users` sweep for owner name); the per-pipeline deal custom-field values come from
+    one `dealCustomFieldMeta/{id}/dealCustomFieldData` feed sweep per field (same pattern
+    + `dealCustomFieldMeta` JSON-key gotcha as ac-indirect-deals-sync; checkbox values
+    normalise via the `||`-stripping cleanValue, e.g. "||Yes||"→"Yes").
+      * `trojan_horse_deals` ← dealGroup **17** "PROJECT TROJAN HORSE: POST CONFERENCE
+        (JAYCEL)": field **29** "Debrief call organised?" → `debrief_call_organised`,
+        field **43** "Debrief Call Fathom Link" → `debrief_call_fathom_link` (+ deal
+        `status`). First run: 100 deals, 18 debrief-organised set, 6 fathom links.
+      * `exec_x_master_deals` ← dealGroup **14** "EXECUTIVE X MASTER (JAYCEL)": field
+        **30** "Invited to Executive X?" → `invited_to_executive_x`, field **9**
+        "Executive X Participant" → `executive_x_participant`, field **53** "Post
+        Executive X debrief call?" → `post_executive_x_debrief_call`. First run: 100
+        deals; fields 30/53 are 0-set today (not yet tagged on master-pipeline deals),
+        field 9 set on 1 — expected, not a bug.
+    NB a SEPARATE dealGroup 20 "PROJECT TROJAN HORSE: POST-EXECUTIVE X (JAYCEL)" exists
+    and is NOT one of these — group 17 is the named "POST CONFERENCE" one. Modes:
+    `?sync=1` (inline, what the cron uses) else background 202. **Supabase-only — NO
+    server/public code reads these yet, so NO Cloud Run redeploy** (add a route/page
+    later if a tab needs them). Source: `supabase/functions/jaycel-deals-sync/index.ts`;
+    migrations `20261207120000` (tables) + `20261207121000` (cron). From prompt
+    `prompts/071226_sales_jaycel_deals_sync.txt`.
+
   - **Indirect/bureau deals cache (`public.ac_indirect_deals`, NEW 2026-11-05)** — a
     cache of **every INDIRECT ("bureau") AC deal 2021→present** (559 rows). **"Indirect"
     is defined STRICTLY as the AC deal custom field "Deal Source?" (dealCustomFieldMeta
