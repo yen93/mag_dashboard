@@ -62,10 +62,10 @@ per-page `.txt` the single source of truth for that page.
 | Ad Platforms (`ad_platforms.html`) | `context/marketing/ad-platforms.txt` |
 | GA4 & Ads Leads Tracking (`ac_contact_sources.html`) + GA4 rebuild tables + Calendly | `context/marketing/ga4-leads-tracker.txt` |
 | Time Doctor Sync (`td_sync.html`, More dropdown) | `context/marketing/td-sync.txt` |
-### Sales (horizontal sub-tab bar; 9 tabs. `sales_overview.html` top-line split into 4 tabs 2026-12-04; Inbound tab added 2026-12-04; Outbound + Post Conference tabs added 2026-12-05; Trojan Horse tab added 2026-12-07; Education/Alternate/Insta pages removed from the bar but still live)
+### Sales (horizontal sub-tab bar; 8 tabs. `sales_overview.html` top-line split into 4 tabs 2026-12-04; Inbound tab added 2026-12-04; Outbound + Post Conference tabs added 2026-12-05; Trojan Horse tab added 2026-12-07; Breakdowns tab DELETED 2026-12-07; Education/Alternate/Insta pages removed from the bar but still live)
 | Page / tab | Context file |
 |---|---|
-| Overview / Sales & Enquiries / Conference / Breakdowns (`sales_overview.html`, `sales_enquiries.html`, `sales_conference.html`, `sales_breakdowns.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |
+| Overview / Sales & Enquiries / Conference (`sales_overview.html`, `sales_enquiries.html`, `sales_conference.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |
 | Inbound (`sales_inbound.html`) | `context/sales/inbound.txt` |
 | Outbound (`sales_outbound.html`) | `context/sales/outbound.txt` |
 | Post Conference (`sales_post_conference.html`) | `context/sales/post-conference.txt` |

@@ -4,13 +4,14 @@
 - **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
   LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
   as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
-  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **9 tabs, all
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **8 tabs, all
   inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
   (`sales_enquiries.html`), Conference (`sales_conference.html`), Inbound (`sales_inbound.html`),
   Outbound (`sales_outbound.html`), Post Conference (`sales_post_conference.html`),
-  Trojan Horse (`sales_trojan_horse.html`, added 2026-12-07, between Post Conference and Breakdowns),
-  Breakdowns (`sales_breakdowns.html`), Conferences (`sales.html`).
-  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`/`breakdowns`/`conferences`.
+  Trojan Horse (`sales_trojan_horse.html`, added 2026-12-07, after Post Conference), Conferences (`sales.html`).
+  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`/`conferences`.
+  **The Breakdowns tab (`sales_breakdowns.html`) was DELETED 2026-12-07** — it was empty "needs setup"
+  scaffolding (no API); the page file and its `renderSalesSidebar` item were removed.
   **The 4 lead-review queues
   (Education Outreach, Education Leads, Alternate Leads, Insta Leads) were REMOVED from the tab bar
   2026-12-04** — the pages still exist, still render the Sales nav (no tab active), and stay reachable
@@ -21,7 +22,8 @@
   Each Sales page wraps `<main>` in `<div class="sales-layout"><nav class="subtabs" id="salesNav">`
   and keeps **Sales** as the active top tab.
 
-- **The old monolithic `sales_overview.html` (4 stacked sections) is now 4 TABS**, one section each:
+- **The old monolithic `sales_overview.html` (4 stacked sections) was split into 4 TABS** (one
+  section each); the 4th (Breakdowns) was later DELETED (2026-12-07), leaving 3:
   1. **Overview** (`sales_overview.html`) — Top-Line Header: KPI cards (`#kpis`, from
      `/api/sales/topline-cards`) + income/split/enquiry/inbound-outbound charts + the toggled
      **AC Deals table** (`/api/sales/ac-deals`).
@@ -30,8 +32,9 @@
   3. **Conference** (`sales_conference.html`) — Conference — Overview: deals won / win rate /
      avg deal / demos (`#confKpis`) + per-month trends + Direct-vs-Indirect pies. Needs BOTH
      `/api/sales/topline` (demos + DI pies) AND `/api/sales/ac-deals` (deals-derived override).
-  4. **Breakdowns** (`sales_breakdowns.html`) — Conference deeper breakdowns: static
-     "needs setup" scaffolding cards (`#deeperGrid`, no toolbar, no API).
+  ~~4. Breakdowns (`sales_breakdowns.html`)~~ — **DELETED 2026-12-07** (was empty "needs setup"
+     scaffolding, `#deeperGrid`, no API). The `sales_common.js` `deeperGrid` render guard is now a
+     harmless no-op (no page renders that DOM).
 
 - **Shared JS: `public/sales_common.js`** (loaded AFTER `app.js` on all 4 tabs) is the single
   source of truth for the logic split out of the old inline monolith — the date toolbar wiring,

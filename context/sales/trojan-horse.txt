@@ -1,7 +1,7 @@
 TROJAN HORSE TAB — context (context/sales/trojan-horse.txt)
 ==========================================================
-Sales sub-tab "Trojan Horse" (key `trojan-horse`), sits BETWEEN Post Conference and Breakdowns in
-the horizontal sub-tab bar. Page: public/sales_trojan_horse.html. Added 2026-12-07. Cloned from the
+Sales sub-tab "Trojan Horse" (key `trojan-horse`), sits after Post Conference in the horizontal
+sub-tab bar (it was between Post Conference and Breakdowns until Breakdowns was deleted 2026-12-07). Page: public/sales_trojan_horse.html. Added 2026-12-07. Cloned from the
 Post Conference tab (ids pc→th): per-FY segmented toggle, 6 KPI cards (click-to-filter), 4 charts,
 one combined deals table. From prompt `prompts/071226_sales_trojan_horse_tab.txt`.
 
