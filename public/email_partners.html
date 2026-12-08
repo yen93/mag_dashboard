@@ -351,6 +351,37 @@
       if (p === 'all') return true;
       return p === 'tailor' ? !!d.isTailor : !d.isTailor;
     }
+    // Partner-aware wording for the ⓘ tooltips, so each reflects the active Partner toggle.
+    function partnerScope() {
+      var p = selPartner();
+      if (p === 'tailor') return {
+        deals: 'The Tailor', dealsCap: 'The Tailor', every: 'Tailor',
+        src: 'The Tailor', assetTo: 'The Tailor'
+      };
+      if (p === 'bureau') return {
+        deals: 'speaker-bureau', dealsCap: 'Speaker-bureau', every: 'bureau',
+        src: 'Speaker Bureau', assetTo: 'the Speaker Bureaus'
+      };
+      return {
+        deals: 'bureau + Tailor', dealsCap: 'Bureau + Tailor', every: 'bureau + Tailor',
+        src: 'bureau + Tailor', assetTo: 'the Speaker Bureaus and The Tailor'
+      };
+    }
+    // Re-point the two table-heading ⓘ tooltips at the active partner (they're static
+    // data-info spans, so fillHeadInfo won't refresh them — set their innerHTML directly).
+    function updateHeadTooltips() {
+      var s = partnerScope();
+      var ci = document.querySelector('#campaignsHeading .head-info');
+      if (ci) ci.innerHTML = infoTip(
+        'The planned partner-outreach campaign calendar — one row per monthly asset sent to ' + s.assetTo +
+        ', with its target send date and material type. Filtered by the Partner toggle and the selected period.',
+        'Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase');
+      var di = document.querySelector('#indirectDealsHeading .head-info');
+      if (di) di.innerHTML = infoTip(
+        'Every ' + s.every + ' deal from ActiveCampaign, one per row. Sort, search and filter. The total at the ' +
+        'right is the ActiveCampaign deal value of every row currently shown, any status.',
+        'ActiveCampaign (' + s.src + ' deals)');
+    }
 
     function money(n) { return (n == null || isNaN(n)) ? '—' : '$' + Math.round(n).toLocaleString('en-AU'); }
     function num(n)   { return (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('en-AU'); }
@@ -532,13 +563,14 @@
       var se = sub('enquiries', num),
           sb = sub('bookings', num), sr = sub('wonRev', money);
 
+      var s = partnerScope();
       grid.innerHTML = [
         kpiCard('Enquiries', num(cur.enquiries), se.html, se.cls,
-          infoTip('Every bureau + The Tailor deal created this period, any status.', 'ActiveCampaign (indirect deals)')),
+          infoTip('All ' + s.deals + ' deals created this period, any status.', 'ActiveCampaign (' + s.src + ' deals)')),
         kpiCard('Bookings', num(cur.bookings), sb.html, sb.cls,
-          infoTip('Bureau + Tailor deals won this period (a booking = a won deal).', 'ActiveCampaign (indirect deals, won)')),
+          infoTip(s.dealsCap + ' deals won this period (a booking = a won deal).', 'ActiveCampaign (' + s.src + ' deals, won)')),
         kpiCard('Won revenue', money(cur.wonRev), sr.html, sr.cls,
-          infoTip('Total fee from the won bureau/Tailor deals — the Xero fee where invoiced, otherwise the deal value.', 'ActiveCampaign deal value / Xero fee where invoiced')),
+          infoTip('Total fee from the won ' + s.deals + ' deals — the Xero fee where invoiced, otherwise the deal value.', 'ActiveCampaign deal value / Xero fee where invoiced')),
       ].join('');
     }
 
@@ -770,6 +802,7 @@
     }
 
     function renderAll() {
+      updateHeadTooltips();   // keep the table-head ⓘ wording in step with the Partner toggle
       renderKpiRow();
       renderCharts();
       renderCampaignsTable();

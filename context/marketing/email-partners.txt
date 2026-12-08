@@ -55,6 +55,11 @@
   • **Tooltips (DESIGN §6):** exactly one ⓘ per widget — 3 KPI `infoTip`s, one `head-info` per chart, one
     on the Outreach Campaigns table, one on Indirect Deals. **No `app.js` bump** (pagination/`infoTip`/
     `fillHeadInfo`/`renderSortableTable` already present at the page's `?v=31`).
+  • **Partner-aware tooltips (2026-12-08):** the ⓘ wording now reflects the active Partner toggle via a new
+    `partnerScope()` helper (bureau / tailor / all → noun phrasing). The 3 KPI `infoTip`s are rebuilt in
+    `renderKpiRow`; the Outreach Campaigns + Indirect Deals `head-info` ⓘ are repointed each `renderAll` by
+    new `updateHeadTooltips()` (sets their innerHTML directly — `fillHeadInfo` skips already-filled spans so it
+    can't refresh them). Chart heads stay static (already per-partner). Frontend-only; needs a redeploy.
   • The partner toggle is a standalone pill bar (`.ct-bar`/`.ct`, copied from edm.html) on its own row
     under the FY controls card, NOT a `.segmented` chip inside it.
   • DEPLOYED 2026-12-08 (Cloud Build ca9978c0). GOTCHA: the deploy command must include
