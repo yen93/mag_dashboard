@@ -69,3 +69,14 @@
   back to the old all-time-rows + period-filter only for an arbitrary custom from/to with no matching
   window (metrics approximate/lifetime there). Verified live: 12m window has summary + 10 in-window
   campaigns (vs 12 lifetime account rows). Needs a Cloud Run redeploy to go live.
+
+  **2026-12-08 (same change, follow-up) — trend now runs to the current month.** The per-window campaign
+  lists only contain BROADCAST campaigns (AC's date-scoped `run_campaign_performance_report` omits
+  ongoing automation/drip emails — their event date predates the window — so the trend stopped at the
+  last broadcast, e.g. October). `currentEdmMonths()` now SUPPLEMENTS the window list with any all-time
+  account rows (`EDM.rows`) whose `lastSent` falls inside `win.from`..`win.to` and whose `id` isn't
+  already in the window (dedupe by id) — chiefly the `single_automated` KS emails (gift delivery/closing
+  email/Prism of Growth, Nov–Dec). Supplemented rows carry LIFETIME metrics (AC has no per-window figure
+  for them — best available). Net: FY27/12m now plot Jul→Dec instead of Jul→Oct. The `all` window already
+  equals `EDM.rows` so nothing is double-counted; the arbitrary-custom-range fallback is unchanged.
+  Needs a Cloud Run redeploy to go live.

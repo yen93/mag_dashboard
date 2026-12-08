@@ -691,9 +691,14 @@
     // the campaigns sent that month. Reads the precomputed per-window campaign list from
     // GET /api/marketing/edm (campaignWindows — each FY + 30d/90d/12m/all, with AC's own
     // date-scoped metrics), the SAME source the EDM tab uses, and buckets it by each campaign's
-    // last-send month. Falls back to the 12 all-time account rows (campaigns.rows) ONLY when no
-    // precomputed window matches — e.g. an arbitrary custom from/to — in which case the
-    // automated-campaign metrics are LIFETIME (approximate), not window-scoped.
+    // last-send month. It then SUPPLEMENTS that list with any all-time account rows that fall
+    // inside the window's date range but AC's date-scoped report left out — chiefly the ongoing
+    // automation/drip emails (type single_automated), whose "event date" sits before the window
+    // even though they keep sending. Without this the trend stops at the last BROADCAST send
+    // (e.g. October) and ignores later automation sends; with it the line runs to the latest send
+    // month. Supplemented rows carry LIFETIME metrics (AC gives no per-window figure for them) —
+    // the best available. Falls back to the all-time rows + a self-applied period filter only when
+    // no precomputed window matches (an arbitrary custom from/to).
     var EDM = { rows: [], campaignWindows: {}, loaded: false };
     var C_OPEN = '#3b6ef0', C_CLICK = '#d9663a';
     var _edmTrendChart = null;
@@ -725,18 +730,35 @@
       var win = (key && EDM.campaignWindows && EDM.campaignWindows[key] && EDM.campaignWindows[key].summary)
         ? EDM.campaignWindows[key] : null;
       var fyEnd = (!CUSTOM && key !== 'all') ? fyEndOf(key) : null;
-      // Prefer the precomputed per-window campaign list (window-scoped metrics). When none
-      // matches, fall back to the all-time rows and apply the period filter ourselves.
-      var src = win ? (win.campaigns || []) : (EDM.rows || []);
       var by = {};   // month -> { sends, uOpens, uClicks }
-      src.forEach(function (c) {
-        var d = c && c.lastSent;
-        if (!d) return;
+      function add(c) {
+        var d = c && c.lastSent; if (!d) return;
         var ym = String(d).slice(0, 7);
-        if (!win && (CUSTOM ? !monthInRange(ym) : (fyEnd != null && fyEndForMonth(ym) !== fyEnd))) return;
         var o = by[ym] || (by[ym] = { sends: 0, uOpens: 0, uClicks: 0 });
         o.sends += c.sends || 0; o.uOpens += c.uOpens || 0; o.uClicks += c.uClicks || 0;
-      });
+      }
+      if (win) {
+        // 1) the precomputed per-window list (window-scoped metrics) — broadcast campaigns.
+        var seen = {};
+        (win.campaigns || []).forEach(function (c) { if (c && c.id != null) seen[c.id] = 1; add(c); });
+        // 2) supplement with all-time rows inside the window's date range that the windowed
+        //    report omitted (ongoing automation emails), so the trend reaches the latest send.
+        var wf = win.from || '', wt = win.to || '';
+        (EDM.rows || []).forEach(function (c) {
+          if (!c || (c.id != null && seen[c.id])) return;
+          var d = c.lastSent; if (!d) return;
+          if ((wf && d < wf) || (wt && d > wt)) return;
+          add(c);
+        });
+      } else {
+        // No precomputed window (arbitrary custom range) — filter the all-time rows ourselves.
+        (EDM.rows || []).forEach(function (c) {
+          var d = c && c.lastSent; if (!d) return;
+          var ym = String(d).slice(0, 7);
+          if (CUSTOM ? !monthInRange(ym) : (fyEnd != null && fyEndForMonth(ym) !== fyEnd)) return;
+          add(c);
+        });
+      }
       return Object.keys(by).sort().map(function (k) {
         var o = by[k];
         return {

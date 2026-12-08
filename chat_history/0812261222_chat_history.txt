@@ -1,0 +1,87 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-08
+Session: Answered (read-only /q) whether the "GA4 Website Traffic & AI Tool Visits"
+chart on website_search.html can show month-to-month data, then BUILT it: new
+per-month Supabase table, edge-fn change + backfill, server route field, and a
+"Monthly" chart mode. Needs a manual Cloud Run redeploy for the server + frontend.
+================================================================================
+
+NOTE ON REDACTIONS: none. No secret, token or connection string was pasted into
+this chat.
+
+--------------------------------------------------------------------------------
+USER:
+/q re website_search.html "GA4 Website Traffic & AI Tool Visits" can we display
+month-month data?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. Read context/marketing/website-search.txt and the chart
+code in public/website_search.html (card at ~line 678, modes "By financial year"
+and "AI sources breakdown" only). Queried Supabase: public.ga4_website_traffic_
+snapshots has only fy_end/fy_label/snapshot_date/website_sessions/ai_tool_visits/
+ai_sources_breakdown — one cumulative FY row per weekly snapshot, no month column.
+Read the ga4-website-traffic-sync edge fn: it already queries GA4 with a yearMonth
+dimension but rolls everything up to FY before writing. Answer: not possible from
+the stored data today, but feasible because the sync already pulls monthly data.
+Outlined the build (monthly table, sync tweak, server field, frontend toggle).
+
+--------------------------------------------------------------------------------
+USER:
+build it
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Confirmed the cron job (jobid 34, weekly, POST ?sync=1 with no auth header) so the
+fn must stay verify_jwt=false; no Supabase CLI on the machine, so deployed via the
+Supabase MCP. Local source was slightly ahead of the deployed v5 (it already reads
+ai_source_patterns with a regex fallback).
+
+Built:
+ 1. Migration supabase/migrations/20261208130000_create_ga4_website_traffic_
+    monthly.sql — table public.ga4_website_traffic_monthly (PK year_month 'YYYYMM')
+    + upsert-only RPC reload_ga4_website_traffic_monthly. Applied via MCP.
+ 2. supabase/functions/ga4-website-traffic-sync/index.ts — keeps per-month rows
+    during aggregation and writes them in a NON-FATAL second upsert after the FY
+    snapshot write; summary gains months_built / months_upserted. Deployed as v6
+    with verify_jwt:false.
+ 3. Triggered ?sync=1 once: ok, 45 months written (Apr 2023 -> Dec 2026); FY totals
+    unchanged. Verified monthly sums reconcile exactly with FY snapshots.
+ 4. server/metrics/marketing-website-search.js — new TRAFFIC_MONTHLY_SQL, returned
+    as trafficByMonth (also in the unconfigured fallback payload).
+ 5. public/website_search.html — third toggle "Monthly"; helpers trafficMonths()
+    and fmtMonthLabel(); a mode==='monthly' branch in renderTrafficGraph (bars for
+    sessions + line for AI visits, honours the FY toggle, empty-state note until
+    the new route is deployed).
+ 6. node --check on the server module and a JS parse of both inline script blocks:
+    no errors.
+ 7. Updated context/marketing/website-search.txt and wrote memory note
+    ga4-traffic-monthly-view.md (+ MEMORY.md index line).
+Noted that the deployed AI numbers are unchanged (that run still used the fallback
+regex) and that the server + frontend need a manual Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/cm (compose a one-line git commit command)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+git status showed a clean working tree; the work was already committed as HEAD
+5b514e1 ("feat(marketing,website): add GA4 monthly website-traffic table plus sync
+and page wiring; ..."). Reported there was nothing to commit and gave no command.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat to chat_history/0812261222_chat_history.txt; updated as_built.txt
+(Last updated line, new DATA STORES entry for ga4_website_traffic_monthly, and the
+ga4-website-traffic-sync automation entry now noting v6 deployed + monthly upsert);
+CLAUDE.md left alone (no always-apply rule or new page); .gitignore left alone
+(already covers secrets). No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================
