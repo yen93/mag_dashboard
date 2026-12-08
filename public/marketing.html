@@ -688,23 +688,52 @@
     // ----- Charts -----
 
     // "EDM engagement trend" — LIVE monthly email open rate + click rate, send-weighted across
-    // every campaign sent that month, from GET /api/marketing/edm (campaigns.rows — the SAME
-    // all-campaigns performance report the EDM tab uses). Bucketed by each campaign's last-send
-    // month, filtered to the selected FY (or the custom date range, month-level).
-    var EDM = { rows: [], loaded: false };
+    // the campaigns sent that month. Reads the precomputed per-window campaign list from
+    // GET /api/marketing/edm (campaignWindows — each FY + 30d/90d/12m/all, with AC's own
+    // date-scoped metrics), the SAME source the EDM tab uses, and buckets it by each campaign's
+    // last-send month. Falls back to the 12 all-time account rows (campaigns.rows) ONLY when no
+    // precomputed window matches — e.g. an arbitrary custom from/to — in which case the
+    // automated-campaign metrics are LIFETIME (approximate), not window-scoped.
+    var EDM = { rows: [], campaignWindows: {}, loaded: false };
     var C_OPEN = '#3b6ef0', C_CLICK = '#d9663a';
     var _edmTrendChart = null;
     // AU financial-year END year for a 'YYYY-MM' month (Jul→next year).
     function fyEndForMonth(ym) { var p = String(ym).split('-'); return +p[0] + (+p[1] >= 7 ? 1 : 0); }
+    // Resolve the active EDM window key the SAME way edm.html does: the FY key when the FY
+    // toggle drives the view, else the custom quick-range (30d/90d/12m) or a from/to that
+    // matches a precomputed window; null for an arbitrary custom range (→ fallback).
+    function edmWindowKey() {
+      if (CUSTOM) {
+        var quick = document.querySelector('#drQuick button.active');
+        if (quick) {
+          var days = quick.getAttribute('data-days');
+          if (days === '30') return '30d';
+          if (days === '90') return '90d';
+          if (days === '365') return '12m';
+        }
+        var r = getDateRange(), cw = EDM.campaignWindows || {};
+        var near = function (a, b) { return !!a && !!b && Math.abs(new Date(a) - new Date(b)) <= 864e5; };
+        for (var wk in cw) {
+          if (cw[wk] && cw[wk].summary && cw[wk].from && near(r.from, cw[wk].from) && near(r.to, cw[wk].to)) return wk;
+        }
+        return null;
+      }
+      return selFyKey();   // 'all', 'fy22'..'fy27'
+    }
     function currentEdmMonths() {
-      var key = selFyKey();
-      var fyEnd = key === 'all' ? null : fyEndOf(key);
+      var key = edmWindowKey();
+      var win = (key && EDM.campaignWindows && EDM.campaignWindows[key] && EDM.campaignWindows[key].summary)
+        ? EDM.campaignWindows[key] : null;
+      var fyEnd = (!CUSTOM && key !== 'all') ? fyEndOf(key) : null;
+      // Prefer the precomputed per-window campaign list (window-scoped metrics). When none
+      // matches, fall back to the all-time rows and apply the period filter ourselves.
+      var src = win ? (win.campaigns || []) : (EDM.rows || []);
       var by = {};   // month -> { sends, uOpens, uClicks }
-      (EDM.rows || []).forEach(function (c) {
+      src.forEach(function (c) {
         var d = c && c.lastSent;
         if (!d) return;
         var ym = String(d).slice(0, 7);
-        if (CUSTOM ? !monthInRange(ym) : (fyEnd != null && fyEndForMonth(ym) !== fyEnd)) return;
+        if (!win && (CUSTOM ? !monthInRange(ym) : (fyEnd != null && fyEndForMonth(ym) !== fyEnd))) return;
         var o = by[ym] || (by[ym] = { sends: 0, uOpens: 0, uClicks: 0 });
         o.sends += c.sends || 0; o.uOpens += c.uOpens || 0; o.uClicks += c.uClicks || 0;
       });
@@ -1025,7 +1054,9 @@
     }
     function loadEdm() {
       fetchJSON('/api/marketing/edm').then(function (d) {
-        EDM.rows = (d && d.campaigns && d.campaigns.rows) || []; EDM.loaded = true;
+        EDM.rows = (d && d.campaigns && d.campaigns.rows) || [];
+        EDM.campaignWindows = (d && d.campaignWindows) || {};
+        EDM.loaded = true;
         try { renderEdmTrendChart(); } catch (e) { console.error('edm trend chart', e); }
       }).catch(function (e) { EDM.loaded = true; console.error('edm', e); try { renderEdmTrendChart(); } catch (x) {} });
     }

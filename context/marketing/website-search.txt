@@ -26,3 +26,23 @@
   older retained contacts** (card subs note "(current FY)") — the **TOTAL is accurate for every FY**. Validated
   per-FY (AC-matched): FY22 11 · FY23 8 · FY24 17 · FY25 33 · FY26 26 · FY27 **102** (organic 4 · cpc 6). Server +
   frontend + the route/module → needs a **Cloud Run redeploy**; **no new secrets** (server only SELECTs).
+
+  **GA4 Website Traffic & AI Tool Visits — "Monthly" view (added 2026-12-08):** the traffic
+  chart's `#wsChartModeSeg` toggle gained a third mode **"Monthly"** (order: By financial year ·
+  Monthly · AI sources breakdown). It plots a month-by-month dual-axis combo (Website-sessions
+  bars on the left axis + Visits-from-AI-tools line on the right), honouring the `#fySeg` FY
+  toggle (`all` → every month since GA4 go-live **Apr 2023**; an FY key → just that FY's months).
+  Data source = **new table `public.ga4_website_traffic_monthly`** (natural key `year_month`
+  'YYYYMM'; cols `month_start / fy_end / fy_label / website_sessions / ai_tool_visits /
+  ai_sources_breakdown`), UPSERT-only via RPC `reload_ga4_website_traffic_monthly` — migration
+  `20261208130000_create_ga4_website_traffic_monthly.sql`. It is filled by the SAME edge fn
+  **`ga4-website-traffic-sync`** (now v6, `verify_jwt:false`), which already pulls GA4 per
+  `yearMonth`: it keeps the per-month rows (no FY roll-up) and writes them in a **NON-FATAL**
+  second upsert after the FY snapshot write (a monthly failure is logged, never blocks the
+  primary `ga4_website_traffic_snapshots` write). Monthly sums reconcile exactly with the per-FY
+  snapshot totals (FY23 8282 · FY24 38190 · FY25 49870 · FY26 56742 · FY27 YTD). Server: new
+  `TRAFFIC_MONTHLY_SQL` in `marketing-website-search.js` → returned as **`trafficByMonth`** on
+  `/api/marketing/website-search`. Frontend helpers `trafficMonths(fyKey)` + `fmtMonthLabel`,
+  and the `mode==='monthly'` branch in `renderTrafficGraph` (empty-state `#wsMonthlyMsg` note
+  until the route ships + sync runs). Table + edge fn + backfill (45 months) all DONE live;
+  server + frontend → needs a **Cloud Run redeploy**.

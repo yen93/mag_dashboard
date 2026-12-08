@@ -6,15 +6,22 @@
 // and UPSERTS one row per `(fy_end, snapshot_date)` into
 // `public.ga4_website_traffic_snapshots` via `public.reload_ga4_website_traffic_snapshots`.
 //
+// It ALSO writes the per-MONTH series (the same GA4 rows before they are rolled up to FY)
+// into `public.ga4_website_traffic_monthly` via `public.reload_ga4_website_traffic_monthly`
+// (one row per calendar month, natural key = `year_month` 'YYYYMM'). This feeds the
+// "Monthly" view of the GA4 Website Traffic & AI Tool Visits chart. The monthly upsert is
+// non-fatal: a failure there is logged but never blocks the primary FY snapshot write.
+//
 // UPSERT-ONLY / NEVER TRUNCATE:
 //   Each weekly run inserts a fresh set of `(fy_end, snapshot_date)` rows for
-//   today's date (or updates today's rows if re-run on the same day). Prior
-//   snapshots are never truncated or deleted.
+//   today's date (or updates today's rows if re-run on the same day), and UPSERTs
+//   every month in `ga4_website_traffic_monthly` in place. Prior snapshots and
+//   months are never truncated or deleted.
 //
 // Invoke: ?dry=1 (preview, no write) · ?sync=1 (write inline) · bare (background 202).
 // Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (auto), GA4_PROPERTY_ID,
 //          GA4_SA_JSON_B64, plus optional GMAIL_USER / GMAIL_APP_PASSWORD / ALERT_EMAIL.
-// Deploy: supabase functions deploy ga4-website-traffic-sync --no-verify-jwt
+// Deploy: Supabase MCP deploy_edge_function, verify_jwt:false (cron POSTs with no auth header).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
@@ -163,6 +170,16 @@ type SnapshotRow = {
   ai_sources_breakdown: Record<string, number>;
 };
 
+type MonthlyRow = {
+  year_month: string;      // 'YYYYMM'
+  month_start: string;     // 'YYYY-MM-01'
+  fy_end: number;
+  fy_label: string;
+  website_sessions: number;
+  ai_tool_visits: number;
+  ai_sources_breakdown: Record<string, number>;
+};
+
 type Summary = {
   fn: string;
   snapshot_date: string;
@@ -170,6 +187,8 @@ type Summary = {
   ai_matcher: string;
   rows_built: number;
   upserted_rows: number;
+  months_built: number;
+  months_upserted: number;
   per_fy: Record<string, { website_sessions: number; ai_tool_visits: number; ai_sources: Record<string, number> }>;
   dry: boolean;
   duration_ms: number;
@@ -218,6 +237,8 @@ async function run(dry: boolean): Promise<Summary> {
     ai_matcher: "",
     rows_built: 0,
     upserted_rows: 0,
+    months_built: 0,
+    months_upserted: 0,
     per_fy: {},
     dry,
     duration_ms: 0,
@@ -287,16 +308,37 @@ async function run(dry: boolean): Promise<Summary> {
 
     for (let fy = MIN_FY_END; fy <= maxFyEnd; fy++) ensureFy(fy);
 
-    // 1. Populate total website_sessions per FY
+    // Per-MONTH accumulator (keyed by 'YYYYMM'), built from the same GA4 rows before
+    // they are rolled up to FY. Months are created lazily, only for valid in-range ym.
+    const byMonth = new Map<string, MonthlyRow>();
+    const ensureMonth = (ym: string, fyEnd: number): MonthlyRow => {
+      let row = byMonth.get(ym);
+      if (!row) {
+        row = {
+          year_month: ym,
+          month_start: `${ym.slice(0, 4)}-${ym.slice(4, 6)}-01`,
+          fy_end: fyEnd,
+          fy_label: "FY" + String(fyEnd - 2000).padStart(2, "0"),
+          website_sessions: 0,
+          ai_tool_visits: 0,
+          ai_sources_breakdown: {},
+        };
+        byMonth.set(ym, row);
+      }
+      return row;
+    };
+
+    // 1. Populate total website_sessions per FY + per month
     for (const r of (totalsReport.rows ?? [])) {
       const ym = r.dimensionValues?.[0]?.value ?? "";
       const fyEnd = fyEndFromYearMonth(ym);
       if (!fyEnd || fyEnd < MIN_FY_END) continue;
       const s = parseInt(r.metricValues?.[0]?.value ?? "0", 10) || 0;
       ensureFy(fyEnd).website_sessions += s;
+      ensureMonth(ym, fyEnd).website_sessions += s;
     }
 
-    // 2. Populate ai_tool_visits + per-source breakdown per FY
+    // 2. Populate ai_tool_visits + per-source breakdown per FY + per month
     for (const r of (sourcesReport.rows ?? [])) {
       const ym = r.dimensionValues?.[0]?.value ?? "";
       const src = (r.dimensionValues?.[1]?.value ?? "").trim().toLowerCase();
@@ -308,6 +350,9 @@ async function run(dry: boolean): Promise<Summary> {
       const rec = ensureFy(fyEnd);
       rec.ai_tool_visits += s;
       rec.ai_sources_breakdown[src] = (rec.ai_sources_breakdown[src] ?? 0) + s;
+      const mrec = ensureMonth(ym, fyEnd);
+      mrec.ai_tool_visits += s;
+      mrec.ai_sources_breakdown[src] = (mrec.ai_sources_breakdown[src] ?? 0) + s;
     }
 
     const rows = [...byFy.values()].sort((a, b) => a.fy_end - b.fy_end);
@@ -316,7 +361,10 @@ async function run(dry: boolean): Promise<Summary> {
       throw new Error("GA4 returned 0 total website sessions — refusing to write empty snapshot");
     }
 
+    const monthlyRows = [...byMonth.values()].sort((a, b) => a.year_month.localeCompare(b.year_month));
+
     summary.rows_built = rows.length;
+    summary.months_built = monthlyRows.length;
     for (const r of rows) {
       summary.per_fy[r.fy_label] = {
         website_sessions: r.website_sessions,
@@ -335,6 +383,24 @@ async function run(dry: boolean): Promise<Summary> {
     const { data, error } = await db.rpc("reload_ga4_website_traffic_snapshots", { _rows: rows });
     if (error) throw new Error(`reload_ga4_website_traffic_snapshots failed: ${error.message}`);
     summary.upserted_rows = typeof data === "number" ? data : rows.length;
+
+    // Monthly series — NON-FATAL: a failure here is logged but must never block or fail the
+    // primary FY snapshot write above (which has already succeeded by this point).
+    if (monthlyRows.length > 0) {
+      try {
+        const { data: mdata, error: merror } = await db.rpc(
+          "reload_ga4_website_traffic_monthly",
+          { _rows: monthlyRows },
+        );
+        if (merror) throw new Error(merror.message);
+        summary.months_upserted = typeof mdata === "number" ? mdata : monthlyRows.length;
+      } catch (mErr) {
+        console.error(
+          "[ga4-website-traffic-sync] monthly upsert failed (FY snapshot still written):",
+          mErr instanceof Error ? mErr.message : String(mErr),
+        );
+      }
+    }
 
     summary.ok = true;
     summary.duration_ms = Date.now() - started;

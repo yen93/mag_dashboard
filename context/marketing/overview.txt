@@ -56,3 +56,16 @@
   The card's revenue delta (monthly series, already partner-free) is unchanged. Chart source (CHRES /
   channel-results) and card source (MROI / `/api/marketing/roi` `marketingRevenueParts`) stay each
   widget's own; the toggle only hides/nets Bureau+Tailor. Needs a Cloud Run redeploy to go live.
+
+  **2026-12-08 — EDM engagement trend fixed for windowed views (marketing.html frontend only, no
+  app.js bump, no server change).** The trend was bucketing the 12 ALL-TIME account rows
+  (`campaigns.rows`) by last-send month — but those include automated campaigns whose
+  `sends/uOpens/uClicks` are LIFETIME totals, and that list is NOT the set actually sent in a custom
+  window (e.g. the 12m quick range showed the wrong campaigns with inflated sends). Now it consumes
+  the precomputed `campaignWindows` JSONB (each FY + 30d/90d/12m/all, with AC's own date-scoped
+  metrics) the SAME way `edm.html` does: `loadEdm` stores `EDM.campaignWindows`; new `edmWindowKey()`
+  resolves FY key (non-custom) or the active quick-range (30d/90d/12m) / a from-to that matches a
+  window (custom); `currentEdmMonths()` buckets THAT window's `campaigns` by last-send month. Falls
+  back to the old all-time-rows + period-filter only for an arbitrary custom from/to with no matching
+  window (metrics approximate/lifetime there). Verified live: 12m window has summary + 10 in-window
+  campaigns (vs 12 lifetime account rows). Needs a Cloud Run redeploy to go live.

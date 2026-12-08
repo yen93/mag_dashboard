@@ -20,6 +20,9 @@
 //    Latest weekly snapshot per Australian FY from
 //    public.ga4_website_traffic_snapshots (filled weekly by the
 //    ga4-website-traffic-sync edge function via the GA4 Data API runReport).
+//    The same sync also fills public.ga4_website_traffic_monthly (one row per
+//    calendar month) → returned as `trafficByMonth` for the traffic chart's
+//    "Monthly" view. Monthly sums reconcile with the per-FY snapshot totals.
 //
 // 4. New Google reviews:
 //    Per-FY count and average star rating from public.google_reviews (by
@@ -97,6 +100,21 @@ const TRAFFIC_SNAPSHOT_SQL = `
     ai_sources_breakdown                         AS "aiSources"
   FROM public.ga4_website_traffic_snapshots
   ORDER BY fy_end, snapshot_date DESC`;
+
+// Per-MONTH website sessions + AI-tool visits (the "Monthly" view of the traffic chart).
+// One row per calendar month from public.ga4_website_traffic_monthly (same GA4 pull as the
+// FY snapshot, before FY roll-up). Starts Apr 2023 (GA4 go-live); sums reconcile per FY.
+const TRAFFIC_MONTHLY_SQL = `
+  SELECT
+    year_month                                   AS "yearMonth",
+    to_char(month_start, 'YYYY-MM')              AS "month",
+    fy_end                                       AS "fyEnd",
+    'FY' || lpad((fy_end - 2000)::text, 2, '0')  AS fy,
+    website_sessions                             AS sessions,
+    ai_tool_visits                               AS "aiVisits",
+    ai_sources_breakdown                         AS "aiSources"
+  FROM public.ga4_website_traffic_monthly
+  ORDER BY year_month`;
 
 // Google reviews count + average star rating per AU FY.
 const REVIEWS_SQL = `
@@ -271,11 +289,12 @@ export async function getWebsiteSearch(opts = {}) {
       clickToCall: { channels: C2C_CHANNELS.slice(), byMonth: [], byFy: {}, total: { total: 0, channels: {} } },
       enqByMonth: [],
       reviewsByMonth: [],
+      trafficByMonth: [],
       meta: { status: 'pending', source: SRC, note: 'Supabase not configured.' },
     };
   }
   const n = (v) => Number(v) || 0;
-  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth] = await Promise.all([
+  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows] = await Promise.all([
     q(MATCHED_SQL),
     q(ORGANIC_ALL_SQL),
     q(TRAFFIC_SNAPSHOT_SQL).catch(() => []), // graceful fallback if migration not yet applied
@@ -283,8 +302,14 @@ export async function getWebsiteSearch(opts = {}) {
     q(CLICK_TO_CALL_SQL).catch(() => []),    // graceful fallback until ga4-click-to-call-sync has run
     q(MATCHED_MONTH_SQL).catch(() => []),    // monthly enquiries for the Compare-toggle windowing
     q(REVIEWS_MONTH_SQL).catch(() => []),    // monthly reviews for the Compare-toggle windowing
+    q(TRAFFIC_MONTHLY_SQL).catch(() => []),  // monthly website sessions + AI visits (traffic chart "Monthly" view)
   ]);
   const clickToCall = buildClickToCall(clickRows);
+  const trafficByMonth = trafficMonthRows.map((r) => ({
+    yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
+    sessions: n(r.sessions), aiVisits: n(r.aiVisits),
+    aiSources: r.aiSources || {},
+  }));
   const enqByMonth = matchedMonth.map((r) => ({
     month: r.month, fyEnd: n(r.fyEnd),
     total: n(r.total), organic: n(r.organic), cpc: n(r.cpc),
@@ -353,5 +378,5 @@ export async function getWebsiteSearch(opts = {}) {
 
   const range = (from || to) ? await rangeRollup(from, to) : null;
 
-  return { byFy, total, clickToCall, enqByMonth, reviewsByMonth, range, meta: { status: 'live', source: SRC, note: null } };
+  return { byFy, total, clickToCall, enqByMonth, reviewsByMonth, trafficByMonth, range, meta: { status: 'live', source: SRC, note: null } };
 }
