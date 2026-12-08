@@ -68,6 +68,23 @@
       box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--mkt-accent) 60%, transparent);
     }
 
+    /* ---- Partner page-toggle (pill bar, mirrors edm.html's "by type" toggle) ---- */
+    .ct-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin: 0 0 16px;
+    }
+    .ct-bar .ct {
+      appearance: none; cursor: pointer; font: inherit; font-weight: 600; font-size: 13.5px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+      border-radius: 999px; padding: 8px 16px;
+      transition: color .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .ct-bar .ct:hover { color: var(--text); border-color: color-mix(in srgb, var(--mkt-accent) 45%, var(--border)); }
+    .ct-bar .ct.active {
+      background: linear-gradient(135deg, var(--mkt-accent), var(--mkt-accent-2)); color: #fff;
+      border-color: transparent; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--mkt-accent) 65%, transparent);
+    }
+
     /* Top KPI cards */
     .ep-kpi-grid {
       display: grid;
@@ -208,12 +225,6 @@
       <!-- Controls bar (same per-FY top toggle filter as marketing.html) -->
       <div class="card" style="margin-bottom:16px">
         <div class="mkt-controls">
-          <span class="ctl-label">Partner</span>
-          <div class="segmented" id="partnerSeg">
-            <button data-partner="bureau">Speaker Bureau</button>
-            <button data-partner="tailor">The Tailor</button>
-            <button class="active" data-partner="all">All</button>
-          </div>
           <span class="ctl-label">Financial year</span>
           <div class="segmented" id="fySeg">
             <button data-fy="all">All years</button>
@@ -237,6 +248,13 @@
           <div class="spacer" style="flex:1"></div>
           <span class="muted" id="fyNote" style="font-size:13px">Loading…</span>
         </div>
+      </div>
+
+      <!-- Partner page-toggle (pill bar, mirrors edm.html) — filters the whole page -->
+      <div class="ct-bar" id="partnerSeg" role="tablist" aria-label="Partner">
+        <button class="ct" data-partner="bureau" role="tab">Speaker Bureau</button>
+        <button class="ct" data-partner="tailor" role="tab">The Tailor</button>
+        <button class="ct active" data-partner="all" role="tab">All</button>
       </div>
 
       <!-- Top KPI cards (Enquiries / Bookings / Won revenue) -->
