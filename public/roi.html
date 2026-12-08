@@ -388,7 +388,7 @@
       'Net ROI': { desc: 'Return on spend minus 1, shown as a %. +74% = $1.74 back for every $1.', source: 'Calculated — return on spend − 1' },
       'Inbound bookings': { desc: 'Enquiries that turned into won deals this period, across all sources.', source: 'ActiveCampaign deals + GA4/Ads leads (Leads & Bookings)' },
       'Cost per client (CAC)': { desc: 'What we spent on marketing to win each client (spend ÷ clients won).', source: 'Calculated — marketing spend ÷ clients won' },
-      'Avg revenue / client': { desc: 'Average revenue per client won (marketing revenue ÷ clients won).', source: 'Calculated — marketing revenue ÷ clients won' }
+      'Avg revenue / client': { desc: 'Average revenue per inbound booking (marketing revenue ÷ inbound bookings).', source: 'Calculated — marketing revenue ÷ inbound bookings' }
     };
     // Inbound bookings = won enquiries across all sources — the SAME rows as marketing.html's
     // "Inbound bookings" card and leads_bookings.html (GET /api/marketing/leads-by-source).
@@ -832,8 +832,8 @@
       var cacP   = (cur.hasSpend && cur.dealsWon)
         ? ratioWindowPair(byMonth, byMonth, function (m) { return m.spend; }, pipeMonths, function (m) { return m.won; })
         : null;
-      var avgP   = (cur.marketingRevenue != null && cur.dealsWon)
-        ? ratioWindowPair(byMonth, byMonth, function (m) { return m.marketingRevenue; }, pipeMonths, function (m) { return m.won; })
+      var avgP   = (cur.marketingRevenue != null && BK.loaded)
+        ? ratioWindowPair(byMonth, byMonth, function (m) { return m.marketingRevenue; }, BK.byMonth, function (m) { return m.total; })
         : null;
 
       var chips = [
@@ -918,9 +918,11 @@
         'Marketing accounts only (Advertising, Website, Software, Printing, WrkPod), ex-GST';
       // Net ROI % = (return on spend − 1) × 100 (e.g. 1.23× → +23%).
       var netRoi = roi != null ? Math.round((roi - 1) * 100) : null;
-      // Per-client economics — CAC uses marketing spend (unchanged); avg revenue uses MARKETING revenue.
+      // Per-client economics — CAC uses marketing spend (unchanged); avg revenue is the
+      // MARKETING revenue card ÷ the Inbound bookings card (null until bookings have loaded).
       var cac = (row.hasSpend && spend != null && row.dealsWon) ? spend / row.dealsWon : null;
-      var avgRev = (mRev != null && row.dealsWon) ? mRev / row.dealsWon : null;
+      var bkCount = inboundBookings();
+      var avgRev = (mRev != null && bkCount) ? mRev / bkCount : null;
 
       renderKpis('kpis', [
         { label: 'Marketing revenue',
@@ -946,7 +948,7 @@
           sub: cac != null ? 'Marketing spend ÷ clients won' : null },
         { label: 'Avg revenue / client',
           metric: { value: avgRev, unit: 'currency' },
-          sub: avgRev != null ? 'Marketing revenue ÷ clients won' : null },
+          sub: avgRev != null ? 'Marketing revenue ÷ inbound bookings' : null },
       ]);
       tuckKpiSubs();   // hide each card's description behind an ⓘ next to its label
       linkBookingsCard();

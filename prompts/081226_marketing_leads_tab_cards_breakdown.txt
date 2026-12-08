@@ -1,0 +1,3 @@
+## main task: update leads_bookings.html#
+- update "Enquiries" card to reflect per bucket values
+- same for "Events Booked" card. see "Inbound bookings" card in roi.html as reference

@@ -47,8 +47,14 @@
   computed **client-side** in `render()` from the `/api/marketing/roi` payload.
   **As of 2026-11-04 the revenue-driven KPI CARDS use MARKETING revenue (`row.marketingRevenue`), NOT
   whole-business revenue:** `roi = marketingRevenue ÷ marketingSpend` (card "Return on spend", so the
-  card now reads ~1–2×, much lower than the table's whole-business `effRoi`), `netRoi = (roi−1)×100`,
-  `avgRev = marketingRevenue ÷ dealsWon`. `cac = marketingSpend ÷ dealsWon` is unchanged (no revenue
+  card now reads ~1–2×, much lower than the table's whole-business `effRoi`), `netRoi = (roi−1)×100`.
+  **`avgRev` CHANGED 2026-12-08: `avgRev = marketingRevenue ÷ inboundBookings()`** (the Marketing revenue
+  card ÷ the Inbound bookings card — leads-by-source won bookings for the selection), **was `÷ dealsWon`**
+  (all-AC won from `BY_FY`). So avg revenue/client now reads HIGHER (fewer, marketing-sourced bookings in
+  the denominator). Null until `BK` (leads-by-source) has loaded; its vs-prior delta denominator likewise
+  switched from `pipelineMonths.won` to `BK.byMonth.total`. NB slight basis mismatch: Marketing revenue
+  includes Exec X but inbound bookings do not — intentional, matches the request ("Marketing revenue card
+  ÷ Inbound bookings"). `cac = marketingSpend ÷ dealsWon` is unchanged (still all-AC won; no revenue
   term). **DELIBERATE DIVERGENCE:** the KPI "Return on spend"/"Avg revenue per client" cards (marketing
   revenue) differ from the "ROI by FY" table's ROI column + the revenue-vs-spend month chart, which
   BOTH still use whole-business `revenue`/`effRoi` — only the cards were switched. "Total company
