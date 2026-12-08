@@ -208,6 +208,16 @@
     /* Affordance on the clickable Marketing revenue card. */
     #kpis .kpi.mr-clickable { cursor: pointer; }
     #kpis .kpi.mr-clickable:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--roi-accent); }
+    /* Channel Summary per-bucket Xero charge breakdown modal. */
+    .ch-bucket { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+    .ch-bucket:last-of-type { margin-bottom: 0; }
+    .ch-bucket.ch-focus { border-color: var(--roi-accent); box-shadow: 0 0 0 1px var(--roi-accent); }
+    .ch-bucket-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-weight: 700; font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .ch-bucket-name { display: inline-flex; align-items: center; gap: 8px; }
+    .ch-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+    .ch-bucket ol.items-list { margin-top: 4px; padding-left: 20px; }
+    .ch-bucket ol.items-list li { font-size: 13px; padding: 4px 0; }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -324,6 +334,20 @@
         <button type="button" class="items-close" aria-label="Close" onclick="closeBookingsBreakdown()">&times;</button>
       </div>
       <div id="bkBody" class="items-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Channel Summary per-bucket Xero charge breakdown pop-up (By type & By account). -->
+  <div class="items-backdrop" id="chBackdrop" onclick="if(event.target===this)closeChannelBreakdown()">
+    <div class="items-modal" role="dialog" aria-modal="true" aria-labelledby="chTitle" style="max-width:500px">
+      <div class="items-modal-head">
+        <div>
+          <h3 id="chTitle">Channel Summary</h3>
+          <div id="chSub" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <button type="button" class="items-close" aria-label="Close" onclick="closeChannelBreakdown()">&times;</button>
+      </div>
+      <div id="chBody" class="items-modal-body"></div>
     </div>
   </div>
 
@@ -557,7 +581,7 @@
     }
     // × and backdrop-click close via inline onclick in the markup; add Escape here.
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeMrBreakdown(); closePipeBreakdown(); closeBookingsBreakdown(); }
+      if (e.key === 'Escape') { closeMrBreakdown(); closePipeBreakdown(); closeBookingsBreakdown(); closeChannelBreakdown(); }
     });
 
     function tuckKpiSubs() {
@@ -1246,9 +1270,13 @@
     // spend (unmapped vendors on the ad accounts roll up as "Uncategorized"); the Platform
     // stack covers only the ad platforms (Google/Bing/Website/LinkedIn/Meta).
     var CHANNEL_MONTHLY = { months: [], type: [], platform: [], account: [] };
+    var CHANNEL_ITEMS = { loaded: false, error: false, items: [] };
     var CHANNEL_DIM = 'type';   // 'type' | 'platform' | 'account'
     var CHANNEL_PALETTE = ['#3b6ef0','#17a673','#f0a63b','#7c5cff','#e2483d','#14b8c4','#9aa4b2','#e879a6'];
     var _channelChart = null;
+    var _channelMonths = [];    // raw 'Mon-YYYY' labels matching the currently rendered bars
+    var _channelDatasets = [];  // rendered chart datasets (for modal bucket colors & totals)
+    var _chModalState = null;   // { monthLabel, focusBucket } while modal is open
 
     // Month label ('Jul-2025') → Australian FY-end year (Jul–Jun, END-year), so the chart
     // can be filtered to the active FY. e.g. Jul-2025..Jun-2026 → 2026.
@@ -1270,10 +1298,24 @@
         .catch(function (err) { console.error('channel-summary', err); });
     }
 
+    function loadChannelItems() {
+      fetchJSON('/api/marketing/channel-items')
+        .then(function (data) {
+          CHANNEL_ITEMS = { loaded: true, error: false, items: (data && data.items) || [] };
+          if (_chModalState) openChannelBreakdown(_chModalState.monthLabel, _chModalState.focusBucket);
+        })
+        .catch(function (err) {
+          console.error('channel-items', err);
+          CHANNEL_ITEMS = { loaded: true, error: true, items: [] };
+          if (_chModalState) openChannelBreakdown(_chModalState.monthLabel, _chModalState.focusBucket);
+        });
+    }
+
     function renderChannelChart() {
       var allMonths = CHANNEL_MONTHLY.months || [];
       var src = CHANNEL_MONTHLY[CHANNEL_DIM] || [];
       var tc = themeColors();
+      var canDrill = CHANNEL_DIM === 'type' || CHANNEL_DIM === 'account';
 
       // Restrict to the active FY's calendar months (1st–last day of each month in that
       // FY); 'all' (or no selection yet) shows every month. Each series is re-indexed to
@@ -1285,6 +1327,7 @@
       } else if (SEL != null && SEL !== 'all') {
         idxs = idxs.filter(function (i) { return channelMonthFyEnd(allMonths[i]) === SEL; });
       }
+      _channelMonths = idxs.map(function (i) { return allMonths[i]; });
       var months = idxs.map(function (i) { return channelSpanLabel(allMonths[i]); });
       // Colour by each series' stable position in src so a given category/platform keeps
       // its colour no matter which FY is selected.
@@ -1293,6 +1336,7 @@
         return { label: s.name, data: data, stack: 'spend',
           backgroundColor: CHANNEL_PALETTE[i % CHANNEL_PALETTE.length], borderRadius: 3, maxBarThickness: 40 };
       }).filter(function (d) { return d.data.some(function (v) { return v; }); });
+      _channelDatasets = datasets;
 
       var cfg = {
         type: 'bar',
@@ -1300,9 +1344,41 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          onHover: function (e, els) {
+            if (e && e.native && e.native.target) {
+              e.native.target.style.cursor = (canDrill && els && els.length) ? 'pointer' : 'default';
+            }
+          },
+          onClick: function (e, els, chart) {
+            if (!canDrill) return;
+            var idx = (els && els.length) ? els[0].index : null;
+            var focusBucket = null;
+            if (chart) {
+              var nearest = chart.getElementsAtEventForMode(e.native || e, 'nearest', { intersect: true }, false);
+              if (nearest && nearest.length) {
+                idx = nearest[0].index;
+                var ds = _channelDatasets[nearest[0].datasetIndex];
+                if (ds) focusBucket = ds.label;
+              } else if (idx == null) {
+                var hit = chart.getElementsAtEventForMode(e.native || e, 'index', { intersect: false }, false);
+                if (hit && hit.length) idx = hit[0].index;
+              }
+            }
+            if (idx != null && _channelMonths[idx]) openChannelBreakdown(_channelMonths[idx], focusBucket);
+          },
           plugins: {
             legend: { display: true, position: 'top', labels: { color: tc.text, usePointStyle: true, boxWidth: 8, padding: 12 } },
-            tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + fmt(ctx.parsed.y, 'currency'); } } },
+            tooltip: { callbacks: {
+              label: function (ctx) {
+                if (!ctx.parsed.y) return null;
+                return ctx.dataset.label + ': ' + fmt(ctx.parsed.y, 'currency');
+              },
+              footer: function (items) {
+                var total = items.reduce(function (s, it) { return s + (it.parsed.y || 0); }, 0);
+                var line = 'Total: ' + fmt(total, 'currency');
+                return canDrill ? line + '\nClick bar for Xero charge breakdown' : line;
+              },
+            } },
           },
           scales: {
             x: { stacked: true, ticks: { color: tc.muted }, grid: { display: false } },
@@ -1313,6 +1389,101 @@
       if (_channelChart) _channelChart.destroy();
       var el = document.getElementById('roiChannelCanvas');
       if (el) _channelChart = new Chart(el.getContext('2d'), cfg);
+    }
+
+    // Click a Channel Summary bar (By type or By account) → per-bucket breakdown of Xero charges
+    // for that month. Preserves the Wages privacy rule (individual wage amounts are hidden).
+    function openChannelBreakdown(monthLabel, focusBucket) {
+      var dim = CHANNEL_DIM;
+      if (dim !== 'type' && dim !== 'account') return;
+      _chModalState = { monthLabel: monthLabel, focusBucket: focusBucket || null };
+      var dimTitle = dim === 'account' ? 'By account' : 'By type';
+      var mIdx = _channelMonths.indexOf(monthLabel);
+      document.getElementById('chTitle').textContent = 'Channel Summary — ' + dimTitle;
+      document.getElementById('chSub').textContent = monthLabel + ' (' + channelSpanLabel(monthLabel) + ') · Xero charges per bucket';
+      var bodyEl = document.getElementById('chBody');
+
+      if (!CHANNEL_ITEMS.loaded) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">Loading Xero charges…</div>';
+      } else if (CHANNEL_ITEMS.error) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">Could not load Xero charges from the server.</div>';
+      } else {
+        // Group this month's Xero charges by the active dimension's bucket name, combining
+        // duplicate vendor entries within the same bucket.
+        var monthItems = (CHANNEL_ITEMS.items || []).filter(function (it) { return it.month === monthLabel; });
+        var byBucket = {};
+        monthItems.forEach(function (it) {
+          var b = dim === 'account' ? it.account : it.type;
+          if (!b) return;
+          if (!byBucket[b]) byBucket[b] = { byVendor: {}, list: [], hasHiddenWages: false };
+          var vName = (it.vendor || 'Unknown vendor').trim();
+          var vKey = vName.toLowerCase();
+          var hidden = it.amount == null;
+          if (hidden) byBucket[b].hasHiddenWages = true;
+          if (!byBucket[b].byVendor[vKey]) {
+            byBucket[b].byVendor[vKey] = { vendor: vName, amount: hidden ? null : 0, hidden: hidden };
+            byBucket[b].list.push(byBucket[b].byVendor[vKey]);
+          }
+          if (!hidden) {
+            if (byBucket[b].byVendor[vKey].amount == null) byBucket[b].byVendor[vKey].amount = 0;
+            byBucket[b].byVendor[vKey].amount += Number(it.amount) || 0;
+          }
+        });
+
+        // Use the chart's datasets order & colors for this month so every non-zero bar segment
+        // appears with its exact color and subtotal, and the grand total matches the bar hover total.
+        var buckets = [];
+        var monthTotal = 0;
+        _channelDatasets.forEach(function (ds) {
+          var val = mIdx >= 0 ? (ds.data[mIdx] || 0) : 0;
+          if (!val) return;
+          monthTotal += val;
+          buckets.push({ name: ds.label, color: ds.backgroundColor, total: val });
+        });
+
+        if (!buckets.length) {
+          bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">No Xero charges recorded for ' + esc(monthLabel) + '.</div>';
+        } else {
+          var html = buckets.map(function (bk) {
+            var grp = byBucket[bk.name];
+            var items = grp ? grp.list.slice().sort(function (a, b) {
+              if (a.hidden && !b.hidden) return 1;
+              if (!a.hidden && b.hidden) return -1;
+              var diff = (b.amount || 0) - (a.amount || 0);
+              return diff !== 0 ? diff : a.vendor.toLowerCase().localeCompare(b.vendor.toLowerCase());
+            }) : [];
+            var focusCls = (focusBucket && focusBucket === bk.name) ? ' ch-focus' : '';
+            var listHtml = items.length
+              ? '<ol class="items-list">' + items.map(function (it) {
+                  if (it.hidden) {
+                    return '<li><div class="item-row"><span>' + esc(it.vendor) + '</span><span class="muted" style="font-size:12px">hidden</span></div></li>';
+                  }
+                  return '<li><div class="item-row"><span>' + esc(it.vendor) + '</span><span class="item-val">' + fmt(it.amount, 'currency') + '</span></div></li>';
+                }).join('') + '</ol>'
+              : '<div class="muted" style="font-size:12.5px;padding:6px 0 2px">No individual Xero vendor charges found.</div>';
+            return '<div class="ch-bucket' + focusCls + '" data-bucket="' + esc(bk.name) + '">' +
+              '<div class="ch-bucket-head">' +
+                '<span class="ch-bucket-name"><span class="ch-dot" style="background:' + esc(bk.color) + '"></span>' + esc(bk.name) + '</span>' +
+                '<span class="item-val">' + fmt(bk.total, 'currency') + '</span>' +
+              '</div>' +
+              listHtml +
+            '</div>';
+          }).join('');
+          html += '<div class="items-total"><span>Total (' + esc(monthLabel) + ')</span><span class="item-val">' + fmt(monthTotal, 'currency') + '</span></div>';
+          bodyEl.innerHTML = html;
+        }
+      }
+
+      document.getElementById('chBackdrop').style.display = 'flex';
+      if (focusBucket) {
+        var target = bodyEl.querySelector('.ch-bucket.ch-focus');
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    function closeChannelBreakdown() {
+      _chModalState = null;
+      var bd = document.getElementById('chBackdrop');
+      if (bd) bd.style.display = 'none';
     }
 
     function setChannelDim(dim) {
@@ -1456,7 +1627,7 @@
       });
     });
     window.onThemeChange = function () { if (ROI) render(); renderChannelChart(); };
-    if (currentUser()) { loadRoi(); loadChannelSummary(); loadBookings(); }
+    if (currentUser()) { loadRoi(); loadChannelSummary(); loadChannelItems(); loadBookings(); }
   </script>
 
   <!-- ROI read-only chat assistant (bottom-right). Answers from the ROI tab data

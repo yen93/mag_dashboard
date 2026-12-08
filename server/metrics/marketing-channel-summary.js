@@ -26,7 +26,7 @@ function monLabel(d) {
 const BY_TYPE = `
   SELECT to_char(c.month, 'YYYY-MM-01') AS month,
          coalesce(m.type, 'Uncategorized') AS bucket,
-         round(sum(c.amount))::numeric AS amount
+         round(sum(c.amount), 2)::numeric AS amount
   FROM public.marketing_channel_monthly c
   LEFT JOIN public.marketing_channel_vendor_map m ON m.contact_id = c.contact_id
   GROUP BY 1, 2`;
@@ -34,7 +34,7 @@ const BY_TYPE = `
 const BY_PLATFORM = `
   SELECT to_char(c.month, 'YYYY-MM-01') AS month,
          m.platform AS bucket,
-         round(sum(c.amount))::numeric AS amount
+         round(sum(c.amount), 2)::numeric AS amount
   FROM public.marketing_channel_monthly c
   JOIN public.marketing_channel_vendor_map m ON m.contact_id = c.contact_id
   WHERE m.platform IS NOT NULL
@@ -52,7 +52,7 @@ const BY_ACCOUNT = `
            WHEN '377' THEN 'WrkPod Staff'
            ELSE 'Account ' || c.account_code
          END AS bucket,
-         round(sum(c.amount))::numeric AS amount
+         round(sum(c.amount), 2)::numeric AS amount
   FROM public.marketing_channel_monthly c
   GROUP BY 1, 2`;
 
