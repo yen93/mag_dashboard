@@ -1117,10 +1117,11 @@
           },
           scales: {
             x: { ticks: { color: tc.muted }, grid: { display: false } },
-            // Left axis = Marketing spend + Marketing revenue (shared [0, sharedMax]).
+            // Left axis = Marketing spend + Marketing revenue (shared [0, sharedMax]) —
+            // title + ticks match the blue Marketing revenue line (#3b6ef0).
             ySpend: { position: 'left', min: 0, max: sharedMax,
-              title: { display: true, text: 'Marketing spend & revenue', color: tc.muted },
-              ticks: { color: tc.muted, callback: compactAud }, grid: { color: tc.grid } },
+              title: { display: true, text: 'Marketing spend & revenue', color: '#3b6ef0' },
+              ticks: { color: '#3b6ef0', callback: compactAud }, grid: { color: tc.grid } },
             // Right axis = whole-business company revenue (context) — its own larger scale.
             yCompany: { position: 'right', min: 0, max: companyMax,
               title: { display: true, text: 'Company revenue (context)', color: '#9aa4b2' },
