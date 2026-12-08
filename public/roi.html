@@ -376,11 +376,19 @@
         return a + (ok ? m.total : 0);
       }, 0);
     }
+    // A KPI card's OWN label text, excluding the ⓘ info icon that tuckKpiSubs() appends
+    // INTO the label (its hidden tooltip text would otherwise pollute label.textContent and
+    // break an exact-match lookup). The label's first node is the original text node.
+    function kpiOwnLabel(label) {
+      if (!label) return '';
+      var fc = label.firstChild;
+      return (fc && fc.nodeType === 3) ? fc.textContent.trim() : label.textContent.trim();
+    }
     // Make the Inbound bookings card a link to the Leads & Bookings "All leads" table.
     function linkBookingsCard() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
         var l = card.querySelector('.label');
-        if (!l || l.textContent.trim() !== 'Inbound bookings') return;
+        if (!l || kpiOwnLabel(l) !== 'Inbound bookings') return;
         card.style.cursor = 'pointer';
         card.setAttribute('role', 'link');
         card.setAttribute('tabindex', '0');
@@ -440,7 +448,7 @@
     function linkMrCard() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
         var l = card.querySelector('.label');
-        if (!l || l.textContent.trim() !== 'Marketing revenue' || card._mrWired) return;
+        if (!l || kpiOwnLabel(l) !== 'Marketing revenue' || card._mrWired) return;
         card._mrWired = true;
         card.classList.add('mr-clickable');
         card.setAttribute('role', 'button');
