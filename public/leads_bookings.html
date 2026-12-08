@@ -82,6 +82,34 @@
     table.lb-table tfoot td { padding: 10px; font-weight: 700; border-top: 2px solid var(--border); font-variant-numeric: tabular-nums; }
     table.lb-table tfoot td:first-child { text-align: left; }
     #all-leads { scroll-margin-top: 110px; }
+
+    /* Card breakdown pop-up (click the Enquiries / Events Booked card) — same .items-*
+       chrome as roi.html's Inbound-bookings pop-up: centered scrim + modal with an ol list. */
+    .items-backdrop { display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(10, 14, 22, .55); align-items: center; justify-content: center; padding: 20px; }
+    .items-modal { width: 100%; max-width: 440px; max-height: 80vh; display: flex; flex-direction: column;
+      background: var(--surface, #fff); color: var(--text, #111); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.35); overflow: hidden; }
+    .items-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+    .items-modal-head h3 { margin: 0; font-size: 16px; }
+    .items-close { background: none; border: none; font-size: 24px; line-height: 1; cursor: pointer;
+      color: var(--text-muted); padding: 0 2px; }
+    .items-close:hover { color: var(--text); }
+    .items-modal-body { padding: 12px 18px 18px; overflow-y: auto; }
+    .items-count { font-size: 12px; margin-bottom: 8px; }
+    ol.items-list { margin: 0; padding-left: 22px; }
+    ol.items-list li { padding: 5px 0; font-size: 14px; border-bottom: 1px solid var(--border); }
+    ol.items-list li:last-child { border-bottom: none; }
+    .item-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .item-val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); white-space: nowrap; }
+    .items-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--border); font-weight: 700; font-size: 15px; }
+    .items-total .item-val { color: var(--mkt-accent); }
+    .mr-note { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+    /* Affordance on the clickable summary cards. */
+    .lb-card.lb-clickable { cursor: pointer; }
+    .lb-card.lb-clickable:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--mkt-accent); }
   </style>
 </head>
 <body>
@@ -176,6 +204,20 @@
         <div id="leadsRows"></div>
       </div>
     </main>
+  </div>
+
+  <!-- Enquiries / Events Booked by-source breakdown pop-up (click a summary card). -->
+  <div class="items-backdrop" id="lbBreakBackdrop" onclick="if(event.target===this)closeBreak()">
+    <div class="items-modal" role="dialog" aria-modal="true" aria-labelledby="lbBreakTitle">
+      <div class="items-modal-head">
+        <div>
+          <h3 id="lbBreakTitle">Enquiries</h3>
+          <div id="lbBreakSub" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <button type="button" class="items-close" aria-label="Close" onclick="closeBreak()">&times;</button>
+      </div>
+      <div id="lbBreakBody" class="items-modal-body"></div>
+    </div>
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
@@ -460,18 +502,92 @@
         state: BOOKINGS, valueEl: 'bookValue', deltaEl: 'bookDelta', labelEl: 'bookLabel', title: 'Events Booked',
         source: 'ActiveCampaign deals + GA4/Ads leads (won)',
         loadedInfo: function (fName, r) {
-          return 'Won bookings each month, all sources. Matches the Overview bookings tile.';
+          return 'Won bookings each month, all sources. Matches the Overview bookings tile. Click the card for the split by source.';
         },
       });
       paintCard({
         state: ENQ, valueEl: 'enqValue', deltaEl: 'enqDelta', labelEl: 'enqLabel', title: 'Enquiries',
         source: 'ActiveCampaign deals + GA4/Ads leads',
         loadedInfo: function (fName, r) {
-          return 'All enquiries each month, all sources. Matches the Overview enquiries tile.';
+          return 'All enquiries each month, all sources. Matches the Overview enquiries tile. Click the card for the split by source.';
         },
       });
+      // Click a card → per-source breakdown pop-up (mirrors roi.html's Inbound-bookings card).
+      wireCardBreak('bookValue', 'bookings', 'Events Booked');
+      wireCardBreak('enqValue', 'enquiries', 'Enquiries');
     }
     // (Cards are built from the by-source rows in buildCardStates() — no separate fetch.)
+
+    // ---- Summary-card breakdown pop-up ----
+    // Clicking the Enquiries / Events Booked card opens a pop-up splitting that value by
+    // source for the current selection (FY / all / custom range) — the SAME by-source rows
+    // that drive the "By source" table — with a link down to the "All leads" table. Same
+    // .items-* chrome and interaction as roi.html's "Inbound bookings" card.
+    function breakdownBySource(field) {
+      var rows = currentSrcRows();
+      var acc = {};
+      rows.forEach(function (r) { acc[r.source] = (acc[r.source] || 0) + (Number(r[field]) || 0); });
+      return visibleSources(rows).filter(function (s) { return acc[s]; })
+        .map(function (s) { return { source: s, value: acc[s] }; });
+    }
+    function openBreak(field, title) {
+      var key = selFyKey();
+      var scope = CUSTOM ? 'selected range' : (key === 'all' ? 'all years' : key.toUpperCase());
+      document.getElementById('lbBreakTitle').textContent = title;
+      document.getElementById('lbBreakSub').textContent = 'By source · ' + scope;
+      var bodyEl = document.getElementById('lbBreakBody');
+      var noun = field === 'bookings' ? 'bookings' : 'enquiries';
+      var link = '<div class="mr-note"><a href="#all-leads" onclick="closeBreak()" ' +
+        'style="color:var(--mkt-accent);font-weight:600">See all leads &rarr;</a></div>';
+      var loadingNow = CUSTOM ? !BYSRC.rangeRows : !BYSRC.loaded;
+      if (loadingNow) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">Loading&hellip;</div>';
+      } else {
+        var items = breakdownBySource(field);
+        var total = items.reduce(function (a, s) { return a + s.value; }, 0);
+        if (!items.length) {
+          bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">No ' + noun + ' in this period.</div>' + link;
+        } else {
+          bodyEl.innerHTML =
+            '<div class="items-count muted">' + items.length + ' source' + (items.length === 1 ? '' : 's') + '</div>' +
+            '<ol class="items-list">' +
+            items.map(function (s) {
+              var dot = '<span style="display:inline-block;width:9px;height:9px;border-radius:2px;' +
+                'margin-right:8px;background:' + (SRC_COLOR[s.source] || '#9aa4b2') + '"></span>';
+              return '<li><div class="item-row"><span>' + dot + esc(s.source) + '</span>' +
+                '<span class="item-val">' + s.value + '</span></div></li>';
+            }).join('') +
+            '</ol>' +
+            '<div class="items-total"><span>Total ' + noun + '</span><span class="item-val">' + total + '</span></div>' +
+            link;
+        }
+      }
+      document.getElementById('lbBreakBackdrop').style.display = 'flex';
+    }
+    function closeBreak() { document.getElementById('lbBreakBackdrop').style.display = 'none'; }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeBreak();
+    });
+    // Make a card clickable (idempotent — renderCards() runs on every FY/range change).
+    function wireCardBreak(valueElId, field, title) {
+      var valEl = document.getElementById(valueElId);
+      var card = valEl && valEl.closest('.lb-card');
+      if (!card || card._breakWired) return;
+      card._breakWired = true;
+      card.classList.add('lb-clickable');
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-haspopup', 'dialog');
+      card.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.src-info')) return;   // let the ⓘ do its own thing
+        openBreak(field, title);
+      });
+      card.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && !(e.target.closest && e.target.closest('.src-info'))) {
+          e.preventDefault(); openBreak(field, title);
+        }
+      });
+    }
 
     // ----- Segmented toggle -----
     function wireSeg(id, onChange) {

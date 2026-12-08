@@ -82,7 +82,16 @@
   FY-aware and render the **EXACT same `total`s as `marketing.html`'s "Keynote bookings" / "Keynote
   enquiries"** cards, from **`GET /api/marketing/overview`** (the deduped two-source set), with the same
   ⓘ breakdown + vs-prior-FY delta. A third **"Phone enquiries"** card is an amber **"Not tracked yet"**
-  chip. **Responsive** (brief item #3): `.lb-lower` grid collapses to one column < 860px, the table scrolls
+  chip. **CLICKABLE BREAKDOWN (2026-12-08):** both the "Events Booked" and "Enquiries" summary cards are now
+  clickable (role=button, keyboard-accessible, Esc to close) and open a per-source breakdown pop-up — mirroring
+  `roi.html`'s "Inbound bookings" card. Reuses the shared `.items-*` modal chrome (added page-local to this page;
+  `.items-total .item-val` tinted `--mkt-accent`), ONE reusable `#lbBreakBackdrop` modal parameterised by field
+  (`bookings`/`enquiries`). `breakdownBySource(field)` sums `currentSrcRows()` by `source` (same rows as the "By
+  source" table, so the modal total == the card == that table's Total), in `visibleSources()` order, with a "See
+  all leads →" link to `#all-leads`. Wired idempotently from `renderCards()` via `wireCardBreak()` (guards on
+  `card._breakWired`; skips clicks on the ⓘ `.src-info`). FY/all/custom-range aware via the existing selection
+  helpers. Inline-only HTML change — no app.js/server change, no app.js?v= bump; still needs a redeploy to ship.
+  **Responsive** (brief item #3): `.lb-lower` grid collapses to one column < 860px, the table scrolls
   (`.lb-table-wrap`), the segmented toggle wraps, charts flex. (**app.js bumped to `?v=11` 2026-11-05**
   when `renderMarketingHead(true)` was added — see the sub-tab-bar paragraph above.)
   Server + frontend change → needs a **Cloud Run redeploy**.
