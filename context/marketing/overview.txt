@@ -80,3 +80,15 @@
   for them — best available). Net: FY27/12m now plot Jul→Dec instead of Jul→Oct. The `all` window already
   equals `EDM.rows` so nothing is double-counted; the arbitrary-custom-range fallback is unchanged.
   Needs a Cloud Run redeploy to go live.
+
+  **2026-12-08 — "Website visits & AI" chart switched from per-FY to MONTHLY (marketing.html frontend
+  only, no app.js bump).** Was 6 per-FY bars (FY22–FY27, selected FY spotlighted) off `WST.byFy`; now a
+  month-by-month combo chart (session bars + AI-visit line, dual axis) off `WST.trafficByMonth`, which
+  `loadWebsiteTraffic()` now stores from the SAME `/api/marketing/website-search` payload's
+  `trafficByMonth` (public.ga4_website_traffic_monthly, one row/calendar month, Apr 2023 GA4 go-live →
+  present; 45 rows live). Mirrors the "Monthly" view on website_search.html. New helpers `trafficMonths()`
+  (filters to the FY toggle's months, or `monthInRange` under a custom range — the old per-FY snapshot
+  "greys under custom range" limitation is GONE since monthly data is sliceable) + `webAiMonthLabel()`
+  ("Apr '23"). Removed `WST_FYS` + the active/dim FY-spotlight bar styling. Tooltip keeps AI-share + top
+  AI sources per month. Server already returns `trafficByMonth` (ships with the pending redeploy). Needs a
+  Cloud Run redeploy to go live.
