@@ -30,6 +30,7 @@ import { getMarketingLeadsBySource } from './metrics/marketing-leads-by-source.j
 import { getMarketingNurtureEvents } from './metrics/marketing-nurture-events.js';
 import { getEmailPartnerMetrics } from './metrics/email-partner-metrics.js';
 import { getIndirectDeals } from './metrics/indirect-deals.js';
+import { getOutreachCampaigns } from './metrics/outreach-campaigns.js';
 import { getMarketingPlatforms } from './metrics/marketing-platforms.js';
 import { getMetaFbInsights } from './metrics/meta-fb-insights.js';
 import { getMetaIgTrend } from './metrics/meta-ig-trend.js';
@@ -702,6 +703,19 @@ marketing.get('/indirect-deals', async (_req, res) => {
   } catch (err) {
     console.error('[marketing:indirect-deals]', err);
     res.status(502).json({ error: 'Failed to load indirect deals from data source.', detail: err.message });
+  }
+});
+// Outreach Campaigns — the per-partner campaign calendar (Speaker Bureaus + The Tailor)
+// mirrored from the two Monday.com boards into public.outreach_campaigns, for the campaigns
+// tables + chart month tooltips on public/email_partners.html. Plain SELECT of the cache,
+// filled weekly by the outreach-campaigns-sync routine. See server/metrics/outreach-campaigns.js.
+marketing.get('/outreach-campaigns', async (_req, res) => {
+  try {
+    const payload = await cached('marketing:outreach-campaigns', getOutreachCampaigns, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[marketing:outreach-campaigns]', err);
+    res.status(502).json({ error: 'Failed to load outreach campaigns from data source.', detail: err.message });
   }
 });
 // Platforms — latest weekly snapshot per social platform (followers / posts / engagement)

@@ -68,10 +68,10 @@
       box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--mkt-accent) 60%, transparent);
     }
 
-    /* Top 4 KPI cards */
+    /* Top KPI cards */
     .ep-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
       margin: 16px 0;
     }
@@ -208,6 +208,12 @@
       <!-- Controls bar (same per-FY top toggle filter as marketing.html) -->
       <div class="card" style="margin-bottom:16px">
         <div class="mkt-controls">
+          <span class="ctl-label">Partner</span>
+          <div class="segmented" id="partnerSeg">
+            <button data-partner="bureau">Speaker Bureau</button>
+            <button data-partner="tailor">The Tailor</button>
+            <button class="active" data-partner="all">All</button>
+          </div>
           <span class="ctl-label">Financial year</span>
           <div class="segmented" id="fySeg">
             <button data-fy="all">All years</button>
@@ -233,32 +239,49 @@
         </div>
       </div>
 
-      <!-- Top 4 KPI cards -->
+      <!-- Top KPI cards (Enquiries / Bookings / Won revenue) -->
       <div class="ep-kpi-grid" id="epKpis"></div>
 
       <!-- Enquiries vs bookings by month — one stacked bar per month per partner -->
-      <div class="grid">
-        <div class="card col-6">
+      <div class="grid" id="chartsGrid">
+        <div class="card col-6" id="tailorChartCard">
           <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>The Tailor — enquiries vs bookings <span class="head-info" data-info="Each month for The Tailor: enquiries, with won bookings stacked on top. Bookings sit in the month the enquiry came in, so recent months may still climb." data-src="ActiveCampaign (The Tailor deals)"></span></h3>
+            <h3>The Tailor — enquiries vs bookings <span class="head-info" data-info="Each month for The Tailor: enquiries, with won bookings stacked on top. Hover a month to see that month's outreach campaign. Bookings sit in the month the enquiry came in, so recent months may still climb." data-src="ActiveCampaign (The Tailor deals) + Monday.com campaigns"></span></h3>
           </div>
           <div class="chart-box"><canvas id="tailorCanvas"></canvas></div>
         </div>
-        <div class="card col-6">
+        <div class="card col-6" id="bureauChartCard">
           <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Speaker Bureaus — enquiries vs bookings <span class="head-info" data-info="Each month for the speaker bureaus: enquiries with won bookings stacked on top." data-src="ActiveCampaign (Speaker Bureau deals)"></span></h3>
+            <h3>Speaker Bureaus — enquiries vs bookings <span class="head-info" data-info="Each month for the speaker bureaus: enquiries with won bookings stacked on top. Hover a month to see that month's outreach campaign." data-src="ActiveCampaign (Speaker Bureau deals) + Monday.com campaigns"></span></h3>
           </div>
           <div class="chart-box"><canvas id="bureauCanvas"></canvas></div>
         </div>
       </div>
 
-      <!-- Indirect Deals table card -->
+      <!-- Outreach campaigns table (from the Monday.com partner boards) -->
       <div class="card ep-deals-card">
         <div class="card-head block-head">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
             <div>
-              <h3 id="indirectDealsHeading">Indirect Deals<span class="head-info" data-info="Every bureau and The Tailor deal from ActiveCampaign, one per row. Sort, search and filter." data-src="ActiveCampaign (bureau + Tailor deals)"></span></h3>
+              <h3 id="campaignsHeading">Outreach Campaigns<span class="head-info" data-info="The planned partner-outreach campaign calendar — one row per monthly asset sent to the Speaker Bureaus and The Tailor, with its target send date and material type. Filtered by the Partner toggle and the selected period." data-src="Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase"></span></h3>
+              <div class="muted" style="font-size:12px;margin-top:4px" id="campaignsCount"></div>
+            </div>
+          </div>
+        </div>
+        <div id="campaignsRows"></div>
+      </div>
+
+      <!-- Indirect Deals table card -->
+      <div class="card ep-deals-card">
+        <div class="card-head block-head">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
+            <div>
+              <h3 id="indirectDealsHeading">Indirect Deals<span class="head-info" data-info="Every bureau and The Tailor deal from ActiveCampaign, one per row. Sort, search and filter. The total at the right is the ActiveCampaign deal value of every row currently shown, any status." data-src="ActiveCampaign (bureau + Tailor deals)"></span></h3>
               <div class="muted" style="font-size:12px;margin-top:4px" id="indirectDealsCount"></div>
+            </div>
+            <div style="text-align:right">
+              <div class="ctl-label" style="margin-bottom:2px">Total AC value</div>
+              <div id="indirectDealsAcValue" style="font-size:22px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)">—</div>
             </div>
           </div>
         </div>
@@ -279,7 +302,9 @@
        driven by the Compare toggle (vs last year | vs previous period). */
 
     var DEALS = { rows: null, loading: false, loaded: false };
+    var CAMPAIGNS = { rows: null, loaded: false };
     var DEALS_TABLE_STATE = {};
+    var CAMP_TABLE_STATE = {};
     var CUSTOM = false;
 
     // Enquiries green, bookings blue — stacked, one bar per month.
@@ -296,6 +321,17 @@
     function selCmp() {
       var b = document.querySelector('#cmpSeg button.active');
       return b ? b.getAttribute('data-cmp') : 'yoy';
+    }
+    // Partner page-toggle: 'all' | 'tailor' | 'bureau'. Filters the WHOLE page
+    // (KPIs, charts, campaigns table, indirect-deals table).
+    function selPartner() {
+      var b = document.querySelector('#partnerSeg button.active');
+      return b ? b.getAttribute('data-partner') : 'all';
+    }
+    function inPartner(d) {
+      var p = selPartner();
+      if (p === 'all') return true;
+      return p === 'tailor' ? !!d.isTailor : !d.isTailor;
     }
 
     function money(n) { return (n == null || isNaN(n)) ? '—' : '$' + Math.round(n).toLocaleString('en-AU'); }
@@ -345,12 +381,12 @@
     // for the partial CURRENT FY. (Custom ranges keep the day-level windows above.)
     function monthsWithData() {
       var set = {};
-      (DEALS.rows || []).forEach(function (d) { if (d.month) set[d.month] = 1; });
+      (DEALS.rows || []).forEach(function (d) { if (d.month && inPartner(d)) set[d.month] = 1; });
       return set;
     }
     function fyMonths(fyEnd) {
       var set = {};
-      (DEALS.rows || []).forEach(function (d) { if (d.fyEnd === fyEnd && d.month) set[d.month] = 1; });
+      (DEALS.rows || []).forEach(function (d) { if (d.fyEnd === fyEnd && d.month && inPartner(d)) set[d.month] = 1; });
       return Object.keys(set).sort();
     }
     function shiftMonths(months, n) {   // shift every 'YYYY-MM' by n years
@@ -368,16 +404,16 @@
     function figuresForMonths(monthKeys) {
       var set = {};
       monthKeys.forEach(function (m) { set[m] = 1; });
-      return figures((DEALS.rows || []).filter(function (d) { return d.month && set[d.month]; }));
+      return figures((DEALS.rows || []).filter(function (d) { return d.month && set[d.month] && inPartner(d); }));
     }
     // Current + baseline KPI figures for the active selection and Compare mode.
     function curBaseFigures() {
       if (CUSTOM) {                       // custom range → day-level windows (already mode-aware)
         var w = curWindow(), bw = baseWindow(w);
-        return { cur: figures(rowsIn(w)), base: bw ? figures(rowsIn(bw)) : null };
+        return { cur: figures(rowsIn(w).filter(inPartner)), base: bw ? figures(rowsIn(bw).filter(inPartner)) : null };
       }
       var key = selFyKey();
-      if (key === 'all') return { cur: figures(DEALS.rows || []), base: null };   // no baseline
+      if (key === 'all') return { cur: figures((DEALS.rows || []).filter(inPartner)), base: null };   // no baseline
       var curMonths = fyMonths(fyEndOf(key));
       var baseMonths = selCmp() === 'prev' ? precedingMonths(curMonths) : shiftMonths(curMonths, -1);
       var present = monthsWithData();
@@ -466,7 +502,7 @@
       var cb = curBaseFigures();
       var cur = cb.cur, base = cb.base;
 
-      // Delta line for a field (up is good for all four KPIs).
+      // Delta line for a field (up is good for all three KPIs).
       function sub(field, fmt) {
         if (!base) return { html: '&nbsp;', cls: '' };
         var d = cur[field] - base[field], flat = Math.abs(d) < 0.5;
@@ -475,12 +511,10 @@
           cls: flat ? '' : (d > 0 ? 'pos' : 'warn'),
         };
       }
-      var sc = sub('contacts', num), se = sub('enquiries', num),
+      var se = sub('enquiries', num),
           sb = sub('bookings', num), sr = sub('wonRev', money);
 
       grid.innerHTML = [
-        kpiCard('Contacts', num(cur.contacts), sc.html, sc.cls,
-          infoTip('How many different bureau and The Tailor contacts had a deal this period.', 'ActiveCampaign (indirect / bureau + Tailor deals)')),
         kpiCard('Enquiries', num(cur.enquiries), se.html, se.cls,
           infoTip('Every bureau + The Tailor deal created this period, any status.', 'ActiveCampaign (indirect deals)')),
         kpiCard('Bookings', num(cur.bookings), sb.html, sb.cls,
@@ -518,12 +552,22 @@
         book: months.map(function (m) { return book[m] || 0; }),
       };
     }
+    // Campaign name(s) sent to this partner in a given 'YYYY-MM' (for the chart hover).
+    function campaignsForMonth(isTailor, ym) {
+      if (!ym) return [];
+      return (CAMPAIGNS.rows || []).filter(function (c) {
+        return c.isTailor === isTailor && c.month === ym;
+      }).map(function (c) { return c.name; });
+    }
     var _charts = {};
+    function destroyChart(canvasId) {
+      if (_charts[canvasId]) { _charts[canvasId].destroy(); _charts[canvasId] = null; }
+    }
     function renderPartnerChart(canvasId, isTailor) {
       var el = document.getElementById(canvasId);
       if (!el) return;
       var s = monthSeries(isTailor), tc = themeColors();
-      if (_charts[canvasId]) { _charts[canvasId].destroy(); _charts[canvasId] = null; }
+      destroyChart(canvasId);
       _charts[canvasId] = new Chart(el.getContext('2d'), {
         type: 'bar',
         data: {
@@ -542,13 +586,40 @@
           },
           plugins: {
             legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 14 } },
+            tooltip: {
+              backgroundColor: tc.surface, titleColor: tc.text, bodyColor: tc.text,
+              borderColor: tc.border, borderWidth: 1,
+              callbacks: {
+                // Append the month's outreach campaign(s) beneath the enquiry/booking counts.
+                afterBody: function (items) {
+                  if (!items || !items.length) return '';
+                  var names = campaignsForMonth(isTailor, s.months[items[0].dataIndex]);
+                  if (!names.length) return '';
+                  return [''].concat(names.length === 1 ? 'Campaign:' : 'Campaigns:')
+                    .concat(names.map(function (n) { return '• ' + n; }));
+                },
+              },
+            },
           },
         },
       });
     }
     function renderCharts() {
-      renderPartnerChart('tailorCanvas', true);
-      renderPartnerChart('bureauCanvas', false);
+      var p = selPartner();
+      var showT = p === 'all' || p === 'tailor';
+      var showB = p === 'all' || p === 'bureau';
+      // When a single partner is selected its chart spans the full width.
+      setChartCard('tailorChartCard', showT, p !== 'all');
+      setChartCard('bureauChartCard', showB, p !== 'all');
+      if (showT) renderPartnerChart('tailorCanvas', true); else destroyChart('tailorCanvas');
+      if (showB) renderPartnerChart('bureauCanvas', false); else destroyChart('bureauCanvas');
+    }
+    function setChartCard(id, show, full) {
+      var card = document.getElementById(id);
+      if (!card) return;
+      card.style.display = show ? '' : 'none';
+      card.classList.toggle('col-12', full);
+      card.classList.toggle('col-6', !full);
     }
 
     // ---- Indirect Deals table (per-deal rows, FY / date-range filtered) -----
@@ -558,14 +629,14 @@
         var r = getDateRange();
         if (r.from) rows = rows.filter(function (d) { return d.date >= r.from; });
         if (r.to)   rows = rows.filter(function (d) { return d.date <= r.to; });
-        return rows;
+        return rows.filter(inPartner);
       }
       var key = selFyKey();
       if (key !== 'all') {
         var fyEnd = fyEndOf(key);
         rows = rows.filter(function (d) { return d.fyEnd === fyEnd || (d.fy && d.fy.toLowerCase() === key); });
       }
-      return rows;
+      return rows.filter(inPartner);
     }
 
     function renderIndirectDealsTable() {
@@ -605,10 +676,15 @@
         searchPlaceholder: 'Search indirect deals…',
         sortKey: 'date', sortDir: 'desc',
         emptyText: 'No indirect deals match the selected filters.',
-        pageSize: 50,
+        pageSize: 10,
         onCount: function (shown, total, list) {
           var won = (list || []).filter(function (r) { return r.won; });
           var wonRev = won.reduce(function (a, r) { return a + dealRev(r); }, 0);
+          // Total ActiveCampaign deal value of EVERY row currently shown (any status),
+          // reflecting the search / column filters applied to the table.
+          var acValue = (list || []).reduce(function (a, r) { return a + (r.value || 0); }, 0);
+          var acEl = document.getElementById('indirectDealsAcValue');
+          if (acEl) acEl.textContent = money(acValue);
           if (cnt) {
             cnt.textContent = (shown === total ? total : shown + ' of ' + total) +
               ' deal' + (total === 1 ? '' : 's') + ' · ' + won.length + ' booked (' + money(wonRev) + ')';
@@ -617,9 +693,68 @@
       });
     }
 
+    // ---- Outreach campaigns table (from the Monday.com partner boards) ------
+    // Partner-toggle + period filtered, mirroring the indirect-deals table.
+    function currentCampaignRows() {
+      var rows = (CAMPAIGNS.rows || []).filter(inPartner);
+      if (dateRangeActive()) {
+        var r = getDateRange();
+        if (r.from) rows = rows.filter(function (c) { return c.date && c.date >= r.from; });
+        if (r.to)   rows = rows.filter(function (c) { return c.date && c.date <= r.to; });
+        return rows;
+      }
+      var key = selFyKey();
+      if (key !== 'all') {
+        var fyEnd = fyEndOf(key);
+        rows = rows.filter(function (c) { return c.fyEnd === fyEnd; });
+      }
+      return rows;
+    }
+
+    function renderCampaignsTable() {
+      var host = document.getElementById('campaignsRows');
+      var cnt = document.getElementById('campaignsCount');
+      if (!host) return;
+      if (CAMPAIGNS.rows === null) {
+        host.innerHTML = '<div class="muted" style="padding:10px 2px">Loading…</div>';
+        if (cnt) cnt.textContent = '';
+        return;
+      }
+      var rows = currentCampaignRows();
+      var showDot = selPartner() === 'all';   // mark partner only in the combined view
+      function dash(v) { return (v == null || v === '') ? '—' : esc(v); }
+      function nameCell(v, r) {
+        var dot = showDot
+          ? '<span class="src-dot" style="background:' + (r.isTailor ? '#d9663a' : '#6a4bf5') + '"></span>'
+          : '';
+        var nm = r.url
+          ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(v || '—') + '</a>'
+          : esc(v || '—');
+        return dot + nm;
+      }
+      var cols = [
+        { key: 'date', label: 'Date', unit: 'date' },
+        { key: 'material', label: 'Material', render: dash },
+        { key: 'name', label: 'Campaign name', render: nameCell, text: function (v) { return v || ''; } },
+      ];
+      renderSortableTable('campaignsRows', rows, cols, {
+        stateStore: CAMP_TABLE_STATE,
+        searchPlaceholder: 'Search campaigns…',
+        sortKey: 'date', sortDir: 'desc',
+        emptyText: 'No outreach campaigns match the selected filters.',
+        onCount: function (shown, total) {
+          if (cnt) {
+            cnt.textContent = (shown === total ? total : shown + ' of ' + total) +
+              ' campaign' + (total === 1 ? '' : 's');
+          }
+        },
+      });
+    }
+
     function renderAll() {
       renderKpiRow();
       renderCharts();
+      renderCampaignsTable();
       renderIndirectDealsTable();
     }
 
@@ -662,6 +797,19 @@
         var note = document.getElementById('fyNote'); if (note) note.textContent = '';
         renderAll();
       });
+
+      // Campaigns (Monday.com boards → Supabase cache) — independent of the deals fetch.
+      fetchJSON('/api/marketing/outreach-campaigns').then(function (d) {
+        CAMPAIGNS.rows = (d && d.campaigns) || [];
+        CAMPAIGNS.loaded = true;
+        renderCampaignsTable();
+        renderCharts();   // charts gain the per-month campaign hover
+      }).catch(function (err) {
+        console.error('outreach-campaigns', err);
+        CAMPAIGNS.rows = [];
+        CAMPAIGNS.loaded = true;
+        renderCampaignsTable();
+      });
     }
 
     initPage('marketing');
@@ -669,6 +817,7 @@
     renderMarketingSidebar('email-partners');
     renderDateRange({ after: 'fySeg' });   // beside the FY toggle (top), consistent with the other Marketing tabs
     fillHeadInfo();              // fill the static chart / table heading info tools
+    wireSeg('partnerSeg', renderAll); // partner page-toggle filters the whole page
     wireSeg('fySeg', renderAll);
     wireSeg('cmpSeg', renderKpiRow);   // Compare mode only changes the KPI delta lines
     wireDateRange({ onChange: applyRange });

@@ -1,0 +1,82 @@
+================================================================================
+UPDATE DOCUMENTATION: ROI.HTML CHART Y-AXIS COLOR AND CHANNEL SUMMARY BREAKDOWN
+Timestamp: 08/12/26 20:00 (+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. REVENUE VS SPEND BY MONTH Y-AXIS COLOR ALIGNMENT
+--------------------------------------------------------------------------------
+* Problem / Context:
+  On the ROI page's "Revenue vs spend by month" chart, the left y-axis
+  ("Marketing spend & revenue") title and tick labels used the muted text color
+  instead of matching the blue color (#3b6ef0) of the "Marketing revenue" line
+  (unlike public/marketing.html).
+
+* Technical Changes:
+  - public/roi.html:
+    Updated `scales.ySpend.title.color` and `scales.ySpend.ticks.color` to
+    `#3b6ef0` in `renderMonthChart()` so the axis label and ticks match the
+    Marketing revenue line.
+
+2. CHANNEL SUMMARY HOVER TOTALS & MONTHLY TOTAL PARITY
+--------------------------------------------------------------------------------
+* Problem / Context:
+  - Hovering over a stacked bar in the "Channel Summary" chart showed each
+    bucket's value but did not display the bar's monthly total.
+  - "By type" and "By account" views could show slightly different monthly
+    totals ($1-$3 drift) because both SQL queries rounded each bucket to whole
+    dollars independently (`round(sum(c.amount))`) before summing client-side.
+
+* Technical Changes:
+  - server/metrics/marketing-channel-summary.js:
+    Changed `round(sum(c.amount))::numeric` to `round(sum(c.amount), 2)::numeric`
+    in `BY_TYPE`, `BY_PLATFORM`, and `BY_ACCOUNT`. Since `BY_TYPE` and
+    `BY_ACCOUNT` partition the exact same `public.marketing_channel_monthly`
+    rows (stored to 2 decimal places), keeping exact cents guarantees identical
+    monthly totals across both views.
+  - public/roi.html:
+    Updated `renderChannelChart()` tooltip callbacks to omit $0 buckets and
+    added a `footer` callback displaying `Total: $...` (plus a click hint for
+    "By type" and "By account").
+
+3. CHANNEL SUMMARY PER-BUCKET XERO CHARGE BREAKDOWN MODAL
+--------------------------------------------------------------------------------
+* Problem / Context:
+  "By account" and "By type" views on the "Channel Summary" chart needed a
+  per-bucket breakdown showing each contributing Xero charge, while ensuring
+  "WrkPod Staff" (By account) and "Wages" (By type) show only their bucket
+  totals directly with no individual vendor items listed underneath.
+
+* Technical Changes:
+  - server/metrics/marketing-channel-items.js:
+    - Extended `/api/marketing/channel-items` SQL query to include the Xero
+      `account` bucket label (using the same `CASE c.account_code` mapping as
+      `BY_ACCOUNT` in `marketing-channel-summary.js`) and `account_code`.
+    - Replaced the non-blank vendor filter with
+      `coalesce(nullif(btrim(c.vendor), ''), 'Unknown vendor')` and switched to
+      `round(sum(c.amount), 2)::numeric` so item totals reconcile cleanly.
+    - Preserved the Wages privacy rule (omitting `item.amount` when
+      `type = 'Wages'`).
+  - public/roi.html:
+    - Added `#chBackdrop` modal markup and `.ch-bucket` / `.ch-total-only`
+      styles (reusing the existing `.items-*` modal chrome) and wired `Escape`
+      key closing via `closeChannelBreakdown()`.
+    - Added `loadChannelItems()` (fetching `/api/marketing/channel-items`) on
+      page initialization.
+    - Wired `onHover` (pointer cursor) and `onClick` on the Channel Summary
+      chart for `type` and `account` dimensions to open
+      `openChannelBreakdown(monthLabel, focusBucket)`, displaying each non-zero
+      bucket with its chart color dot, subtotal, contributing Xero vendor
+      charges, and the month grand total at the bottom.
+    - Configured `WrkPod Staff` and `Wages` buckets as total-only (`ch-total-only`)
+      so they render only their bucket header and total directly with no items
+      underneath.
+
+4. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* Verified server syntax with `node --check`:
+  - server/metrics/marketing-channel-summary.js (passed)
+  - server/metrics/marketing-channel-items.js (passed)
+* Verified all 3 inline `<script>` blocks in `public/roi.html` via Node
+  `new Function(...)` parsing (passed with 0 syntax errors).
+================================================================================

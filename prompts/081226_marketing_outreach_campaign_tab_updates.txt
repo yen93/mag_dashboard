@@ -1,0 +1,22 @@
+## main task: update email_partners.html
+- remove  contacts card
+- create page_toggles. the current existing page should be the display for "All" toggle
+- for each toggle in page_toggles, create a campaigns table with column_list. place it above indirect deals table. data source is campaign_source
+- update indirect deals table to display only 10 rows per page, add next button to see the rest of the pages.
+- display AC value at the top right of the table of all deals with any status based on filter applied to indirect deals table
+- tooltip double check. make sure they all follow design md notes for tooltips
+- when we hover on a bar in the "enquiries vs bookings" graph, campaign for that month should be displayed as well.
+
+**page_toggles:**
+Speaker Bureau
+The Tailor
+All
+
+**column_list:**
+date
+material
+campaign name
+
+**campaign_source:**
+Speaker Bureau: https://myadventuregroup-team.monday.com/boards/18419101508
+The Tailor: https://myadventuregroup-team.monday.com/boards/18418138814

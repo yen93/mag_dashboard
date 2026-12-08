@@ -27,3 +27,33 @@
   new route/metrics module → needs a **Cloud Run redeploy**; weekly *data* refreshes thereafter need no
   redeploy (the server only SELECTs the cache). **GOTCHA:** AC does **not** track email replies or send-cadence
   — don't try to source "Replies"/"Sent on time" from AC; they stay `pending`.
+
+  **OUTREACH CAMPAIGN rebuild (as of 2026-12-08):** the page was reworked around a new
+  **Partner page-toggle** (`#partnerSeg`: Speaker Bureau / The Tailor / **All** = default) that
+  filters the WHOLE page — KPIs, the two enquiries-vs-bookings charts (single partner → that chart
+  spans full width, the other is hidden), the new campaigns table, and the Indirect Deals table.
+  Changes:
+  • **Contacts KPI card removed** → 3 KPI cards now (Enquiries / Bookings / Won revenue); `.ep-kpi-grid`
+    is `repeat(3,…)`. `figures()` still computes `contacts` (unused, harmless).
+  • **New "Outreach Campaigns" table** above Indirect Deals, cols **Date · Material · Campaign name**
+    (per the prompt's column_list; `material` = Monday **Asset Type**). Combined "All" view prefixes a
+    partner `src-dot` on the name; the name links to the Monday item. Partner-toggle + FY/date filtered
+    (undated/parked items show only under "All years"). Backed by **`GET /api/marketing/outreach-campaigns`**
+    → **`server/metrics/outreach-campaigns.js`** over the NEW upsert-only cache **`public.outreach_campaigns`**
+    (migration `20261208121518`), mirrored from the two Monday.com partner boards — Speakers Bureau
+    `18419101508` (`partner=bureau`) + The Tailor `18418138814` (`partner=tailor`). **Filled weekly** by the
+    NEW Claude Code routine **`outreach-campaigns-sync`** (`routines/outreach-campaigns-sync.md`; Monday MCP
+    + Supabase MCP; UPSERT on `item_id`, never truncate). **Seeded at build time (26 rows).** The cloud
+    routine is **SCHEDULED** (`trig_01UENbZ2WMwDhNvYaYEKUYFt`, weekly Mon 06:00 Asia/Manila; self-contained
+    prompt, so it doesn't depend on the repo .md file).
+  • **Indirect Deals table: 10 rows/page** (`pageSize` 50→10; Prev/Next already built into
+    `renderSortableTable`), plus a **"Total AC value"** figure top-right of the card head
+    (`#indirectDealsAcValue`) = sum of the ActiveCampaign `value` of EVERY filtered row, **any status**
+    (computed in the table's `onCount` from the filtered list, so it tracks search/column filters).
+  • **Chart hover now shows the month's campaign**: `renderPartnerChart` has a Chart.js `tooltip.afterBody`
+    that lists `campaignsForMonth(isTailor, 'YYYY-MM')` from the campaigns cache.
+  • **Tooltips (DESIGN §6):** exactly one ⓘ per widget — 3 KPI `infoTip`s, one `head-info` per chart, one
+    on the Outreach Campaigns table, one on Indirect Deals. **No `app.js` bump** (pagination/`infoTip`/
+    `fillHeadInfo`/`renderSortableTable` already present at the page's `?v=31`).
+  • Server adds a new route + metrics module → **needs a Cloud Run redeploy**; weekly data refreshes
+    thereafter need none (the server only SELECTs the cache).
