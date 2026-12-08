@@ -185,11 +185,12 @@
   **MARKETING REVENUE click-through BREAKDOWN pop-up (as of 2026-12-08):** the **Marketing revenue**
   KPI card is now **clickable** (role=button, keyboard-operable) → opens a modal itemising the four
   marketing-sourced buckets for the current selection: **Paid ads (ROAS) · Organic search · Bureau &
-  The Tailor · Executive X**, then the **total**. Built in `roi.html` (no server change): the modal
-  reuses the ROAS tab's `.inv-backdrop`/`.inv-modal` pattern (DESIGN_GUIDE §10) — markup `#mrBackdrop`/
-  `#mrBody`, opened by `openMrBreakdown()` from `currentRow().marketingRevenueParts`
-  (`{roas,organic,bureauTailor,execX,total}`), wired by `linkMrCard()` (called in `render()` beside
-  `linkBookingsCard()`), closed by ×/backdrop/Escape (`wireMrModal` IIFE). Clicking the card's ⓘ is
+  The Tailor · Executive X**, then the **total**. Built in `roi.html` (no server change): the modal uses
+  the **SAME `.items-backdrop`/`.items-modal` chrome as the Spend-by-type drill-down on
+  `spend_roi.html`** (title + `#mrSub` scope line + × / backdrop-click / Escape close; an `ol.items-list`
+  with name-left / `$`-right rows + an `.items-total` footer). Markup `#mrBackdrop`/`#mrBody`, opened by
+  `openMrBreakdown()` from `currentRow().marketingRevenueParts` (`{roas,organic,bureauTailor,execX,total}`),
+  wired by `linkMrCard()` (called in `render()` beside `linkBookingsCard()`). Clicking the card's ⓘ is
   excluded so the tooltip still works. For a **custom date range** `marketingRevenueParts` is null, so
   the pop-up shows the total only + a "pick a single FY to see the split" note. **Value audit:** the
   card value was reported "incorrect" but is in fact the exact sum of the four buckets — verified against
