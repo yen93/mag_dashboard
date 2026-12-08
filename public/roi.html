@@ -171,6 +171,31 @@
     #roiNoteInfo .src-info:focus-visible .src-tip { transform: translateX(-4px) translateY(0); }
     #roiNoteInfo .src-tip::after { top: auto; bottom: 100%; left: 12px; transform: none;
       border-top-color: transparent; border-bottom-color: var(--border); }
+
+    /* Marketing-revenue breakdown pop-up (click the card). Mirrors the ROAS tab's
+       .inv-* drill-down modal (DESIGN_GUIDE §10): scrim + centered surface card. */
+    .inv-backdrop { position: fixed; inset: 0; z-index: 9998; display: none;
+      background: rgba(0,0,0,.45); align-items: flex-start; justify-content: center;
+      padding: 48px 16px; overflow: auto; }
+    .inv-backdrop.open { display: flex; }
+    .inv-modal { background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 16px; max-width: 460px; width: 100%; box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+    .inv-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+    .inv-head h3 { margin: 0; font-size: 16px; }
+    .inv-close { margin-left: auto; background: none; border: none; color: var(--text-muted);
+      font-size: 22px; line-height: 1; cursor: pointer; }
+    .inv-body { padding: 14px 18px 18px; }
+    .mr-break { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .mr-break td { padding: 9px 2px; border-bottom: 1px solid var(--border); }
+    .mr-break td.amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .mr-break tr.tot td { border-bottom: none; border-top: 2px solid var(--border);
+      padding-top: 12px; font-weight: 700; font-size: 15px; }
+    .mr-break tr.tot td.amt { color: var(--roi-accent); }
+    .mr-src { display: inline-flex; width: 10px; height: 10px; border-radius: 3px; margin-right: 9px; vertical-align: middle; }
+    .mr-note { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+    /* Affordance on the clickable Marketing revenue card. */
+    #kpis .kpi.mr-clickable { cursor: pointer; }
+    #kpis .kpi.mr-clickable:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--roi-accent); }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -245,6 +270,15 @@
 
     </div>
   </main>
+  </div>
+
+  <!-- Marketing-revenue breakdown pop-up (opens on clicking the Marketing revenue card). -->
+  <div class="inv-backdrop" id="mrBackdrop" aria-hidden="true">
+    <div class="inv-modal" role="dialog" aria-modal="true" aria-labelledby="mrTitle">
+      <div class="inv-head"><h3 id="mrTitle">Marketing revenue breakdown</h3>
+        <button class="inv-close" id="mrClose" type="button" aria-label="Close">×</button></div>
+      <div class="inv-body" id="mrBody"></div>
+    </div>
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
@@ -349,6 +383,73 @@
         });
       });
     }
+
+    // ---- Marketing revenue breakdown pop-up ----
+    // The Marketing revenue card is the sum of four marketing-sourced buckets; clicking it
+    // opens a pop-up itemising them for the current selection. The per-bucket split comes from
+    // row.marketingRevenueParts (available per financial year; null for a custom date range,
+    // where only the total is known — we say so rather than invent a split).
+    var MR_BUCKETS = [
+      { key: 'roas',         label: 'Paid ads',            color: '#2f80ed' },
+      { key: 'organic',      label: 'Organic search',      color: '#27ae60' },
+      { key: 'bureauTailor', label: 'Bureau & The Tailor', color: '#9b59b6' },
+      { key: 'execX',        label: 'Executive X',         color: '#e67e22' }
+    ];
+    function openMrBreakdown() {
+      var row = currentRow();
+      if (!row || row.marketingRevenue == null) return;
+      var p = row.marketingRevenueParts;
+      var when = CUSTOM ? 'the selected date range' : (SEL === 'all' ? 'all years' : (row.fy || ''));
+      document.getElementById('mrTitle').textContent = 'Marketing revenue' + (when ? ' — ' + when : '');
+      var html;
+      if (p) {
+        html = '<table class="mr-break"><tbody>' +
+          MR_BUCKETS.map(function (b) {
+            return '<tr><td><span class="mr-src" style="background:' + b.color + '"></span>' +
+              esc(b.label) + '</td><td class="amt">' + fmt(p[b.key] || 0, 'currency') + '</td></tr>';
+          }).join('') +
+          '<tr class="tot"><td>Marketing revenue</td><td class="amt">' +
+            fmt(row.marketingRevenue, 'currency') + '</td></tr></tbody></table>' +
+          '<div class="mr-note">Won revenue from deals marketing brought in — paid ads, organic search, ' +
+          'and speaker-bureau / The Tailor deals — plus Executive X. Each won deal is counted once, even if ' +
+          'it came through more than one channel. Executive X figures come from the Executive X ROI report.</div>';
+      } else {
+        html = '<table class="mr-break"><tbody><tr class="tot"><td>Marketing revenue</td><td class="amt">' +
+          fmt(row.marketingRevenue, 'currency') + '</td></tr></tbody></table>' +
+          '<div class="mr-note">Pick a single financial year (above) to see this split across paid ads, ' +
+          'organic search, bureau / The Tailor and Executive X.</div>';
+      }
+      document.getElementById('mrBody').innerHTML = html;
+      document.getElementById('mrBackdrop').classList.add('open');
+    }
+    function closeMrBreakdown() { document.getElementById('mrBackdrop').classList.remove('open'); }
+    // Make the Marketing revenue card open the breakdown pop-up (re-applied each render()).
+    function linkMrCard() {
+      document.querySelectorAll('#kpis .kpi').forEach(function (card) {
+        var l = card.querySelector('.label');
+        if (!l || l.textContent.trim() !== 'Marketing revenue' || card._mrWired) return;
+        card._mrWired = true;
+        card.classList.add('mr-clickable');
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-haspopup', 'dialog');
+        card.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('.src-info')) return;   // let the ⓘ do its own thing
+          openMrBreakdown();
+        });
+        card.addEventListener('keydown', function (e) {
+          if ((e.key === 'Enter' || e.key === ' ') && !(e.target.closest && e.target.closest('.src-info'))) {
+            e.preventDefault(); openMrBreakdown();
+          }
+        });
+      });
+    }
+    (function wireMrModal() {
+      document.getElementById('mrClose').addEventListener('click', closeMrBreakdown);
+      document.getElementById('mrBackdrop').addEventListener('click', function (e) { if (e.target === this) closeMrBreakdown(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMrBreakdown(); });
+    })();
+
     function tuckKpiSubs() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
         var sub = card.querySelector(':scope > .muted');
@@ -739,6 +840,7 @@
       ]);
       tuckKpiSubs();   // hide each card's description behind an ⓘ next to its label
       linkBookingsCard();
+      linkMrCard();    // Marketing revenue card → click opens the per-source breakdown pop-up
       applyKpiDeltas(row);   // Compare delta chip under each card's value (#cmpSeg basis)
 
       // Revenue vs spend by month — spend as green bars (left $ axis), revenue as a

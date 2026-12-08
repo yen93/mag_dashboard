@@ -59,14 +59,20 @@
   bureau/tailor; Exec X is a separate sheet source, never deduped, always adds on top): **(1) ROAS-paid**
   = `public.roas_counted_deals` status='won' (`coalesce(xero_engagement_fee, value)`); **(2) organic
   search** = `public.ga4_ac_contact_source` `channel ~* 'organic'` + `deal_status='won'` (`deal_value`
-  AUD, FY from contact `cdate`); **(3) bureau/tailor** = `public.ac_deals_ytd` `status='won' AND
-  (is_bureau OR is_tailor)` (same identification as the Sales overview; NB that cache is **Jul 2024+**
-  so this reads 0 before FY25); **(4) Exec X** = `public.exec_x_revenue` summed by its **event-date FY**.
+  AUD, FY from contact `cdate`); **(3) bureau/tailor** = `public.ac_indirect_deals` `status=1` (won),
+  `value_aud`, FY from `cdate` (**CHANGED 2026-12-08** from `ac_deals_ytd`'s is_bureau/is_tailor sweep —
+  **now the SAME source as the Email & Partners tab**, so this bucket matches that tab's bureau+Tailor
+  won revenue exactly, e.g. FY27 **$51,710** vs the old $15,190; and because `ac_indirect_deals` reaches
+  back to 2021 it now has bureau/tailor revenue for **FY22+** instead of 0 before FY25. No dedup impact:
+  verified 0 deal_id overlap between `ac_indirect_deals` won and the roas/organic buckets);
+  **(4) Exec X** = `public.exec_x_revenue` summed by its **event-date FY**.
   Computed **server-side** in a new `MARKETING_REVENUE_SQL` in `marketing-roi.js` and attached per-FY to
   each `rows[]` as `marketingRevenue` + `marketingRevenueParts{roas,organic,bureauTailor,execX,total}`
   (and summed onto the `total` row); `roi.html`'s `render()` shows it as the **1st/highlighted KPI card**
   (as of 2026-11-04) with the per-bucket breakdown tucked in its ⓘ tooltip (`marketingRevenueSource` in
-  the payload = the card's source string). Grand total ≈ **$884k** across FY22–27.
+  the payload = the card's source string). Grand total ≈ **$1.74M** across FY22–27 (was ~$884k before the
+  2026-12-08 bureau/tailor source swap; per-FY now: FY22 $273k · FY23 $275k · FY24 $351k · FY25 $416k ·
+  FY26 $322k · FY27 $102k).
   **REVENUE vs SPEND BY MONTH chart (updated 2026-11-04):** `renderMonthChart()` now plots THREE series
   — green **marketing-spend bars** + the blue **MARKETING-revenue line** SHARE the LEFT $ axis (same
   magnitude, one `[0, niceCeil(max)]` scale — the old blue "Revenue" RIGHT axis was removed) and a gray
@@ -176,3 +182,20 @@
   advertising, website, software, printing and the work-pod team" instead of "by Xero account". The rule
   (tooltips never contain a data value, only explanation) was added to **DESIGN_GUIDE.md §6** ("Never bake
   a data VALUE into a tooltip"). Frontend + docs only; needs a Cloud Run redeploy.
+  **MARKETING REVENUE click-through BREAKDOWN pop-up (as of 2026-12-08):** the **Marketing revenue**
+  KPI card is now **clickable** (role=button, keyboard-operable) → opens a modal itemising the four
+  marketing-sourced buckets for the current selection: **Paid ads (ROAS) · Organic search · Bureau &
+  The Tailor · Executive X**, then the **total**. Built in `roi.html` (no server change): the modal
+  reuses the ROAS tab's `.inv-backdrop`/`.inv-modal` pattern (DESIGN_GUIDE §10) — markup `#mrBackdrop`/
+  `#mrBody`, opened by `openMrBreakdown()` from `currentRow().marketingRevenueParts`
+  (`{roas,organic,bureauTailor,execX,total}`), wired by `linkMrCard()` (called in `render()` beside
+  `linkBookingsCard()`), closed by ×/backdrop/Escape (`wireMrModal` IIFE). Clicking the card's ⓘ is
+  excluded so the tooltip still works. For a **custom date range** `marketingRevenueParts` is null, so
+  the pop-up shows the total only + a "pick a single FY to see the split" note. **Value audit:** the
+  card value was reported "incorrect" but is in fact the exact sum of the four buckets — verified against
+  the live DB (MAGTestProject `aivitcomiywiysrfwqxt`): the ROAS portion uses the SAME
+  `coalesce(xero_engagement_fee, value)` won formula as the ROAS tab (`roas.js`), there is **no overlap**
+  between the bureau/tailor and roas deal sets (dedup suppresses nothing), and `r.marketingRevenue =
+  roas+organic+bureauTailor+execX` per FY. The default view is the **current (partial) FY**, so the
+  headline reads low vs an all-time figure — select "All" to see the full total. No `app.js?v=` bump
+  (modal uses only already-loaded `fmt`/`esc`). Needs a Cloud Run redeploy.

@@ -34,7 +34,7 @@ const SRC =
 // Source string for the "Marketing revenue" card (marketing-attributed won revenue).
 const SRC_MR =
   'Live (Supabase): won revenue from paid-ad deals (roas_counted_deals) + organic-search deals ' +
-  '(ga4_ac_contact_source) + bureau/tailor deals (ac_deals_ytd) + Executive X (exec_x_revenue, ' +
+  '(ga4_ac_contact_source) + bureau/tailor deals (ac_indirect_deals) + Executive X (exec_x_revenue, ' +
   'from the Exec X ROI sheet). Deduped by deal_id; won deals only.';
 
 // AU financial-year END year from a date column: calendar year + 1 if month >= July.
@@ -166,9 +166,13 @@ const CATEGORIES_SQL = `
 //                     (status='won'; billed Xero engagement fee where invoiced, else value).
 //   • organic       → organic-search-sourced deals on public.ga4_ac_contact_source
 //                     (channel ~* 'organic', deal_status='won'; deal_value is AUD). FY from cdate.
-//   • bureauTailor  → won deals flagged is_bureau / is_tailor on public.ac_deals_ytd
-//                     (same identification as the Sales overview). FY from deal_created_at.
-//                     NB ac_deals_ytd only covers Jul 2024+, so this reads 0 before FY25.
+//   • bureauTailor  → won indirect/bureau + Tailor deals on public.ac_indirect_deals
+//                     (status=1 won, value_aud in AUD). This is the SAME source as the
+//                     Email & Partners tab, so this bucket now matches that tab's
+//                     bureau + Tailor won revenue exactly. FY from cdate. Covers FY22+
+//                     (ac_indirect_deals reaches back to 2021). (REPLACED ac_deals_ytd's
+//                     is_bureau/is_tailor sweep on 2026-12-08, which only covered Jul 2024+
+//                     and under-captured indirect deals — e.g. FY27 $15,190 vs $51,710.)
 //   • execX         → public.exec_x_revenue (static load of the Executive X ROI Report sheet),
 //                     summed by its event-date FY. Not an AC deal, so never deduped.
 const MARKETING_REVENUE_SQL = `
@@ -185,10 +189,10 @@ const MARKETING_REVENUE_SQL = `
     WHERE cs.channel ~* 'organic' AND cs.deal_status = 'won' AND cs.deal_id IS NOT NULL
   ),
   bt AS (
-    SELECT ac_deal_id::text AS deal_id, ${FY('deal_created_at')} AS fy_end,
-           deal_value::numeric AS rev, 3 AS pri, 'bureauTailor' AS bucket
-    FROM public.ac_deals_ytd
-    WHERE status = 'won' AND (is_bureau OR is_tailor)
+    SELECT deal_id, ${FY('cdate')} AS fy_end,
+           value_aud::numeric AS rev, 3 AS pri, 'bureauTailor' AS bucket
+    FROM public.ac_indirect_deals
+    WHERE status = 1 AND deal_id IS NOT NULL
   ),
   combined AS (
     SELECT * FROM roas UNION ALL SELECT * FROM organic UNION ALL SELECT * FROM bt
@@ -238,10 +242,10 @@ const MARKETING_REVENUE_MONTH_SQL = `
       AND cs.deal_id IS NOT NULL AND cs.cdate IS NOT NULL
   ),
   bt AS (
-    SELECT ac_deal_id::text AS deal_id, date_trunc('month', deal_created_at)::date AS m,
-           deal_value::numeric AS rev, 3 AS pri
-    FROM public.ac_deals_ytd
-    WHERE status = 'won' AND (is_bureau OR is_tailor) AND deal_created_at IS NOT NULL
+    SELECT deal_id, date_trunc('month', cdate)::date AS m,
+           value_aud::numeric AS rev, 3 AS pri
+    FROM public.ac_indirect_deals
+    WHERE status = 1 AND deal_id IS NOT NULL AND cdate IS NOT NULL
   ),
   combined AS (SELECT * FROM roas UNION ALL SELECT * FROM organic UNION ALL SELECT * FROM bt),
   dedup AS (SELECT DISTINCT ON (deal_id) deal_id, m, rev FROM combined ORDER BY deal_id, pri),
