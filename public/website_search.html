@@ -105,6 +105,15 @@
       transform: translateY(-2px);
       box-shadow: var(--mkt-shadow-lift);
     }
+    /* Clickable KPI tile (e.g. Google rating → Google Maps reviews) */
+    a.ws-kpi { text-decoration: none; color: inherit; cursor: pointer; }
+    a.ws-kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+    a.ws-kpi .label::after {
+      content: '↗';
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
     /* The hover-lift transform makes each KPI its own stacking context; without a z-index
        lift its upward ⓘ tooltip would be clipped behind the sticky controls bar (z-index:9)
        when the tile sits near the top of the scroll (DESIGN_GUIDE §4 / §6 gotcha). */
@@ -1369,6 +1378,10 @@
         var d = selData();
         body = '<div class="value">' + esc(fmtNum(d ? d[c.key] : null)) + '</div>';
         delta = kpiDelta(c.metric);
+      }
+      if (c.kind === 'rating') {
+        return '<a class="ws-kpi" href="https://maps.app.goo.gl/AZGraX6CuvnHASHq7" target="_blank" rel="noopener" ' +
+          'title="View our Google reviews on Google Maps">' + head + body + delta + '</a>';
       }
       return '<article class="ws-kpi">' + head + body + delta + '</article>';
     }
