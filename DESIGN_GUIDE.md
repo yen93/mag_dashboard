@@ -358,6 +358,15 @@ jargon-free sentences — no acronyms a new office hire wouldn't know.
   cache, API/webhook, JSON, "join", "query" — **and no marketing-tech jargon like "UTM",
   "UTM source/tag", "attribution join", "endpoint" or a file/route name**. If a term would
   make a non-technical reader pause, it doesn't belong in a tooltip.
+- **Never bake a data VALUE into a tooltip.** A tooltip *explains* the number; it must not
+  *restate* it. No dollar figures, counts, percentages, dates, or per-category breakdowns
+  ("ROAS-paid $X · Organic $Y · …") in `desc` or `source` — even when the value is computed
+  live. Such text reads as **hardcoded**, goes stale the instant a filter (FY, date range)
+  changes, and duplicates what the widget already shows. The live figures belong in the
+  **widget body** — the card value, a chart series, a table row — never in the explanation.
+  Describe *what* a breakdown is in words ("split across paid ads, organic search, bureau and
+  Executive X"), not its live amounts. (This is why the ROI tab's `tuckKpiSubs()` swaps in the
+  fixed `KPI_TIPS` copy and drops the computed `$` sub-line instead of folding it into the ⓘ.)
 - **Describe the real-world thing instead.** Not `ac_indirect_deals` → "deals that reach us
   through speaker bureaus or agencies". Not "whose UTM source is linkedin" → "people who
   reached us through LinkedIn". Not `status=1` / "won bool" → "deals we won".
@@ -369,8 +378,9 @@ jargon-free sentences — no acronyms a new office hire wouldn't know.
   "this is a traceable minimum, so the real figure is usually higher") over a terse label.
 
 Quick test before you ship a tooltip: *would a MAG office worker who has never seen the
-codebase understand every word?* If not, rewrite it. Reference: the two "Direct vs Indirect"
-cards on `sales_overview.html` (share of income / # of leads).
+codebase understand every word, and does it contain zero live numbers?* If a word would make
+them pause, or a dollar/count/percentage/date has crept in, rewrite it. Reference: the two
+"Direct vs Indirect" cards on `sales_overview.html` (share of income / # of leads).
 
 **Scope:** this is NOT just for new pages — **every card, every table and every chart/graph on
 every tab must carry one, with no exceptions** (marketing / leads_bookings / spend_roi /

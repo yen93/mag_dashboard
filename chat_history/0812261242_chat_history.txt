@@ -1,0 +1,132 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-08
+Session: Marketing Overview (marketing.html) changes — chart removals/rename, Bureau & Tailor exclude toggle, EDM engagement trend fixes, Website visits & AI made monthly
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/081226_marketing_overview_removals_and_rename.txt: on marketing.html remove the
+graphs "Where revenue comes from", "Enquiries vs bookings", "Followers by platform" and rename
+"Lead source mix" to "Leads by source".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/overview.txt (per project rules), then removed the three chart cards and
+all their JS (renderEnqBookChart/currentEnqBookMonths, renderRevSrcChart, renderFollowersChart/
+platformRowsForFy, loadPlatforms + PLAT state, drawCharts/loader call sites incl. two leftover calls
+in loadRoiCards/loadEnquiries) and renamed the doughnut to "Leads by source" (heading + custom-range
+note). Verified no dangling references; refreshed stale comments; updated the context file. Noted a
+manual Cloud Run redeploy is needed (never deployed by Claude).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit for the changes.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff (also saw unrelated sales debrief changes) and returned a single
+conventional-commit line covering the marketing chart removals/rename plus the debrief field sweep.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/081226_marketing_exclude_partners_toggle.txt: add a toggle in "Spend vs revenue
+by channel" to exclude bureau and tailor values; it should also affect the Marketing revenue card.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added a compact segmented control #chPartnersSeg (All channels / Exclude Bureau & Tailor) in the
+card head (.segmented.seg-sm CSS), an exclPartners() helper, filtering of CH_DEFS in
+renderRoasChannelChart, and netting of marketingRevenueParts.bureauTailor (confirmed present in
+server/metrics/marketing-roi.js) out of revenueCard() with a toggle-aware tooltip. Wired via
+wireSeg to re-render KPIs + chart. Context file updated; redeploy needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit message.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a feat(marketing) one-liner for the exclude-partners toggle.
+
+--------------------------------------------------------------------------------
+USER:
+Reported the "EDM engagement trend" graph shows incorrect data for the custom date range 12m.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Root cause: the chart bucketed the 12 all-time account rows (campaigns.rows) by last-send month;
+automated campaigns carry LIFETIME sends and the list isn't the set sent in the window. Queried the
+live edm_report_metrics row: campaign_windows has keys 12m/30d/90d/all/fy22-fy27, 12m window has a
+summary (open rate 35.18%) and 10 in-window campaigns. Mirrored edm.html's pattern: loadEdm stores
+EDM.campaignWindows; new edmWindowKey() resolves FY key or quick range (30d/90d/12m) / matching
+from-to; currentEdmMonths() buckets that window's campaigns, falling back to all-time rows only for
+arbitrary custom ranges. Context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit (working tree also had website_search / GA4 monthly traffic changes).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a combined one-liner.
+
+--------------------------------------------------------------------------------
+USER:
+/q — why does the EDM engagement trend only show till Oct?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. Snapshot is current (captured 2026-12-07, windows end 2026-12-07), but the
+per-window campaign lists (built by edm-sync via date-scoped run_campaign_performance_report) contain
+only broadcast campaigns; the Nov/Dec automation emails (Email 5 KS closing, Email 1 KS gift
+delivery, Email 3 Prism of Growth, type single_automated) appear only in the all-time rows. So the
+windowed trend ended in October.
+
+--------------------------------------------------------------------------------
+USER:
+"do fix it. it should reflect till current month"
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+currentEdmMonths() now supplements the window's campaigns with all-time rows whose lastSent falls
+within win.from..win.to and whose id is not already in the window (dedupe by id), so FY27/12m plot
+Jul->Dec. Supplemented rows carry lifetime metrics (stated caveat). Context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+Task: update the "Website visits & AI" graph to display month-to-month data.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Server already returns trafficByMonth (ga4_website_traffic_monthly, 45 rows Apr 2023-Dec 2026
+verified by SELECT). Rewrote renderWebAiChart to a monthly combo (sessions bars + AI-visits line,
+dual axis) off WST.trafficByMonth; loadWebsiteTraffic stores it; added trafficMonths() (FY toggle or
+custom range via monthInRange) and webAiMonthLabel(); removed WST_FYS and FY-spotlight styling;
+updated the card tooltip. Context file updated; redeploy needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a feat(marketing) one-liner covering the monthly Website visits & AI chart and the EDM
+trend change.
+
+--------------------------------------------------------------------------------
+USER:
+/q — why does the EDM trend only show March to Dec with the 12m custom range?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only SELECT: the 12m window (2025-12-07 to 2026-12-07) holds 10 broadcast campaigns, the first
+on 2026-03-04, plus the three Nov/Dec automation emails. No campaigns were sent Dec 2025-Feb 2026
+(and none in June), so nothing to plot before March — expected, not a bug.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built, CLAUDE.md/context, .gitignore (no git commands).
+
+================================================================================
+END OF EXPORT
+================================================================================

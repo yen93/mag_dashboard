@@ -237,7 +237,7 @@
       </div>
 
       <!-- <div class="card col-12">
-        <div class="card-head"><h3>Where the spend goes</h3><span class="head-info" id="catInfo" data-info="Marketing spend by Xero account (Advertising, Website, Software, Printing, WrkPod Staff) for the selected FY."></span><span class="chips" id="catChips"></span></div>
+        <div class="card-head"><h3>Where the spend goes</h3><span class="head-info" id="catInfo" data-info="Where marketing money went this year, by category — advertising, website, software, printing and the work-pod team."></span><span class="chips" id="catChips"></span></div>
         <div class="chart-box" id="roi-cat-chart" style="height:360px"><canvas id="roiCatCanvas"></canvas></div>
       </div> -->
 
@@ -363,10 +363,10 @@
         var label = card.querySelector('.label');
         var tip = label && KPI_TIPS[label.textContent.trim()];
         if (tip) {
-          // Keep the live per-bucket figures on Marketing revenue (computed, not static copy).
-          var live = (label.textContent.trim() === 'Marketing revenue' && desc.indexOf('ROAS-paid') > -1)
-            ? ' ' + desc.slice(desc.indexOf('ROAS-paid')) : '';
-          desc = tip.desc + live;
+          // The ⓘ carries the plain-language explanation ONLY — never live $ figures or a
+          // per-bucket breakdown. Those read as hardcoded, go stale the moment the FY filter
+          // changes, and belong in the card/chart body, not in the tooltip.
+          desc = tip.desc;
           source = tip.source;
         }
         if (label && !label.querySelector('.src-info') && (desc || source)) {
@@ -392,7 +392,7 @@
     var INFO_SRC = {
       monthInfo: 'Xero (marketing & company revenue, marketing spend)',
       channelInfo: 'Xero (marketing spend by month)',
-      fyInfo: 'Marketing-sourced won deals (ActiveCampaign) and Xero marketing spend; company revenue shown from Xero P&L (data cache)',
+      fyInfo: 'Marketing-sourced won deals (ActiveCampaign) and Xero marketing spend; company revenue from Xero P&L',
       pipeInfo: 'ActiveCampaign deals'
     };
     function setChips(id, meta) {
@@ -695,16 +695,12 @@
       // Exec X), deduped by deal_id. This is the headline card AND the revenue input for the
       // ratio cards below (Return on spend / Net ROI / Avg revenue per client) — the whole-business
       // "Total company revenue" card is display-only and no longer feeds any ratio here.
-      var mp = row.marketingRevenueParts;   // per-bucket breakdown (per-FY only; null for a custom range)
       var mRev = (row.marketingRevenue != null) ? row.marketingRevenue : null;
       var mrMeta = { source: (ROI && ROI.marketingRevenueSource) || '', status: 'live' };
+      // Sub-line (hidden behind the ⓘ by tuckKpiSubs, which swaps in the approved KPI_TIPS copy) —
+      // a plain description only, never the live per-bucket $ figures.
       var mrSub = (mRev == null) ? null
-        : mp
-          ? 'Won revenue from marketing-sourced deals, deduped. ROAS-paid ' + fmt(mp.roas, 'currency') +
-            ' · Organic search ' + fmt(mp.organic, 'currency') +
-            ' · Bureau/Tailor ' + fmt(mp.bureauTailor, 'currency') +
-            ' · Exec X ' + fmt(mp.execX, 'currency')
-          : 'Won revenue from marketing-sourced deals, deduped (selected range).';
+        : 'Won revenue from marketing-sourced deals, split across paid ads, organic search, bureau/Tailor and Executive X.';
       // Return on MARKETING spend = marketing revenue ÷ marketing spend (was whole-business revenue).
       var roi = (mRev != null && spend) ? mRev / spend : null;
       var spendSub = !row.hasSpend ? 'No marketing spend recorded for this FY' :

@@ -1,0 +1,2 @@
+## main task: update roi.html
+- "Marketing revenue" card value is incorrect. it should include ROAS reveue + bureau and tailor revenue + exec x revenue. when we click on the card, there should be a pop up of the breakdown.

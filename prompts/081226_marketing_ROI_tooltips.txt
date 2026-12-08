@@ -1,0 +1,3 @@
+## update roi.html
+- ROI tab: "Marketing revenue" card tooltip is showing hardcoded values. update design md so that tooltips never reflect hardcoded values. and they never show technical details. intended users of this dashboard are non technical employees of MAG.
+- update tool tips in tab as needed

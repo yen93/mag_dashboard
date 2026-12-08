@@ -164,3 +164,15 @@
   init), and `tuckKpiSubs()` (post-processes `renderKpis` output on every `render()`, selecting each
   card's `:scope > .muted` sub). The shared `app.js` `srcInfo`/`renderKpis` were **NOT** changed, so
   **no `app.js?v=` bump**. Frontend-only; needs a Cloud Run redeploy.
+  **TOOLTIPS = PLAIN LANGUAGE, NO LIVE VALUES (as of 2026-12-08):** the **Marketing revenue** card ⓘ
+  used to append the live per-bucket $ breakdown ("ROAS-paid $X · Organic search $Y · Bureau/Tailor $Z
+  · Exec X $W", built in `tuckKpiSubs()` from `row.marketingRevenueParts`). Non-technical MAG staff read
+  those baked-in figures as **hardcoded** (and they go stale on an FY change), so `tuckKpiSubs()` now uses
+  the fixed `KPI_TIPS` copy ONLY — `desc = tip.desc` (no `live` append) — and `mrSub` no longer builds the
+  `mp` breakdown string (the `var mp = row.marketingRevenueParts` read was removed from `render()`). The
+  per-bucket split is **described in words only** ("split across paid ads, organic search, bureau/Tailor
+  and Executive X"), never as amounts; the live total stays on the card value. Also de-jargoned: the FY
+  table source line dropped "(data cache)" and the "Where the spend goes" chart ⓘ now says "by category —
+  advertising, website, software, printing and the work-pod team" instead of "by Xero account". The rule
+  (tooltips never contain a data value, only explanation) was added to **DESIGN_GUIDE.md §6** ("Never bake
+  a data VALUE into a tooltip"). Frontend + docs only; needs a Cloud Run redeploy.
