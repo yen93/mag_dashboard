@@ -1453,7 +1453,8 @@
               var diff = (b.amount || 0) - (a.amount || 0);
               return diff !== 0 ? diff : a.vendor.toLowerCase().localeCompare(b.vendor.toLowerCase());
             }) : [];
-            var totalOnly = String(bk.name || '').trim().toLowerCase() === 'wrkpod staff';
+            var bkKey = String(bk.name || '').trim().toLowerCase();
+            var totalOnly = bkKey === 'wrkpod staff' || bkKey === 'wages';
             var focusCls = (focusBucket && focusBucket === bk.name) ? ' ch-focus' : '';
             var cls = 'ch-bucket' + focusCls + (totalOnly ? ' ch-total-only' : '');
             var listHtml = totalOnly ? '' : (items.length
