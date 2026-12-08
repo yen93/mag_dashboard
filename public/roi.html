@@ -313,6 +313,20 @@
     </div>
   </div>
 
+  <!-- Inbound bookings by-source breakdown pop-up. Same .items-* chrome. -->
+  <div class="items-backdrop" id="bkBackdrop" onclick="if(event.target===this)closeBookingsBreakdown()">
+    <div class="items-modal" role="dialog" aria-modal="true" aria-labelledby="bkTitle">
+      <div class="items-modal-head">
+        <div>
+          <h3 id="bkTitle">Inbound bookings</h3>
+          <div id="bkSub" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <button type="button" class="items-close" aria-label="Close" onclick="closeBookingsBreakdown()">&times;</button>
+      </div>
+      <div id="bkBody" class="items-modal-body"></div>
+    </div>
+  </div>
+
   <script src="vendor/chart.umd.min.js"></script>
   <script src="app.js?v=31"></script>
   <script>
@@ -378,18 +392,34 @@
     };
     // Inbound bookings = won enquiries across all sources — the SAME rows as marketing.html's
     // "Inbound bookings" card and leads_bookings.html (GET /api/marketing/leads-by-source).
-    var BK = { rows: [], byMonth: [], loaded: false };
+    var BK = { rows: [], byMonth: [], sources: [], loaded: false };
     function loadBookings() {
       fetchJSON('/api/marketing/leads-by-source').then(function (d) {
+        BK.rows = ((d && d.data) || []).map(function (r) {
+          return { source: r.source, month: r.month, fyEnd: r.fyEnd,
+                   enquiries: Number(r.enquiries) || 0, bookings: Number(r.bookings) || 0 };
+        });
+        BK.sources = (d && d.sources) || [];
         var by = {};
-        ((d && d.data) || []).forEach(function (r) {
+        BK.rows.forEach(function (r) {
           var o = by[r.month] || (by[r.month] = { month: r.month, fyEnd: r.fyEnd, total: 0 });
-          o.total += Number(r.bookings) || 0;
+          o.total += r.bookings;
         });
         BK.byMonth = Object.keys(by).sort().map(function (k) { return by[k]; });
         BK.loaded = true;
         if (ROI) render();
       }).catch(function (err) { console.error('bookings', err); });
+    }
+    // Inbound bookings per source for the current selection (FY / all / custom range).
+    function bookingsBySource() {
+      var acc = {};
+      (BK.rows || []).forEach(function (r) {
+        var ok = CUSTOM ? monthInRange(r.month) : (SEL === 'all' || SEL == null || r.fyEnd === SEL);
+        if (ok) acc[r.source] = (acc[r.source] || 0) + r.bookings;
+      });
+      // Keep the leads-by-source master order; drop sources with no bookings in the selection.
+      var order = (BK.sources && BK.sources.length) ? BK.sources : Object.keys(acc);
+      return order.filter(function (s) { return acc[s]; }).map(function (s) { return { source: s, bookings: acc[s] }; });
     }
     function inboundBookings() {
       if (!BK.loaded) return null;
@@ -406,20 +436,25 @@
       var fc = label.firstChild;
       return (fc && fc.nodeType === 3) ? fc.textContent.trim() : label.textContent.trim();
     }
-    // Make the Inbound bookings card a link to the Leads & Bookings "All leads" table.
+    // Make the Inbound bookings card open a per-source breakdown pop-up (with a link to the
+    // full Leads & Bookings "All leads" table inside the modal).
     function linkBookingsCard() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
         var l = card.querySelector('.label');
-        if (!l || kpiOwnLabel(l) !== 'Inbound bookings') return;
-        card.style.cursor = 'pointer';
-        card.setAttribute('role', 'link');
+        if (!l || kpiOwnLabel(l) !== 'Inbound bookings' || card._bkWired) return;
+        card._bkWired = true;
+        card.classList.add('mr-clickable');
+        card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-haspopup', 'dialog');
         card.addEventListener('click', function (e) {
-          if (e.target.closest && e.target.closest('.src-info')) return;
-          location.href = 'leads_bookings.html#all-leads';
+          if (e.target.closest && e.target.closest('.src-info')) return;   // let the ⓘ do its own thing
+          openBookingsBreakdown();
         });
         card.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') location.href = 'leads_bookings.html#all-leads';
+          if ((e.key === 'Enter' || e.key === ' ') && !(e.target.closest && e.target.closest('.src-info'))) {
+            e.preventDefault(); openBookingsBreakdown();
+          }
         });
       });
     }
@@ -466,6 +501,39 @@
       document.getElementById('mrBackdrop').style.display = 'flex';
     }
     function closeMrBreakdown() { document.getElementById('mrBackdrop').style.display = 'none'; }
+
+    // Inbound bookings breakdown pop-up — won enquiries split by source for the current
+    // selection (same .items-* chrome), with a link to the full "All leads" table.
+    function openBookingsBreakdown() {
+      var scope = CUSTOM ? 'selected range' : (SEL === 'all' || SEL == null ? 'all years'
+        : (currentRow() && currentRow().fy) || '');
+      document.getElementById('bkSub').textContent = 'By source · ' + scope;
+      var bodyEl = document.getElementById('bkBody');
+      var link = '<div class="mr-note"><a href="leads_bookings.html#all-leads" style="color:var(--roi-accent);font-weight:600">See all leads →</a></div>';
+      if (!BK.loaded) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">Loading…</div>';
+      } else {
+        var items = bookingsBySource();
+        var total = items.reduce(function (a, s) { return a + s.bookings; }, 0);
+        if (!items.length) {
+          bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">No bookings from marketing sources in this period.</div>' + link;
+        } else {
+          bodyEl.innerHTML =
+            '<div class="items-count muted">' + items.length + ' source' + (items.length === 1 ? '' : 's') + '</div>' +
+            '<ol class="items-list">' +
+            items.map(function (s) {
+              return '<li><div class="item-row"><span>' + esc(s.source) + '</span>' +
+                '<span class="item-val">' + s.bookings + '</span></div></li>';
+            }).join('') +
+            '</ol>' +
+            '<div class="items-total"><span>Total bookings</span><span class="item-val">' + total + '</span></div>' +
+            link;
+        }
+      }
+      document.getElementById('bkBackdrop').style.display = 'flex';
+    }
+    function closeBookingsBreakdown() { document.getElementById('bkBackdrop').style.display = 'none'; }
+
     // Make the Marketing revenue card open the breakdown pop-up (re-applied each render()).
     function linkMrCard() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
@@ -489,7 +557,7 @@
     }
     // × and backdrop-click close via inline onclick in the markup; add Escape here.
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeMrBreakdown(); closePipeBreakdown(); }
+      if (e.key === 'Escape') { closeMrBreakdown(); closePipeBreakdown(); closeBookingsBreakdown(); }
     });
 
     function tuckKpiSubs() {

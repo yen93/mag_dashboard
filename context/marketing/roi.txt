@@ -217,7 +217,16 @@
   `openMrBreakdown()` from `currentRow().marketingRevenueParts` (`{roas,organic,bureauTailor,execX,total}`),
   wired by `linkMrCard()` (called in `render()` beside `linkBookingsCard()`). Clicking the card's ⓘ is
   excluded so the tooltip still works. For a **custom date range** `marketingRevenueParts` is null, so
-  the pop-up shows the total only + a "pick a single FY to see the split" note. **Value audit:** the
+  the pop-up shows the total only + a "pick a single FY to see the split" note.
+  **INBOUND BOOKINGS click-through BREAKDOWN pop-up (as of 2026-12-08):** the **Inbound bookings** card
+  **no longer navigates** to leads_bookings on click — it now opens a **by-source breakdown modal**
+  (`#bkBackdrop`, `openBookingsBreakdown()`, same `.items-*` chrome) listing won bookings per source
+  (Google Ads · Bing Ads · Paid Ads · Organic · Tailor · Bureau, leads-by-source master order) + a total,
+  with a **"See all leads →" link** to `leads_bookings.html#all-leads` inside the modal (preserving the
+  old drill-through). `loadBookings()` now keeps the raw per-source rows (`BK.rows`) + `BK.sources` from
+  `/api/marketing/leads-by-source`; `bookingsBySource()` sums bookings by source for the current
+  FY/all/custom selection (reconciles with the card total `inboundBookings()`). `linkBookingsCard()`
+  repurposed from a link to the pop-up opener (guarded by `card._bkWired`; ⓘ click excluded). **Value audit:** the
   card value was reported "incorrect" but is in fact the exact sum of the four buckets — verified against
   the live DB (MAGTestProject `aivitcomiywiysrfwqxt`): the ROAS portion uses the SAME
   `coalesce(xero_engagement_fee, value)` won formula as the ROAS tab (`roas.js`), there is **no overlap**
