@@ -1,0 +1,8 @@
+## main task: update marketing.html
+- remove remove_graphs
+- rename "Lead source mix" to "Leads by source"
+
+**remove_graphs:**
+"Where revenue comes from"
+"Enquiries vs bookings"
+"Followers by platform"

@@ -32,3 +32,16 @@
   bookings/won per FY: FY22 34 · FY23 44 · FY24 44 · FY25 40 · FY26 21 · FY27 8. (Both pages reconcile to
   these; organic has rows only in FY27 — GA4 ~60-day retention.) Server + frontend change (no `app.js` bump) →
   needs a **Cloud Run redeploy**.
+
+  **2026-12-08 — three charts removed + one renamed (marketing.html frontend only, no app.js bump,
+  no server change).** Removed the "Enquiries vs bookings" (`enqBookCanvas`), "Where revenue comes
+  from" (`revSrcCanvas`) and "Followers by platform" (`followersCanvas`) chart cards, plus their
+  render fns (`renderEnqBookChart` + `currentEnqBookMonths` + `C_ENQ`/`C_BOOK`/`_c2`,
+  `renderRevSrcChart`/`_revSrcChart`, `renderFollowersChart`/`platformRowsForFy`/`_follChart`), the
+  now-dead `loadPlatforms()` loader + its call + the `PLAT` state var (the `/api/marketing/platforms`
+  fetch is gone from this page — the endpoint still powers the Social Platforms tab), and the stale
+  `drawCharts()`/loader call sites. `ENQ.byMonth`/`BOOKINGS.byMonth` are still computed but now unused
+  here (harmless). Renamed the "Lead source mix" doughnut (`leadSrcCanvas`, `renderLeadSrcChart`) to
+  **"Leads by source"** (card `<h3>` + its custom-range chart-note copy). Remaining Overview charts:
+  Spend vs revenue by channel, Revenue vs spend by month, EDM engagement trend, Website visits & AI,
+  Leads by source. Needs a Cloud Run redeploy to go live.

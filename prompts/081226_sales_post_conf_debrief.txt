@@ -1,0 +1,11 @@
+## main task:
+- alter table sales_liv_deals. add new_columns
+- update sales-deals-sync. new additional step to fetch values of ac_fields and populate new_columns
+
+**new_columns:**
+debrief_is_organized
+debrief_fathom_link
+
+**ac_fields:**
+"Debrief call organised?"
+"Debrief Call Fathom Link"

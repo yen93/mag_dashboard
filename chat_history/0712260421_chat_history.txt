@@ -1,0 +1,91 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-07
+Session: JAYCEL deal caches + jaycel-deals-sync edge fn; new Sales "Trojan Horse" tab; Sales "Breakdowns" tab deleted
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/071226_sales_jaycel_deals_sync.txt: create two new tables
+(trojan_horse_deals, exec_x_master_deals), a new edge function that upserts all deals
+from AC pipeline "PROJECT TROJAN HORSE: POST CONFERENCE (JAYCEL)" (+ fields "Debrief
+call organised?", status, "Debrief Call Fathom Link") and "EXECUTIVE X MASTER (JAYCEL)"
+(+ "Invited to Executive X?", "Executive X Participant", "Post Executive X debrief call?"),
+schedule it Mon-Fri 05:30 PH, and run it once as a full execution.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, context/sales/overview.txt and the existing sales-deals-sync edge fn as
+the pattern. Resolved the pipelines via the ActiveCampaign connector: Trojan Horse Post
+Conference = dealGroup 17, Executive X Master = dealGroup 14 (a separate group 20
+"POST-EXECUTIVE X" exists and was NOT used). Resolved custom-field ids: 29 debrief organised,
+43 Fathom link, 30 invited to Exec X, 9 Exec X participant, 53 post Exec X debrief. Confirmed
+the activecampaign_deals mirror holds groups 14/17 (100 each), value is in cents, and the
+mirror refresh (05:00 PH) runs before 05:30 PH.
+Created migrations 20261207120000 (tables) and 20261207121000 (cron), and
+supabase/functions/jaycel-deals-sync/index.ts (base cols from the mirror, per-field
+dealCustomFieldData bulk sweeps, owner names via AC users, upsert on deal_id). Applied the
+tables, deployed the fn with verify_jwt=false, scheduled cron jaycel-deals-sync-weekday
+(jobid 56, 30 21 * * 0-4 = 05:30 PH). Ran ?sync=1: 6.8s, 100 deals per pipeline, zero errors
+(18 debrief-organised, 6 Fathom links; Exec X fields 30/53 untagged). Spot-checked rows.
+Updated context/shared/data-pipeline.txt and wrote memory note jaycel-pipeline-deal-caches.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/071226_sales_trojan_horse_tab.txt (interrupted once, then re-sent with
+clarifications): new Sales tab "Trojan Horse" next to the reference tab
+sales_post_conference.html; table = join of trojan_horse_deals and exec_x_master_deals, all
+columns, plus Value and Value source (invoice_tracking.engagement_fee from Xero, fallback
+activecampaign_deals.value from AC); per-FY toggle like Marketing; cards + month-to-month
+graphs for four important metrics (debrief:engagements, debrief delivered:organised, Exec X
+invites:accepted, # post-Exec X debrief calls), assistant to decide cards vs graphs.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the Post Conference backend (server/metrics/sales-post-conference.js), page, route
+wiring in server/index.js, renderSalesSidebar and fmt() in app.js. Verified the two tables
+are disjoint (0 deal_id overlap) so "join" = UNION tagged by pipeline. Built
+server/metrics/sales-trojan-horse.js (UNION + hardcoded stage-name map for groups 14/17 +
+invoice_tracking lateral join; dealValueSource Xero/AC), route GET /api/sales/trojan-horse,
+sidebar item in app.js, and public/sales_trojan_horse.html (per-FY segmented toggle, 6
+click-to-filter KPI cards, 2 line funnel charts + 2 doughnuts, combined deals table).
+Bumped app.js?v=35 -> 36 on the Sales-family pages. Validated: node --check, the exact SQL on
+live DB (Xero fees match well), module loads with correct pending shape. Wrote
+context/sales/trojan-horse.txt, updated overview.txt + CLAUDE.md map, memory note
+trojan-horse-tab. Noted data reality: Exec X invited/post-Exec X fields are untagged so
+metric 3 shows a dash and metric 4 is 0. Cloud Run redeploy needed (user does it).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status and returned a single git commit line for the Trojan Horse tab +
+jaycel-deals-sync work (with a git add -A variant, since -am misses new files).
+
+--------------------------------------------------------------------------------
+USER:
+delete sales_breakdowns.html tab
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Removed the Breakdowns item from renderSalesSidebar, git rm'd public/sales_breakdowns.html
+(empty "needs setup" scaffolding, no API), bumped app.js?v=36 -> 37 on the remaining Sales
+pages, updated context/sales/overview.txt, CLAUDE.md, trojan-horse.txt and the memory note.
+Verified app.js syntax and the file's absence. Sales bar is now 8 tabs.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a git add -A && git commit line for the Breakdowns removal.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore (no git).
+
+================================================================================
+END OF EXPORT
+================================================================================

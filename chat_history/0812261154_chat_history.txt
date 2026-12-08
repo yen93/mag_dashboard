@@ -1,0 +1,57 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-08
+Session: Q&A on which edge function syncs sales_liv_deals, then adding debrief columns to sales_liv_deals + sales-deals-sync
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+/q — "what's the edge function that syncs sales_liv_deals?" (read-only mode).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Grepped the repo and read supabase/functions/sales-deals-sync/index.ts. Answered: the
+function is `sales-deals-sync`. It fills public.sales_liv_deals (cache behind
+GET /api/sales/deals), UPSERTs on deal_id (never truncates), runs Mon-Fri 06:00 PH via
+pg_cron, scope = AC group 3 deals created in 2026, sweeps AC deal custom fields in bulk
+feeds, then a bounded per-deal enrichment pass. ?backfill=1 loads all group-3 history
+(pre-2026 rows in_scope=false). No changes made.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/081226_sales_post_conf_debrief.txt. Task: alter sales_liv_deals to add
+debrief_is_organized and debrief_fathom_link; update sales-deals-sync with a step that
+fetches AC fields "Debrief call organised?" and "Debrief Call Fathom Link" into them.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, the full edge function and the previous post_event migration. Looked up
+AC deal custom fields: "Debrief call organised?" = dealCustomFieldMeta id 29 (checkbox
+Yes/No); "Debrief Call Fathom Link " = id 43 (text). Confirmed via information_schema the
+columns did not exist (first execute_sql call failed for a missing project_id; retried with
+project aivitcomiywiysrfwqxt).
+
+Changes:
+- New migration supabase/migrations/20261208120000_add_debrief_cols_to_sales_liv_deals.sql
+  (add column if not exists, text x2, comments) — APPLIED to live DB and verified.
+- supabase/functions/sales-deals-sync/index.ts: FieldIds/matchFields gained debriefOrg
+  (label contains "debrief"+"organis") and debriefFathom ("debrief"+"fathom"), fallback ids
+  29/43; BaseRecord, Summary, BackfillSummary gained the columns/counters; both run() and
+  runBackfill() sweep both fields via fetchDealFieldMap and write them on upsert.
+- context/sales/overview.txt updated with the new columns.
+Not deployed: the edge function source is updated but must be redeployed by the user with
+--no-verify-jwt (otherwise pg_cron's header-less POST 401s silently). Columns stay NULL
+until then. No Cloud Run redeploy needed (no route/page change).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore (no git).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this file, updated as_built.txt (header + sales_liv_deals entry). CLAUDE.md and
+.gitignore needed no change (per-topic detail already in context/sales/overview.txt;
+.gitignore already covers secrets). No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

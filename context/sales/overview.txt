@@ -62,7 +62,7 @@
   Alternate Leads (`context/sales/alternate-leads.txt`).
 
 - **`sales_liv_deals` base-sweep columns (filled by `sales-deals-sync` — daily + `?backfill=1`):**
-  the function sweeps five AC deal custom-field dropdowns in single bulk feeds →
+  the function sweeps seven AC deal custom-field dropdowns/fields in single bulk feeds →
   `direct_or_indirect` (field 6), `lead_type` (field 14), `demo_organised` (field 13), and
   (added 2026-12-05) `post_event_gift_sent` (field 51 "Post conference gift sent?", Yes/No) +
   `post_event_vids_sold` (field 52 "Upsell: Post conference video series", Yes/No). The two
@@ -72,3 +72,12 @@
   demo_organised, which is why it was safe to add. Migration
   `20261205120000_add_post_event_cols_to_sales_liv_deals.sql`; edge fn redeployed (v34,
   verify_jwt=false). No dashboard route/page change ⇒ no Cloud Run redeploy needed for this.
+  **(added 2026-12-08)** two more via the same `fetchDealFieldMap` sweep →
+  `debrief_is_organized` (field 29 "Debrief call organised?", **checkbox** Yes/No — `cleanValue`
+  strips the `||` wrapper to a plain "Yes"/"No") + `debrief_fathom_link` (field 43 "Debrief Call
+  Fathom Link", **text**/URL). Label match requires both "debrief"+"organis" (vs field 53 "Post
+  Executive X debrief call?") and both "debrief"+"fathom" (vs field 44 "Briefing Call Fathom
+  Link"); fallback ids 29/43. Both **present but not yet surfaced on any tab** — ready for a future
+  debrief view. Migration `20261208120000_add_debrief_cols_to_sales_liv_deals.sql` (applied). Edge
+  fn source updated in-repo — **needs an edge-fn redeploy (`--no-verify-jwt`)** to start populating;
+  no dashboard route/page change ⇒ no Cloud Run redeploy needed.

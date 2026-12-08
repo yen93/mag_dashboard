@@ -197,10 +197,10 @@
 
       <div class="kpi-grid" id="mktKpis"></div>
 
-      <!-- Chart grid. Order (graph_order): ROI by month, ROAS by channel, Rev vs spend,
-           Enquiries vs bookings, then the rest — mirrors the artifact Overview's
-           "one signature view from every tab". All charts are now wired live — EDM trend
-           from the EDM campaign report, Website & AI from the GA4 traffic snapshots. -->
+      <!-- Chart grid: Spend vs revenue by channel, Revenue vs spend by month, EDM
+           engagement trend, Website visits & AI, Leads by source. All charts are wired
+           live — EDM trend from the EDM campaign report, Website & AI from the GA4
+           traffic snapshots. -->
       <div class="grid">
         <!-- 2 · ROAS / spend vs revenue by channel -->
         <div class="card col-6">
@@ -223,27 +223,6 @@
           <div class="chart-box"><canvas id="spendRevCanvas"></canvas></div>
         </div>
 
-        <!-- 4 · Enquiries vs bookings -->
-        <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Enquiries vs bookings <span class="head-info"
-              data-info="New enquiries and won bookings each month."
-              data-src="ActiveCampaign deals + GA4/Ads leads"></span></h3>
-          </div>
-          <div class="chart-box"><canvas id="enqBookCanvas"></canvas></div>
-        </div>
-
-        <!-- 5 · Where revenue comes from -->
-        <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Where revenue comes from <span class="head-info"
-              data-info="Won marketing revenue split by where it came from — ads, organic search, bureau/The Tailor and Exec X."
-              data-src="marketing-attributed deals"></span></h3>
-          </div>
-          <div class="chart-box"><canvas id="revSrcCanvas"></canvas></div>
-          <p class="yrly-note">Annual data provided by other teams</p>
-        </div>
-
         <!-- 6 · EDM engagement trend (LIVE from the EDM campaign report) -->
         <div class="card col-6">
           <div class="card-head" style="display:block;margin-bottom:10px">
@@ -264,20 +243,10 @@
           <div class="chart-box"><canvas id="webAiCanvas"></canvas></div>
         </div>
 
-        <!-- 9 · Followers by platform -->
+        <!-- 10 · Leads by source -->
         <div class="card col-6">
           <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Followers by platform <span class="head-info"
-              data-info="Current followers on each social channel. James' personal LinkedIn is the big authority audience."
-              data-src="Social Platforms (Apify snapshot)"></span></h3>
-          </div>
-          <div class="chart-box"><canvas id="followersCanvas"></canvas></div>
-        </div>
-
-        <!-- 10 · Lead source mix -->
-        <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Lead source mix <span class="head-info"
+            <h3>Leads by source <span class="head-info"
               data-info="Share of enquiries by where they came from — ads, organic search, and bureau/partners."
               data-src="Leads &amp; Bookings (enquiries by source)"></span></h3>
           </div>
@@ -309,11 +278,10 @@
     var KPIS = [];   // all six cards are now computed live (see the *Card() builders below)
 
     // Live per-FY state (counts across the two sources, deduped by deal).
-    // byMonth = [{ month:'YYYY-MM', fyEnd, total }] feeding the Enquiries vs bookings chart.
     var ENQ = { byFy: {}, byMonth: [], total: null, loaded: false, range: null };      // all deals
     var BOOKINGS = { byFy: {}, byMonth: [], total: null, loaded: false, range: null };  // won deals
 
-    // The enquiry/booking cards + the Enquiries-vs-bookings chart are built from the SAME
+    // The enquiry/booking cards are built from the SAME
     // rows that drive leads_bookings.html's "By source" + "All leads" tables
     // (GET /api/marketing/leads-by-source), so the two pages share ONE source of truth.
     // Paid (ads) = Google Ads + Bing Ads + Paid Ads; Organic; Indirect = Tailor + Bureau.
@@ -675,7 +643,7 @@
         MROI.pipelines = (d && d.pipelines && d.pipelines.data) || [];
         MROI.loaded = true;
         renderMktKpis();
-        try { renderMonthChart(); renderRevSrcChart(); }
+        try { renderMonthChart(); }
         catch (e) { console.error('roi charts', e); }
       }).catch(function (err) { console.error('roi cards', err); MROI.loaded = true; renderMktKpis(); });
     }
@@ -690,53 +658,12 @@
         ENQ.loaded = BOOKINGS.loaded = true;
         LBS_ROWS = rows;
         renderMktKpis();
-        try { renderEnqBookChart(); renderLeadSrcChart(); }
+        try { renderLeadSrcChart(); }
         catch (e2) { console.error('enq charts', e2); }
       }).catch(function (err) { console.error(err); ENQ.loaded = BOOKINGS.loaded = true; renderMktKpis(); });
     }
 
     // ----- Charts -----
-    var C_ENQ = '#3b6ef0', C_BOOK = '#d9663a';
-    var _c2 = null;
-
-    // "Enquiries vs bookings" — LIVE monthly keynote enquiries vs bookings for the selected
-    // FY, from /api/marketing/leads-by-source (ENQ.byMonth / BOOKINGS.byMonth), by deal.
-    function currentEnqBookMonths() {
-      var key = selFyKey();
-      var fyEnd = key === 'all' ? null : fyEndOf(key);
-      var keep = function (m) { return CUSTOM ? monthInRange(m.month) : (fyEnd == null || m.fyEnd === fyEnd); };
-      var map = {};
-      (ENQ.byMonth || []).forEach(function (m) {
-        if (keep(m)) { (map[m.month] = map[m.month] || { month: m.month }).enq = m.total; }
-      });
-      (BOOKINGS.byMonth || []).forEach(function (m) {
-        if (keep(m)) { (map[m.month] = map[m.month] || { month: m.month }).book = m.total; }
-      });
-      return Object.keys(map).sort().map(function (k) { return { month: k, enq: map[k].enq || 0, book: map[k].book || 0 }; });
-    }
-    function renderEnqBookChart() {
-      var el = document.getElementById('enqBookCanvas');
-      if (!el) return;
-      var rows = currentEnqBookMonths();
-      var tc = themeColors();
-      if (_c2) _c2.destroy();
-      _c2 = new Chart(el.getContext('2d'), {
-        type: 'line',
-        data: { labels: rows.map(function (r) { return ymSpanLabel(r.month); }), datasets: [
-          { label: 'Enquiries', data: rows.map(function (r) { return r.enq; }),  borderColor: C_ENQ,  backgroundColor: C_ENQ,  borderWidth: 2, tension: 0.3, pointRadius: 2, pointHoverRadius: 4 },
-          { label: 'Bookings',  data: rows.map(function (r) { return r.book; }), borderColor: C_BOOK, backgroundColor: C_BOOK, borderWidth: 2, tension: 0.3, pointRadius: 2, pointHoverRadius: 4 },
-        ] },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          scales: {
-            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
-            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, precision: 0 } },
-          },
-          plugins: { legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 16 } } },
-        },
-      });
-    }
 
     // "EDM engagement trend" — LIVE monthly email open rate + click rate, send-weighted across
     // every campaign sent that month, from GET /api/marketing/edm (campaigns.rows — the SAME
@@ -985,7 +912,6 @@
     var C_SPEND = '#17a673', C_GREY = '#9aa4b2';
     var LBS_ROWS = [];                                   // raw leads-by-source rows
     var CHRES = { byFy: {}, total: null, loaded: false };// channel-results, keyed by fyEnd
-    var PLAT = { data: [], loaded: false };              // social platforms
     function numOr0(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
 
     // Grey a canvas with a note (FY-aggregate charts under a custom range). Returns true if greyed.
@@ -1034,73 +960,10 @@
       });
     }
 
-    // 5 · Where revenue comes from — marketing-attributed won revenue by source (selected FY).
-    var _revSrcChart = null;
-    function renderRevSrcChart() {
-      if (setChartNote('revSrcCanvas', CUSTOM ? 'Revenue by source is reported per financial year — bureau, tailor and Executive X figures are annual data provided by other teams, so they cannot be split by custom dates. Switch off the custom range to see it.' : null)) {
-        if (_revSrcChart) { _revSrcChart.destroy(); _revSrcChart = null; } return;
-      }
-      var el = document.getElementById('revSrcCanvas'); if (!el) return;
-      var key = selFyKey();
-      var r = key === 'all' ? MROI.total : MROI.byFy[fyEndOf(key)];
-      var p = (r && r.marketingRevenueParts) || null;
-      var rows = p ? [ { label: 'Paid ads', v: p.roas || 0 }, { label: 'Organic', v: p.organic || 0 },
-                       { label: 'Bureau / Tailor', v: p.bureauTailor || 0 }, { label: 'Executive X', v: p.execX || 0 } ] : [];
-      var tc = themeColors();
-      if (_revSrcChart) _revSrcChart.destroy();
-      _revSrcChart = new Chart(el.getContext('2d'), {
-        type: 'bar',
-        data: { labels: rows.map(function (r) { return r.label; }), datasets: [
-          { label: 'Marketing revenue', data: rows.map(function (r) { return r.v; }), backgroundColor: C_REV_LINE, borderRadius: 4, maxBarThickness: 46 } ] },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          scales: {
-            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
-            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: compactAud } },
-          },
-          plugins: { legend: { display: false },
-            tooltip: { callbacks: { label: function (ctx) { return fmt(ctx.parsed.y, 'currency'); } } } },
-        },
-      });
-    }
-
-    // 9 · Followers by platform (selected FY snapshot).
-    var _follChart = null;
-    function platformRowsForFy(key) {
-      var data = PLAT.data || [];
-      if (key !== 'all') { var fe = fyEndOf(key); return data.filter(function (r) { return r.fyEnd === fe; }); }
-      var best = {};   // newest snapshot per platform across FYs
-      data.forEach(function (r) { var k = r.platformKey || r.platformName; if (!best[k] || r.fyEnd > best[k].fyEnd) best[k] = r; });
-      return Object.keys(best).map(function (k) { return best[k]; });
-    }
-    function renderFollowersChart() {
-      if (setChartNote('followersCanvas', CUSTOM ? 'Followers are captured as a periodic snapshot, not a day-by-day series, so there is nothing to show for a custom date range. Switch off the custom range to see the latest per-year snapshot.' : null)) {
-        if (_follChart) { _follChart.destroy(); _follChart = null; } return;
-      }
-      var el = document.getElementById('followersCanvas'); if (!el) return;
-      var rows = platformRowsForFy(selFyKey()).slice().sort(function (a, b) { return b.followers - a.followers; });
-      var tc = themeColors();
-      if (_follChart) _follChart.destroy();
-      _follChart = new Chart(el.getContext('2d'), {
-        type: 'bar',
-        data: { labels: rows.map(function (r) { return r.platformName; }), datasets: [
-          { label: 'Followers', data: rows.map(function (r) { return r.followers; }), backgroundColor: C_REV_LINE, borderRadius: 4, maxBarThickness: 28 } ] },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          scales: {
-            x: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 } } },
-            y: { grid: { display: false }, ticks: { color: tc.text, font: { size: 11 } } },
-          },
-          plugins: { legend: { display: false },
-            tooltip: { callbacks: { label: function (ctx) { return Number(ctx.parsed.x).toLocaleString(); } } } },
-        },
-      });
-    }
-
-    // 10 · Lead source mix — enquiries by source (selected FY).
+    // 10 · Leads by source — enquiries by source (selected FY).
     var _leadSrcChart = null;
     function renderLeadSrcChart() {
-      if (setChartNote('leadSrcCanvas', CUSTOM ? 'Lead source mix is charted per financial year. Switch off the custom range to see it — the enquiry cards above already reflect your selected dates.' : null)) {
+      if (setChartNote('leadSrcCanvas', CUSTOM ? 'Leads by source is charted per financial year. Switch off the custom range to see it — the enquiry cards above already reflect your selected dates.' : null)) {
         if (_leadSrcChart) { _leadSrcChart.destroy(); _leadSrcChart = null; } return;
       }
       var el = document.getElementById('leadSrcCanvas'); if (!el) return;
@@ -1137,12 +1000,6 @@
         try { renderRoasChannelChart(); } catch (e) { console.error('roas-ch chart', e); }
       }).catch(function (e) { console.error('channel-results', e); });
     }
-    function loadPlatforms() {
-      fetchJSON('/api/marketing/platforms').then(function (d) {
-        PLAT.data = (d && d.data) || []; PLAT.loaded = true;
-        try { renderFollowersChart(); } catch (e) { console.error('followers chart', e); }
-      }).catch(function (e) { console.error('platforms', e); });
-    }
     function loadEdm() {
       fetchJSON('/api/marketing/edm').then(function (d) {
         EDM.rows = (d && d.campaigns && d.campaigns.rows) || []; EDM.loaded = true;
@@ -1159,12 +1016,9 @@
     function drawCharts() {
       renderRoasChannelChart();  // 2 · Spend vs revenue by channel
       renderMonthChart();        // 3 · Revenue vs spend by month
-      renderEnqBookChart();      // 4 · Enquiries vs bookings
-      renderRevSrcChart();       // 5 · Where revenue comes from
       renderEdmTrendChart();     // 6 · EDM engagement trend
       renderWebAiChart();        // 8 · Website visits & AI
-      renderFollowersChart();    // 9 · Followers by platform
-      renderLeadSrcChart();      // 10 · Lead source mix
+      renderLeadSrcChart();      // 10 · Leads by source
     }
 
     // ----- Segmented toggles (§4) — active state driven by a class toggle,
@@ -1223,7 +1077,6 @@
     loadEnquiries();                     // leads-by-source → enq/book cards + Tailor + lead-source charts
     loadRoiCards();                      // /api/marketing/roi → $ cards + ROI-by-month + rev-by-source + pipeline
     loadChannelResults();                // /api/marketing/channel-results → spend vs revenue by channel
-    loadPlatforms();                     // /api/marketing/platforms → followers by platform
     loadEdm();                           // /api/marketing/edm → EDM engagement trend (open/click rate by month)
     loadWebsiteTraffic();                // /api/marketing/website-search → Website visits & AI (sessions + AI visits by FY)
     wireSeg('fySeg', function () {        // re-render everything live on FY change
