@@ -45,3 +45,14 @@
   **"Leads by source"** (card `<h3>` + its custom-range chart-note copy). Remaining Overview charts:
   Spend vs revenue by channel, Revenue vs spend by month, EDM engagement trend, Website visits & AI,
   Leads by source. Needs a Cloud Run redeploy to go live.
+
+  **2026-12-08 — "Exclude Bureau & Tailor" toggle on the channel chart (marketing.html frontend only,
+  no app.js bump, no server change).** New compact segmented control `#chPartnersSeg` (All channels /
+  Exclude Bureau & Tailor) in the "Spend vs revenue by channel" card head (`.segmented.seg-sm` added to
+  the `<style>`). State read by `exclPartners()`. When ON: `renderRoasChannelChart` filters `CH_DEFS`
+  to drop the `bureau`+`tailor` bars, AND `revenueCard()` nets `marketingRevenueParts.bureauTailor`
+  out of the Marketing revenue card headline (→ paid ads + organic + Exec X only), with a toggle-aware
+  ⓘ info string. Wired via `wireSeg('chPartnersSeg', …)` → `renderMktKpis()` + `renderRoasChannelChart()`.
+  The card's revenue delta (monthly series, already partner-free) is unchanged. Chart source (CHRES /
+  channel-results) and card source (MROI / `/api/marketing/roi` `marketingRevenueParts`) stay each
+  widget's own; the toggle only hides/nets Bureau+Tailor. Needs a Cloud Run redeploy to go live.

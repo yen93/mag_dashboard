@@ -1,0 +1,2 @@
+## main task: update marketing.html
+- add toggle in "Spend vs revenue by channel" where we can exclude bureau and tailor values. toggle action should reflect in marketing revenue card as well.

@@ -64,6 +64,9 @@
       color: #fff;
       box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--mkt-accent) 60%, transparent);
     }
+    /* compact in-card segmented (e.g. the channel-chart partner toggle) */
+    .segmented.seg-sm { padding: 3px; }
+    .segmented.seg-sm button { padding: 4px 10px; font-size: 11.5px; border-radius: 7px; }
 
     /* ---------- Takeaway callout (§8) ---------- */
     .mkt-take {
@@ -204,10 +207,14 @@
       <div class="grid">
         <!-- 2 · ROAS / spend vs revenue by channel -->
         <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Spend vs revenue by channel <span class="head-info"
-              data-info="What each channel cost vs the revenue it won. Paid Ads and Exec X have tracked spend; Bureau and The Tailor are revenue only (we don't pay ad spend for them)."
+          <div class="card-head" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h3 style="margin:0">Spend vs revenue by channel <span class="head-info"
+              data-info="What each channel cost vs the revenue it won. Paid Ads and Exec X have tracked spend; Bureau and The Tailor are revenue only (we don't pay ad spend for them). Use the toggle to drop Bureau &amp; Tailor from the chart and the Marketing revenue card."
               data-src="ROAS metric + Executive X revenue + Leads &amp; Bookings"></span></h3>
+            <div class="segmented seg-sm" id="chPartnersSeg" style="margin-left:auto">
+              <button class="active" data-partners="incl">All channels</button>
+              <button data-partners="excl">Exclude Bureau &amp; Tailor</button>
+            </div>
           </div>
           <div class="chart-box"><canvas id="roasChCanvas"></canvas></div>
           <p class="yrly-note">Annual data provided by other teams</p>
@@ -488,6 +495,12 @@
       var b = document.querySelector('#fySeg button.active');
       return b ? b.getAttribute('data-fy') : 'fy27';
     }
+    // "Spend vs revenue by channel" partner toggle — when true, drop Bureau + Tailor from
+    // that chart AND net their revenue out of the Marketing revenue card.
+    function exclPartners() {
+      var b = document.querySelector('#chPartnersSeg button.active');
+      return !!(b && b.getAttribute('data-partners') === 'excl');
+    }
     function fyEndOf(key) { return key === 'all' ? null : 2000 + parseInt(key.slice(2), 10); }
     function rowFor(state, key) {
       if (CUSTOM) return state.range || { ads: 0, indirect: 0, total: 0 };
@@ -566,11 +579,20 @@
       var key = selFyKey();
       var fyName = CUSTOM ? 'the selected range' : (key === 'all' ? 'all years' : key.toUpperCase());
       var val = '…', deltaHtml = '';
-      var info = 'Money won from deals marketing can take credit for — paid ads, organic search, ' +
-        'bureau/The Tailor and Exec X — for the period selected. (Same figure as the ROI page.)';
+      var excl = exclPartners();
+      var info = excl
+        ? 'Money won from deals marketing can take credit for, with Bureau and The Tailor removed — ' +
+          'paid ads, organic search and Exec X only, for the period selected. (Toggle on the ' +
+          '“Spend vs revenue by channel” chart.)'
+        : 'Money won from deals marketing can take credit for — paid ads, organic search, ' +
+          'bureau/The Tailor and Exec X — for the period selected. (Same figure as the ROI page.)';
       if (MROI.loaded) {
         var r = mroiRow(key);
         var mRev = (r && r.marketingRevenue != null) ? r.marketingRevenue : null;
+        if (mRev != null && excl) {
+          var bt = (r.marketingRevenueParts && r.marketingRevenueParts.bureauTailor) || 0;
+          mRev = mRev - bt;
+        }
         val = (mRev == null) ? '—' : fmt(mRev, 'currency');
         if (mRev != null) {
           var sd = seriesDelta(MROI.byMonth, function (m) { return m.marketingRevenue; });
@@ -940,6 +962,7 @@
       }
       var el = document.getElementById('roasChCanvas'); if (!el) return;
       var row = fyAggRow(selFyKey()), defs = row ? CH_DEFS : [];
+      if (exclPartners()) defs = defs.filter(function (d) { return d.k !== 'bureau' && d.k !== 'tailor'; });
       var tc = themeColors();
       if (_roasChChart) _roasChChart.destroy();
       _roasChChart = new Chart(el.getContext('2d'), {
@@ -1082,6 +1105,10 @@
     wireSeg('fySeg', function () {        // re-render everything live on FY change
       renderMktKpis();
       try { drawCharts(); } catch (e) { console.error('chart', e); }
+    });
+    wireSeg('chPartnersSeg', function () {   // exclude/include Bureau + Tailor
+      renderMktKpis();                       // updates the Marketing revenue card
+      try { renderRoasChannelChart(); } catch (e) { console.error('roas-ch chart', e); }
     });
     wireSeg('cmpSeg', function () {       // Compare mode only changes the KPI delta lines
       COMPARE = selCmp();
