@@ -214,6 +214,7 @@
     .ch-bucket.ch-focus { border-color: var(--roi-accent); box-shadow: 0 0 0 1px var(--roi-accent); }
     .ch-bucket-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
       font-weight: 700; font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .ch-bucket.ch-total-only .ch-bucket-head { padding-bottom: 0; border-bottom: none; }
     .ch-bucket-name { display: inline-flex; align-items: center; gap: 8px; }
     .ch-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
     .ch-bucket ol.items-list { margin-top: 4px; padding-left: 20px; }
@@ -1452,16 +1453,18 @@
               var diff = (b.amount || 0) - (a.amount || 0);
               return diff !== 0 ? diff : a.vendor.toLowerCase().localeCompare(b.vendor.toLowerCase());
             }) : [];
+            var totalOnly = String(bk.name || '').trim().toLowerCase() === 'wrkpod staff';
             var focusCls = (focusBucket && focusBucket === bk.name) ? ' ch-focus' : '';
-            var listHtml = items.length
+            var cls = 'ch-bucket' + focusCls + (totalOnly ? ' ch-total-only' : '');
+            var listHtml = totalOnly ? '' : (items.length
               ? '<ol class="items-list">' + items.map(function (it) {
                   if (it.hidden) {
                     return '<li><div class="item-row"><span>' + esc(it.vendor) + '</span><span class="muted" style="font-size:12px">hidden</span></div></li>';
                   }
                   return '<li><div class="item-row"><span>' + esc(it.vendor) + '</span><span class="item-val">' + fmt(it.amount, 'currency') + '</span></div></li>';
                 }).join('') + '</ol>'
-              : '<div class="muted" style="font-size:12.5px;padding:6px 0 2px">No individual Xero vendor charges found.</div>';
-            return '<div class="ch-bucket' + focusCls + '" data-bucket="' + esc(bk.name) + '">' +
+              : '<div class="muted" style="font-size:12.5px;padding:6px 0 2px">No individual Xero vendor charges found.</div>');
+            return '<div class="' + cls + '" data-bucket="' + esc(bk.name) + '">' +
               '<div class="ch-bucket-head">' +
                 '<span class="ch-bucket-name"><span class="ch-dot" style="background:' + esc(bk.color) + '"></span>' + esc(bk.name) + '</span>' +
                 '<span class="item-val">' + fmt(bk.total, 'currency') + '</span>' +
