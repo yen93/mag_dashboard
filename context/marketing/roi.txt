@@ -54,8 +54,11 @@
   the denominator). Null until `BK` (leads-by-source) has loaded; its vs-prior delta denominator likewise
   switched from `pipelineMonths.won` to `BK.byMonth.total`. NB slight basis mismatch: Marketing revenue
   includes Exec X but inbound bookings do not — intentional, matches the request ("Marketing revenue card
-  ÷ Inbound bookings"). `cac = marketingSpend ÷ dealsWon` is unchanged (still all-AC won; no revenue
-  term). **DELIBERATE DIVERGENCE:** the KPI "Return on spend"/"Avg revenue per client" cards (marketing
+  ÷ Inbound bookings"). **`cac` ALSO CHANGED 2026-12-08: `cac = marketingSpend ÷ inboundBookings()`**
+  (was `÷ dealsWon`) — same Inbound bookings denominator as avgRev; its vs-prior delta denominator also
+  moved from `pipelineMonths.won` to `BK.byMonth.total` (the now-unused `pipeMonths` var was dropped from
+  `applyKpiDeltas`). Both per-client cards are null until `BK` loads, and `row.dealsWon` is no longer read
+  by any KPI card (still used by `rangeRowForMonths`). **DELIBERATE DIVERGENCE:** the KPI "Return on spend"/"Avg revenue per client" cards (marketing
   revenue) differ from the "ROI by FY" table's ROI column + the revenue-vs-spend month chart, which
   BOTH still use whole-business `revenue`/`effRoi` — only the cards were switched. "Total company
   revenue" card is display-only (whole-business, feeds no ratio). "Marketing revenue" is the FIRST card

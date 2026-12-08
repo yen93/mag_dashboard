@@ -387,7 +387,7 @@
       'Return on spend': { desc: 'Marketing revenue ÷ marketing spend. Above 1× means marketing paid for itself.', source: 'Calculated — marketing revenue ÷ marketing spend' },
       'Net ROI': { desc: 'Return on spend minus 1, shown as a %. +74% = $1.74 back for every $1.', source: 'Calculated — return on spend − 1' },
       'Inbound bookings': { desc: 'Enquiries that turned into won deals this period, across all sources.', source: 'ActiveCampaign deals + GA4/Ads leads (Leads & Bookings)' },
-      'Cost per client (CAC)': { desc: 'What we spent on marketing to win each client (spend ÷ clients won).', source: 'Calculated — marketing spend ÷ clients won' },
+      'Cost per client (CAC)': { desc: 'What we spent on marketing per inbound booking (spend ÷ inbound bookings).', source: 'Calculated — marketing spend ÷ inbound bookings' },
       'Avg revenue / client': { desc: 'Average revenue per inbound booking (marketing revenue ÷ inbound bookings).', source: 'Calculated — marketing revenue ÷ inbound bookings' }
     };
     // Inbound bookings = won enquiries across all sources — the SAME rows as marketing.html's
@@ -817,7 +817,6 @@
       });
       if (!cur || !ROI) return;
       var byMonth = (ROI.byMonth && ROI.byMonth.data) || [];
-      var pipeMonths = (ROI.pipelineMonths && ROI.pipelineMonths.data) || [];
       var lab = cmpDeltaLabel();
       var pair = function (p, opts) { return p ? deltaChip(p.cur, p.prev, lab, opts) : ''; };
 
@@ -829,8 +828,8 @@
         : null;
       var netP   = roiP ? { cur: (roiP.cur - 1) * 100, prev: (roiP.prev - 1) * 100 } : null;
       var wonP   = BK.loaded ? seriesWindowPair(BK.byMonth, function (m) { return m.total; }) : null;   // Inbound bookings
-      var cacP   = (cur.hasSpend && cur.dealsWon)
-        ? ratioWindowPair(byMonth, byMonth, function (m) { return m.spend; }, pipeMonths, function (m) { return m.won; })
+      var cacP   = (cur.hasSpend && BK.loaded)
+        ? ratioWindowPair(byMonth, byMonth, function (m) { return m.spend; }, BK.byMonth, function (m) { return m.total; })
         : null;
       var avgP   = (cur.marketingRevenue != null && BK.loaded)
         ? ratioWindowPair(byMonth, byMonth, function (m) { return m.marketingRevenue; }, BK.byMonth, function (m) { return m.total; })
@@ -918,10 +917,10 @@
         'Marketing accounts only (Advertising, Website, Software, Printing, WrkPod), ex-GST';
       // Net ROI % = (return on spend − 1) × 100 (e.g. 1.23× → +23%).
       var netRoi = roi != null ? Math.round((roi - 1) * 100) : null;
-      // Per-client economics — CAC uses marketing spend (unchanged); avg revenue is the
-      // MARKETING revenue card ÷ the Inbound bookings card (null until bookings have loaded).
-      var cac = (row.hasSpend && spend != null && row.dealsWon) ? spend / row.dealsWon : null;
+      // Per-client economics — BOTH divide by the Inbound bookings card: CAC = Marketing spend ÷
+      // inbound bookings, avg revenue = Marketing revenue ÷ inbound bookings (null until loaded).
       var bkCount = inboundBookings();
+      var cac = (row.hasSpend && spend != null && bkCount) ? spend / bkCount : null;
       var avgRev = (mRev != null && bkCount) ? mRev / bkCount : null;
 
       renderKpis('kpis', [
@@ -945,7 +944,7 @@
           sub: 'Enquiries that turned into won deals this period, across all sources.' },
         { label: 'Cost per client (CAC)',
           metric: { value: cac, unit: 'currency' },
-          sub: cac != null ? 'Marketing spend ÷ clients won' : null },
+          sub: cac != null ? 'Marketing spend ÷ inbound bookings' : null },
         { label: 'Avg revenue / client',
           metric: { value: avgRev, unit: 'currency' },
           sub: avgRev != null ? 'Marketing revenue ÷ inbound bookings' : null },
