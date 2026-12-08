@@ -77,7 +77,14 @@
   — green **marketing-spend bars** + the blue **MARKETING-revenue line** SHARE the LEFT $ axis (same
   magnitude, one `[0, niceCeil(max)]` scale — the old blue "Revenue" RIGHT axis was removed) and a gray
   **dashed whole-business "Total company revenue" line** sits on its OWN RIGHT axis (`yCompany`, a larger
-  context scale). The blue line is fed by a new per-month marketing-revenue series: `byMonth[].marketingRevenue`
+  context scale). **MONTHLY BENCHMARK LINE (as of 2026-12-08):** an **amber dashed flat line** on the LEFT
+  axis = the **previous FY's MARKETING revenue ÷ 12, to the nearest cent** (`Math.round(prev.marketingRevenue/12*100)/100`;
+  prev FY row looked up from `ROI.rows.data` by `fyEnd===SEL-1`) — the monthly average needed to match last
+  year. Computed client-side in `renderMonthChart()`; **only shown for a single selected FY** whose prior FY
+  is present (hidden for "All years" + custom ranges). Its value is folded into `leftVals`→`sharedMax` so the
+  line is always in range (can raise the axis ceiling, shrinking the monthly bars — intentional, it's the bar
+  to beat). Tooltip shows it with cents (`_cents` flag → 2-dp en-AU currency; the other series stay whole-$).
+  **NB** based on MARKETING revenue (the left-axis headline), not whole-company revenue. The blue line is fed by a new per-month marketing-revenue series: `byMonth[].marketingRevenue`
   from a new **`MARKETING_REVENUE_MONTH_SQL`** (same four buckets/dedup as the card, each AC deal in its
   own month, Exec X by `event_date`); months reconcile to the per-FY totals ($884k all-time). That
   required adding **`exec_x_revenue.event_date`** (migration `20261104170000_exec_x_revenue_event_date.sql`,

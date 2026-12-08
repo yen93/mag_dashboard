@@ -251,7 +251,7 @@
 
     <div class="grid">
       <div class="card col-12">
-        <div class="card-head"><h3>Revenue vs spend by month</h3><span class="head-info" id="monthInfo" data-info="The payoff over time: green = marketing spend, blue line = marketing revenue. Grey dashed line = whole-company revenue (context)."></span><span class="chips" id="monthChips"></span></div>
+        <div class="card-head"><h3>Revenue vs spend by month</h3><span class="head-info" id="monthInfo" data-info="The payoff over time: green = marketing spend, blue line = marketing revenue. Grey dashed line = whole-company revenue (context). Amber dashed line = the monthly benchmark — last year's marketing revenue divided by 12, i.e. the monthly average you'd need to match last year."></span><span class="chips" id="monthChips"></span></div>
         <div class="chart-box" id="roi-month-chart"><canvas id="roiMonthCanvas"></canvas></div>
       </div>
 
@@ -992,7 +992,19 @@
       // so they share one [0, sharedMax] scale — the old blue "Revenue" right axis is gone.
       var spendVals = months.map(function (m) { return effMonthSpend(m); });
       var mktRevVals = months.map(function (m) { return m.marketingRevenue || 0; });
-      var leftVals = spendVals.concat(mktRevVals).filter(function (v) { return typeof v === 'number' && isFinite(v); });
+      // Benchmark = LAST FY's marketing revenue ÷ 12 (the monthly average needed to match last
+      // year), to the nearest cent — a flat reference line. Only for a single selected FY whose
+      // prior FY is present; hidden for "All years" and custom ranges (no single prior year).
+      var benchVal = null, benchLabel = '';
+      if (!CUSTOM && SEL != null && SEL !== 'all') {
+        var prevFy = (ROI.rows.data || []).find(function (r) { return r.fyEnd === SEL - 1; });
+        if (prevFy && prevFy.marketingRevenue != null && prevFy.marketingRevenue > 0) {
+          benchVal = Math.round((prevFy.marketingRevenue / 12) * 100) / 100;
+          benchLabel = 'Monthly benchmark (' + (prevFy.fy || ('FY' + String(SEL - 1).slice(-2))) + ' avg)';
+        }
+      }
+      var leftVals = spendVals.concat(mktRevVals).concat(benchVal != null ? [benchVal] : [])
+        .filter(function (v) { return typeof v === 'number' && isFinite(v); });
       var sharedMax = niceCeil(leftVals.length ? Math.max.apply(null, leftVals) : 0);
       // RIGHT axis = whole-business company revenue (context) — its own, larger scale.
       var compVals = months.map(function (m) { return m.revenue; }).filter(function (v) { return typeof v === 'number' && isFinite(v); });
@@ -1013,14 +1025,26 @@
               data: months.map(function (m) { return m.revenue; }),
               borderColor: '#9aa4b2', backgroundColor: '#9aa4b2', borderDash: [5, 4],
               tension: 0.3, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2 },
-          ],
+          ].concat(benchVal != null ? [
+            { type: 'line', label: benchLabel, order: 0, yAxisID: 'ySpend', _cents: true,
+              data: months.map(function () { return benchVal; }),
+              borderColor: '#f0a63b', backgroundColor: '#f0a63b', borderDash: [8, 4],
+              pointRadius: 0, pointHoverRadius: 0, borderWidth: 2, fill: false },
+          ] : []),
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
             legend: { display: true, position: 'top', labels: { color: tc.text, usePointStyle: true, boxWidth: 8, padding: 12 } },
-            tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + fmt(ctx.parsed.y, 'currency'); } } },
+            tooltip: { callbacks: { label: function (ctx) {
+              var v = ctx.parsed.y;
+              // Benchmark shows cents (nearest hundredth); the other series show whole dollars.
+              var s = ctx.dataset._cents
+                ? v.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : fmt(v, 'currency');
+              return ctx.dataset.label + ': ' + s;
+            } } },
           },
           scales: {
             x: { ticks: { color: tc.muted }, grid: { display: false } },
