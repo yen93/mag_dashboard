@@ -197,6 +197,14 @@
       margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--border); font-weight: 700; font-size: 15px; }
     .items-total .item-val { color: var(--roi-accent); }
     .mr-note { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+    /* Pipeline by-source breakdown table (Won/Open/Lost per source). */
+    .pipe-break { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .pipe-break th { text-align: left; font-size: 12px; color: var(--text-muted); font-weight: 600;
+      padding: 2px 8px 8px; border-bottom: 1px solid var(--border); }
+    .pipe-break th.num, .pipe-break td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pipe-break td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    .pipe-break tr:last-child td { border-bottom: none; }
+    .pipe-break tr.tot td { border-top: 2px solid var(--border); font-weight: 700; padding-top: 10px; }
     /* Affordance on the clickable Marketing revenue card. */
     #kpis .kpi.mr-clickable { cursor: pointer; }
     #kpis .kpi.mr-clickable:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--roi-accent); }
@@ -261,7 +269,7 @@
       </div>
 
       <div class="card col-12">
-        <div class="card-head"><h3>AC pipeline — Won / Open / Lost by month</h3><span class="head-info" id="pipeInfo" data-info="Deals won, still open, and lost each month, from ActiveCampaign."></span><div class="segmented" id="pipeWonSeg" style="margin-left:10px"><button data-won="all" class="active">All</button><button data-won="won">Won only</button></div><span class="chips" id="pipeChips"></span></div>
+        <div class="card-head"><h3>Marketing pipeline — Won / Open / Lost by month</h3><span class="head-info" id="pipeInfo" data-info="Deals won, still open, and lost each month — only the ones marketing brought in (paid ads, organic search, bureau and The Tailor), plus Executive X. Click a bar to see the split by source."></span><div class="segmented" id="pipeWonSeg" style="margin-left:10px"><button data-won="all" class="active">All</button><button data-won="won">Won only</button></div><span class="chips" id="pipeChips"></span></div>
         <div class="chart-box" id="roi-pipe-chart" style="height:380px"><canvas id="roiPipelineCanvas"></canvas></div>
       </div>
 
@@ -288,6 +296,20 @@
         <button type="button" class="items-close" aria-label="Close" onclick="closeMrBreakdown()">&times;</button>
       </div>
       <div id="mrBody" class="items-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Pipeline (Won/Open/Lost) by-source breakdown for a clicked month. Same .items-* chrome. -->
+  <div class="items-backdrop" id="pipeBackdrop" onclick="if(event.target===this)closePipeBreakdown()">
+    <div class="items-modal" role="dialog" aria-modal="true" aria-labelledby="pipeTitle">
+      <div class="items-modal-head">
+        <div>
+          <h3 id="pipeTitle">Pipeline by source</h3>
+          <div id="pipeSub" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <button type="button" class="items-close" aria-label="Close" onclick="closePipeBreakdown()">&times;</button>
+      </div>
+      <div id="pipeBody" class="items-modal-body"></div>
     </div>
   </div>
 
@@ -466,7 +488,9 @@
       });
     }
     // × and backdrop-click close via inline onclick in the markup; add Escape here.
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMrBreakdown(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeMrBreakdown(); closePipeBreakdown(); }
+    });
 
     function tuckKpiSubs() {
       document.querySelectorAll('#kpis .kpi').forEach(function (card) {
@@ -512,7 +536,7 @@
       monthInfo: 'Xero (marketing & company revenue, marketing spend)',
       channelInfo: 'Xero (marketing spend by month)',
       fyInfo: 'Marketing-sourced won deals (ActiveCampaign) and Xero marketing spend; company revenue from Xero P&L',
-      pipeInfo: 'ActiveCampaign deals'
+      pipeInfo: 'Marketing-sourced deals (ActiveCampaign) + Executive X'
     };
     function setChips(id, meta) {
       var infoId = CHIP_TO_INFO[id];
@@ -866,8 +890,8 @@
       setChips('monthChips', ROI.byMonth.meta);
       renderMonthChart();
 
-      // AC pipeline — Won / Open / Lost by month, filtered to the selection.
-      setChips('pipeChips', (ROI.pipelineMonths || ROI.pipelines).meta);
+      // Marketing pipeline — Won / Open / Lost by month, filtered to the selection.
+      setChips('pipeChips', (ROI.mktPipelineMonths || ROI.pipelineMonths || ROI.pipelines).meta);
       renderPipeline();
 
       // Where the spend goes — top expense categories + Other for the selection.
@@ -1020,13 +1044,17 @@
     // Won/Open/Lost, filtered to the active FY (same monthly design as Channel Summary).
     // The "Won only" toggle drops Open/Lost. 'All' shows every month.
     var _pipeChart = null;
+    var _pipeRows = [];   // current filtered months, so a bar click can open its by-source breakdown
     function renderPipeline() {
-      var all = (ROI.pipelineMonths && ROI.pipelineMonths.data) || [];
+      // Marketing-sourced pipeline: the SAME population as Leads & Bookings' "All leads"
+      // table (paid ads / organic / bureau+Tailor) plus Exec X, classified Won/Open/Lost.
+      var all = (ROI.mktPipelineMonths && ROI.mktPipelineMonths.data) || [];
       var rows = CUSTOM
         ? all.filter(function (m) { return monthInRange(m.month); })
         : (SEL != null && SEL !== 'all')
           ? all.filter(function (m) { return m.fyEnd === SEL; })
           : all.slice();
+      _pipeRows = rows;
 
       var datasets = PIPE_WON_ONLY
         ? [{ label: 'Won', data: rows.map(function (r) { return r.won; }), backgroundColor: '#17a673', borderRadius: 3, maxBarThickness: 40, stack: 'deals' }]
@@ -1046,14 +1074,23 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          onHover: function (e, els) { if (e && e.native) e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+          onClick: function (e, els, chart) {
+            var idx = (els && els.length) ? els[0].index : null;
+            if (idx == null && chart) {
+              var hit = chart.getElementsAtEventForMode(e.native || e, 'index', { intersect: false }, false);
+              if (hit && hit.length) idx = hit[0].index;
+            }
+            if (idx != null && _pipeRows[idx]) openPipeBreakdown(_pipeRows[idx]);
+          },
           plugins: {
             legend: { display: true, position: 'top', labels: { color: tc.text, usePointStyle: true, boxWidth: 8, padding: 12 } },
             tooltip: { callbacks: {
               label: function (ctx) { return ctx.dataset.label + ': ' + ctx.parsed.y; },
               footer: function (items) {
-                if (PIPE_WON_ONLY) return '';
+                if (PIPE_WON_ONLY) return 'Click for the by-source breakdown';
                 var t = items.reduce(function (s, it) { return s + (it.parsed.y || 0); }, 0);
-                return 'Total: ' + t;
+                return 'Total: ' + t + '\nClick for the by-source breakdown';
               },
             } },
           },
@@ -1067,6 +1104,35 @@
       var el = document.getElementById('roiPipelineCanvas');
       if (el) _pipeChart = new Chart(el.getContext('2d'), cfg);
     }
+
+    // Click a pipeline bar → per-source breakdown of that month's Won / Open / Lost
+    // (same .items-* modal chrome as the Marketing revenue pop-up).
+    function openPipeBreakdown(row) {
+      if (!row) return;
+      document.getElementById('pipeSub').textContent = 'By source · ' + ymSpanLabel(row.month);
+      var bs = (row.bySource || []).filter(function (s) {
+        return PIPE_WON_ONLY ? s.won : (s.won || s.open || s.lost);
+      });
+      var bodyEl = document.getElementById('pipeBody');
+      if (!bs.length) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:8px 0">No deals from marketing sources in this month.</div>';
+      } else if (PIPE_WON_ONLY) {
+        bodyEl.innerHTML = '<table class="pipe-break"><tr><th>Source</th><th class="num">Won</th></tr>' +
+          bs.map(function (s) { return '<tr><td>' + esc(s.source) + '</td><td class="num">' + s.won + '</td></tr>'; }).join('') +
+          '<tr class="tot"><td>Total</td><td class="num">' + row.won + '</td></tr></table>';
+      } else {
+        bodyEl.innerHTML = '<table class="pipe-break">' +
+          '<tr><th>Source</th><th class="num">Won</th><th class="num">Open</th><th class="num">Lost</th></tr>' +
+          bs.map(function (s) {
+            return '<tr><td>' + esc(s.source) + '</td><td class="num">' + s.won +
+              '</td><td class="num">' + s.open + '</td><td class="num">' + s.lost + '</td></tr>';
+          }).join('') +
+          '<tr class="tot"><td>Total</td><td class="num">' + row.won + '</td><td class="num">' +
+          row.open + '</td><td class="num">' + row.lost + '</td></tr></table>';
+      }
+      document.getElementById('pipeBackdrop').style.display = 'flex';
+    }
+    function closePipeBreakdown() { document.getElementById('pipeBackdrop').style.display = 'none'; }
 
     // "Won only" segmented toggle (same look as the Financial-year toggle).
     function setPipeWon(wonOnly) {

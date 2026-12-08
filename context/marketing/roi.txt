@@ -104,7 +104,25 @@
   1/0/2 by `date_trunc('month', cdate)` from `MONTH_FLOOR`); the per-FY **`pipelines`** section is
   **kept** (used by the ROI chat assistant snapshot). Its **"Won only"** control is now an **All /
   Won-only SEGMENTED toggle** `#pipeWonSeg` (matching the FY toggle) via `setPipeWon()` — the old
-  `#pipeWonToggle` checkbox is gone; "Won only" drops Open/Lost), a "Where the spend goes"
+  `#pipeWonToggle` checkbox is gone; "Won only" drops Open/Lost.
+  **CHART RESTRICTED TO MARKETING SOURCES + CLICK-THROUGH (as of 2026-12-08):** the chart (heading
+  renamed **"Marketing pipeline — Won / Open / Lost by month"**) now plots a NEW **`mktPipelineMonths`**
+  payload section instead of `pipelineMonths`. `mktPipelineMonths` is built in `marketing-roi.js` by
+  **reusing `getMarketingLeadsBySource()`** (imported from `marketing-leads-by-source.js`) — the SAME
+  population as the Leads & Bookings "All leads" table (paid ads / organic / bureau+Tailor, deduped) —
+  classifying each lead **Won** (its `won` flag), **Lost** (`/lost/i` on its status), else **Open**
+  (incl. raw ga4 enquiries with no deal yet); **PLUS Executive X** (each `exec_x_revenue` row with an
+  `event_date`, counted as Won, via `EXEC_X_COUNT_MONTH_SQL`). Each month row carries `won/open/lost`
+  totals + a **`bySource[]`** (`{source,won,open,lost}`, order `PIPE_SOURCE_ORDER` = Google Ads · Bing
+  Ads · Paid Ads · Organic · Tailor · Bureau · Exec X). The chart **won counts reconcile with the
+  leads-by-source bookings by construction** (won = booking). **Click a bar** → a by-source Won/Open/Lost
+  breakdown **modal** (`#pipeBackdrop`, `openPipeBreakdown()`, same `.items-*` chrome as the Marketing
+  revenue pop-up; `.pipe-break` table). ⓘ + `INFO_SRC.pipeInfo` reworded. **The OLD `pipelineMonths`
+  (all-AC-deals) section is KEPT** — still fed by `PIPELINE_MONTH_SQL` and still used by the KPI delta
+  chips (`applyKpiDeltas` CAC/avg-rev denominators), the custom-range `rangeRowForMonths` dealsWon, and
+  the month-chart axis alignment. **DELIBERATE SCOPE:** only the CHART changed; the "Clients won"/CAC/avg
+  cards still use the all-AC `dealsWon` basis (from `BY_FY`), so they can differ from the chart's won
+  total. a "Where the spend goes"
   category chart (**as of 2026-11-02 = marketing spend by Xero account** for the selected FY —
   `CATEGORIES_SQL` groups `marketing_channel_monthly` by `account_code`; was whole-business P&L
   accounts), a **LIVE "Channel Summary" chart (as of 2026-10-30)** — a monthly **STACKED bar

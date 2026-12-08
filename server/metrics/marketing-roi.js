@@ -25,6 +25,7 @@
 
 import { q, supabaseConfigured } from '../providers/supabase.js';
 import { section } from '../lib/metric.js';
+import { getMarketingLeadsBySource } from './marketing-leads-by-source.js';
 
 const SRC =
   'Live (Supabase): revenue from xero_expenses_monthly (Xero P&L total income); marketing spend ' +
@@ -149,6 +150,24 @@ const PIPELINE_MONTH_SQL = `
   WHERE cdate IS NOT NULL AND cdate >= '${MONTH_FLOOR}'
   GROUP BY 1
   ORDER BY 1`;
+
+// Executive X events per month (for the marketing-sourced pipeline chart). Each row of
+// exec_x_revenue is a booked (won) Exec X revenue line; placed in the month of its event_date.
+const EXEC_X_COUNT_MONTH_SQL = `
+  SELECT to_char(date_trunc('month', event_date), 'YYYY-MM') AS "month", count(*)::int AS "cnt"
+  FROM public.exec_x_revenue
+  WHERE event_date IS NOT NULL AND event_date >= '${MONTH_FLOOR}'
+  GROUP BY 1
+  ORDER BY 1`;
+
+// Source string (plain language) for the marketing-sourced pipeline chart's ⓘ.
+const SRC_MKT_PIPE =
+  'Live (Supabase): won / still-open / lost deals from the SAME marketing sources as the ' +
+  'Leads & Bookings "All leads" table (paid ads, organic search, bureau & The Tailor), ' +
+  'plus booked Executive X revenue lines. AU financial year from the enquiry date.';
+
+// Master source order for the per-month pipeline breakdown (matches leads-by-source + Exec X).
+const PIPE_SOURCE_ORDER = ['Google Ads', 'Bing Ads', 'Paid Ads', 'Organic', 'Tailor', 'Bureau', 'Exec X'];
 
 // Marketing spend by Xero account, per FY (for the "Where the spend goes" chart).
 const CATEGORIES_SQL = `
@@ -322,14 +341,20 @@ export async function getMarketingRoi() {
       byMonth: section([], pend),
       pipelines: section([], pend),
       pipelineMonths: section([], pend),
+      mktPipelineMonths: section([], pend),
       categories: section([], pend),
     };
   }
 
-  const [fyRows, monthRows, pipeRows, pipeMonthRows, catRows, mrRows, mrMonthRows] = await Promise.all([
-    q(BY_FY), q(BY_MONTH), q(PIPELINE_SQL), q(PIPELINE_MONTH_SQL), q(CATEGORIES_SQL),
-    q(MARKETING_REVENUE_SQL), q(MARKETING_REVENUE_MONTH_SQL),
-  ]);
+  const [fyRows, monthRows, pipeRows, pipeMonthRows, catRows, mrRows, mrMonthRows, leadsRes, execXCnt] =
+    await Promise.all([
+      q(BY_FY), q(BY_MONTH), q(PIPELINE_SQL), q(PIPELINE_MONTH_SQL), q(CATEGORIES_SQL),
+      q(MARKETING_REVENUE_SQL), q(MARKETING_REVENUE_MONTH_SQL),
+      // Reuse the Leads & Bookings population so the marketing-sourced pipeline chart
+      // reconciles with that page's "All leads" table (non-fatal if it fails).
+      getMarketingLeadsBySource().catch(() => ({ leads: [] })),
+      q(EXEC_X_COUNT_MONTH_SQL),
+    ]);
   const rows = fyRows.map(shape);
 
   // Attach marketing-attributed (won) revenue + its bucket breakdown to each FY row, so the
@@ -363,6 +388,7 @@ export async function getMarketingRoi() {
       byMonth: section([], pend),
       pipelines: section([], pend),
       pipelineMonths: section([], pend),
+      mktPipelineMonths: section([], pend),
       categories: section([], pend),
     };
   }
@@ -401,6 +427,31 @@ export async function getMarketingRoi() {
     open: num(m.open) || 0,
     lost: num(m.lost) || 0,
   }));
+
+  // MARKETING-SOURCED pipeline by month — the SAME population as the Leads & Bookings
+  // "All leads" table (leads-by-source), classified Won / Open / Lost, plus Exec X (won),
+  // with a per-source breakdown for the chart's click-through. Won/Lost from each lead's
+  // status; everything else (incl. raw enquiries with no deal yet) counts as Open.
+  const mktMap = {};  // 'YYYY-MM' -> { month, fyEnd, won, open, lost, src: {source:{won,open,lost}} }
+  const bumpMkt = (month, source, state, n) => {
+    if (!month || month < '2021-07' || !n) return;
+    const row = mktMap[month] ||
+      (mktMap[month] = { month, fyEnd: fyEndOfMonth(month), won: 0, open: 0, lost: 0, src: {} });
+    const s = row.src[source] || (row.src[source] = { won: 0, open: 0, lost: 0 });
+    row[state] += n; s[state] += n;
+  };
+  ((leadsRes && leadsRes.leads) || []).forEach((l) => {
+    const state = l.won ? 'won' : (/lost/i.test(l.status || '') ? 'lost' : 'open');
+    bumpMkt(l.month, l.source, state, 1);
+  });
+  (execXCnt || []).forEach((r) => bumpMkt(r.month, 'Exec X', 'won', num(r.cnt) || 0));
+  const mktPipelineMonths = Object.keys(mktMap).sort().map((m) => {
+    const row = mktMap[m];
+    const bySource = PIPE_SOURCE_ORDER
+      .filter((s) => row.src[s])
+      .map((s) => ({ source: s, won: row.src[s].won, open: row.src[s].open, lost: row.src[s].lost }));
+    return { month: row.month, fyEnd: row.fyEnd, won: row.won, open: row.open, lost: row.lost, bySource };
+  });
 
   // Marketing spend by account, per FY (for "Where the spend goes").
   const categories = catRows.map((c) => ({
@@ -449,6 +500,7 @@ export async function getMarketingRoi() {
     byMonth: section(months, { source: SRC, status: 'live', note: null }),
     pipelines: section(pipelines, { source: SRC, status: 'live', note: null }),
     pipelineMonths: section(pipelineMonths, { source: SRC, status: 'live', note: null }),
+    mktPipelineMonths: section(mktPipelineMonths, { source: SRC_MKT_PIPE, status: 'live', note: null }),
     categories: section(categories, { source: SRC, status: 'live', note: null }),
   };
 }

@@ -1,0 +1,3 @@
+## main task: update roi.html
+- ROI tab: "AC pipeline — Won / Open / Lost by month" graph should only be from marketing sources (All leads table sources in leads_bookings.html#all-leads plus exec_x_revenue). when we click on each bar, there should be a per bucket breakdown for each source.
+
