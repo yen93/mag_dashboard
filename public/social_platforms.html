@@ -528,19 +528,7 @@
     <main class="content">
       <!-- Sticky Controls Bar -->
       <div class="card" id="spControls">
-        <div class="mkt-controls" id="platformControls">
-          <span class="ctl-label">Platform</span>
-          <div class="segmented" id="platformSeg" aria-label="Social platform">
-            <button type="button" class="active" data-platform="all">All accounts</button>
-            <button type="button" data-platform="james-linkedin">JC's LinkedIn</button>
-            <button type="button" data-platform="mag-linkedin">MAG LinkedIn</button>
-            <button type="button" data-platform="facebook">Facebook</button>
-            <button type="button" data-platform="instagram">Instagram</button>
-          </div>
-          <div class="spacer" style="flex:1"></div>
-          <button type="button" class="sp-import-btn" id="openLiImportBtn" hidden>↑ Import LinkedIn Analytics</button>
-        </div>
-        <div class="mkt-controls" id="fyControls" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
+        <div class="mkt-controls" id="fyControls">
           <span class="ctl-label">Financial year</span>
           <div class="segmented" id="fySeg" aria-label="Financial year">
             <button type="button" data-fy="all">All</button>
@@ -558,6 +546,18 @@
           </div>
           <span class="muted" id="cmpRange" style="font-size:12.5px"></span>
           <div class="spacer" style="flex:1"></div>
+        </div>
+        <div class="mkt-controls" id="platformControls" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
+          <span class="ctl-label">Platform</span>
+          <div class="segmented" id="platformSeg" aria-label="Social platform">
+            <button type="button" class="active" data-platform="all">All accounts</button>
+            <button type="button" data-platform="james-linkedin">JC's LinkedIn</button>
+            <button type="button" data-platform="mag-linkedin">MAG LinkedIn</button>
+            <button type="button" data-platform="facebook">Facebook</button>
+            <button type="button" data-platform="instagram">Instagram</button>
+          </div>
+          <div class="spacer" style="flex:1"></div>
+          <button type="button" class="sp-import-btn" id="openLiImportBtn" hidden>↑ Import LinkedIn Analytics</button>
         </div>
       </div>
 
@@ -1144,6 +1144,57 @@
         });
       }
 
+      // Multi-line "Followers per month, per platform" — one line per account.
+      // series = [{ label, color, points: [{ month:'YYYY-MM', followers:int }] }]
+      function drawFollowersByPlatformMonthly(canvasId, series) {
+        var el = document.getElementById(canvasId);
+        if (!el || !series || !series.length) return;
+        var tc = themeColors();
+        var monthSet = {};
+        series.forEach(function (s) { (s.points || []).forEach(function (p) { monthSet[p.month] = true; }); });
+        var months = Object.keys(monthSet).sort();
+        if (!months.length) return;
+        var datasets = series
+          .filter(function (s) { return s.points && s.points.length; })
+          .map(function (s) {
+            var map = {};
+            s.points.forEach(function (p) { map[p.month] = p.followers; });
+            return {
+              label: s.label,
+              data: months.map(function (m) { return map[m] == null ? null : map[m]; }),
+              borderColor: s.color,
+              backgroundColor: 'color-mix(in srgb, ' + s.color + ' 14%, transparent)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 3,
+              pointHoverRadius: 4.5,
+              fill: false,
+              spanGaps: true
+            };
+          });
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: 'line',
+          data: { labels: months.map(monthLbl), datasets: datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: {
+                beginAtZero: false,
+                grid: { color: tc.grid },
+                ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } }
+              }
+            },
+            plugins: {
+              legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 'count') + ' followers'; } } }
+            }
+          }
+        });
+      }
+
       function drawSparkline(canvasId, labels, values, color) {
         var el = document.getElementById(canvasId);
         if (!el || !values || values.length < 2) return;
@@ -1367,6 +1418,49 @@
         '</div>';
       }
 
+      // Platform display metadata for the "all accounts" per-platform followers chart
+      var ALL_PLAT_META = [
+        { key: 'james_linkedin', label: "JC's LinkedIn", color: PAL[0] },
+        { key: 'mag_linkedin',   label: 'MAG LinkedIn',  color: PAL[1] },
+        { key: 'mag_facebook',   label: 'Facebook',      color: PAL[2] },
+        { key: 'mag_instagram',  label: 'Instagram',     color: PAL[3] }
+      ];
+
+      // Build end-of-month follower series per platform (FY-aware) from the weekly audience snapshots.
+      function monthlyFollowersByPlatform() {
+        return ALL_PLAT_META.map(function (pm) {
+          var hist = platformHistory(pm.key);
+          var snaps = (hist && hist.snaps) || [];
+          var byMonth = {};
+          snaps.forEach(function (s) {
+            if (s.followers == null || !inSelectedFy(s.d)) return;
+            byMonth[s.d.slice(0, 7)] = s.followers; // snaps sorted asc → keeps the month's latest
+          });
+          var points = Object.keys(byMonth).sort().map(function (ym) {
+            return { month: ym, followers: byMonth[ym] };
+          });
+          return { label: pm.label, color: pm.color, points: points };
+        });
+      }
+
+      // Reusable "Followers per month, per platform" card (All accounts tab)
+      function followersByPlatformCard(title, canvasId, series) {
+        var totalPts = (series || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
+        var chip = totalPts >= 2
+          ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly snapshots</span>'
+          : PENDING_CHIP;
+        var body = totalPts >= 1
+          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div>'
+          : pendingBox('Monthly follower history building', 'Once monthly follower snapshots are recorded for each account, this per-platform trend will draw automatically.');
+        return '<div class="sp-card wide">' +
+          '<div class="sp-card-head">' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count for each account (JC\'s LinkedIn, MAG LinkedIn, Facebook, Instagram), from the weekly audience snapshots grouped by month. Respects the Financial year toggle.', 'Weekly social audience snapshots grouped by month') + '</h3>' +
+            chip +
+          '</div>' +
+          body +
+        '</div>';
+      }
+
       // Reusable "What works best, by type" card (currently pending for all platforms)
       function whatWorksBestCard(title, accountLabel) {
         return '<div class="sp-card">' +
@@ -1488,6 +1582,7 @@
         '</tr>';
 
         var allSnaps = (aud && aud.snaps) || [];
+        var platMonthlySeries = monthlyFollowersByPlatform();
 
         var allTopPosts = (isLiveWindowFy() ? LIVE.topPosts : []).slice();
         if (isLiveWindowFy() && LIVE.fbTopPosts && LIVE.fbTopPosts.length) allTopPosts = allTopPosts.concat(LIVE.fbTopPosts);
@@ -1517,6 +1612,8 @@
 
             followersOverTimeCard('Followers over time', 'allFollowersChart', allSnaps, 'all accounts') +
 
+            followersByPlatformCard('Followers per month, by platform', 'allPlatFollowersChart', platMonthlySeries) +
+
             '<div class="sp-card">' +
               '<div class="sp-card-head">' +
                 '<h3>Video hours vs engagement ' + infoTip('Compares video production hours against total cross-platform engagement to assess whether video investment is earning growing attention.', 'Video production log (pending) + platform engagement') + '</h3>' +
@@ -1543,6 +1640,7 @@
         });
 
         drawFollowersLine('allFollowersChart', allSnaps);
+        drawFollowersByPlatformMonthly('allPlatFollowersChart', platMonthlySeries);
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
 

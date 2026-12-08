@@ -55,5 +55,8 @@
   • **Tooltips (DESIGN §6):** exactly one ⓘ per widget — 3 KPI `infoTip`s, one `head-info` per chart, one
     on the Outreach Campaigns table, one on Indirect Deals. **No `app.js` bump** (pagination/`infoTip`/
     `fillHeadInfo`/`renderSortableTable` already present at the page's `?v=31`).
-  • Server adds a new route + metrics module → **needs a Cloud Run redeploy**; weekly data refreshes
-    thereafter need none (the server only SELECTs the cache).
+  • The partner toggle is a standalone pill bar (`.ct-bar`/`.ct`, copied from edm.html) on its own row
+    under the FY controls card, NOT a `.segmented` chip inside it.
+  • DEPLOYED 2026-12-08 (Cloud Build ca9978c0). GOTCHA: the deploy command must include
+    `--allow-unauthenticated`, otherwise gcloud blocks on a y/N prompt and no build is submitted.
+    Weekly data refreshes need no redeploy (the server only SELECTs the cache).

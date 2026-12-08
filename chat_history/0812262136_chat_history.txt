@@ -1,0 +1,74 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-08
+Session: Reworked the Marketing "Outreach Campaign" tab (public/email_partners.html)
+per prompts/081226_marketing_outreach_campaign_tab_updates.txt: partner page-toggle,
+Monday.com-sourced campaigns table (new Supabase cache + route + weekly cloud
+routine), Contacts card removed, Indirect Deals paged 10/page with a Total AC value,
+chart hover shows the month's campaign. Then moved the toggle to an edm.html-style
+pill bar, scheduled the weekly sync, and debugged a hung Cloud Run deploy.
+================================================================================
+
+NOTE ON REDACTIONS: none. No live secret/token/connection string was pasted into
+this chat. Only non-secret identifiers appear (Supabase project ref, Monday board
+ids, Cloud Run revision/build ids, scheduled-task id).
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at the prompt file: remove the Contacts card; add page_toggles (Speaker
+Bureau / The Tailor / All, with All = the current page); add a campaigns table per
+toggle (cols date, material, campaign name; sources = two Monday boards) above the
+Indirect Deals table; Indirect Deals 10 rows/page with Next; show the AC value
+top-right of all deals (any status) per the table's filters; double-check tooltips
+against the design guide; hovering a bar in "enquiries vs bookings" should show that
+month's campaign.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the page's context file, email_partners.html, design-system notes, app.js
+helpers (infoTip, fillHeadInfo, renderSortableTable which already has pagination),
+server/index.js and server/metrics/indirect-deals.js. Inspected both Monday boards
+(Speakers Bureau 18419101508, The Tailor 18418138814): "Link to Asset" is empty on
+every item, "Asset Type" is populated, so "material" was mapped to Asset Type. The
+dashboard has no Monday integration (no MONDAY_TOKEN), so asked two questions; the
+user chose "Supabase cache + weekly routine" and "toggle filters the whole page".
+
+Built: Supabase migration 20261208121518 creating public.outreach_campaigns
+(upsert-only on item_id; month/fy_end as plain columns because generated columns
+with to_char are not immutable) and seeded 26 rows (13 per partner);
+server/metrics/outreach-campaigns.js + GET /api/marketing/outreach-campaigns in
+server/index.js; routines/outreach-campaigns-sync.md; and the page changes (3 KPI
+cards, partner toggle filtering KPIs/charts/campaigns/deals, new Outreach Campaigns
+table, deals pageSize 10, Total AC value, Chart.js tooltip afterBody listing the
+month's campaigns, one info tool per widget). Syntax-checked server files and the
+inline script; booted the server and confirmed the new route is registered (401
+without a token). Updated context/marketing/email-partners.txt and saved a memory.
+
+USER: set that schedule up.
+ASSISTANT: Used the schedule skill / RemoteTrigger to create the cloud task
+"outreach-campaigns-sync" (trig_01UENbZ2WMwDhNvYaYEKUYFt), weekly Monday 06:00
+Asia/Manila, connectors monday-com + Supabase, self-contained upsert-only prompt
+(the repo .md file was not yet pushed). First run 14 Dec. Updated memory + context.
+
+USER: /cm. ASSISTANT: produced a one-line conventional commit for the rework.
+
+USER: move the 3 page_toggles to mirror the layout of edm.html's campaigns toggles.
+ASSISTANT: Read edm.html; its toggle is a standalone pill bar (.ct-bar/.ct) on its
+own row under the controls card. Removed the partner chips from the FY controls bar,
+copied the pill styles into email_partners.html and added the pill bar above the KPI
+grid (same id partnerSeg so the JS was unchanged). /cm produced a style commit.
+
+USER: deployment running 10+ minutes. ASSISTANT: Read deployment_script.txt (gcloud
+run deploy --source). Checked Cloud Build and revisions read-only (never deployed):
+the older build had succeeded (revision dashboard-00434-76c). The user said the
+success was the older update; re-checks showed no new build was submitted and a live
+gcloud process whose command line lacked --allow-unauthenticated, i.e. parked at the
+"Allow unauthenticated invocations (y/N)?" prompt. Advised answering y or killing it
+and re-running with the flag; supplied the corrected PowerShell command. After the
+user answered, build ca9978c0 started (13:17 UTC) and later finished SUCCESS.
+
+USER: /dcp. ASSISTANT: saved this history, updated as_built.txt and the context
+file. No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================

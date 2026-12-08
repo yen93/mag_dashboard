@@ -1,0 +1,3 @@
+## main task: update social_platforms.html
+- create graph for followers per month per platform in all accounts tab
+- move platforms toggle below per fy toggle

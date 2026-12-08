@@ -60,3 +60,13 @@
   key** (UTM source can't separate JC's profile from the MAG company page — the tile info note says so). Value
   respects the FY toggle (all-FY total when CURRENT_FY='all', else that fyEnd with a FY-over-FY delta via
   `deltaHtmlFromPair`). Still pending by design: Video hours (+ chart), seniority/industry. Needs a manual redeploy.
+  **All-accounts "Followers per month, by platform" chart + controls reorder (2026-12-08):** the controls bar
+  now shows the **Financial year** row FIRST and the **Platform** row SECOND (the `border-top` separator moved
+  with it) — swap in the `#spControls` block; JS targets toggles by id (`fySeg`/`platformSeg`) so DOM order is
+  free to change. New All-accounts card **"Followers per month, by platform"** (`followersByPlatformCard` +
+  `drawFollowersByPlatformMonthly`, canvas `allPlatFollowersChart`) draws one line per account from
+  `monthlyFollowersByPlatform()` — end-of-month followers (latest weekly snapshot in each `YYYY-MM`) per
+  `platformHistory(key).snaps` (`LIVE.audience.byPlatform[key]`, i.e. `public.social_platform_stats`), keyed
+  `james_linkedin`/`mag_linkedin`/`mag_facebook`/`mag_instagram` and FY-filtered via `inSelectedFy(snap.d)`. Only
+  ~2 months of Apify history so far (Nov+Dec 2026, FY27), so a non-FY27/All toggle shows the pending box. Inline
+  script only (no app.js bump); needs a manual redeploy.
