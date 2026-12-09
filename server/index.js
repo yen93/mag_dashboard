@@ -35,6 +35,7 @@ import { getMarketingPlatforms } from './metrics/marketing-platforms.js';
 import { getMetaFbInsights } from './metrics/meta-fb-insights.js';
 import { getMetaIgTrend } from './metrics/meta-ig-trend.js';
 import { getMetaFbTrend } from './metrics/meta-fb-trend.js';
+import { getMetaFbFollowers } from './metrics/meta-fb-followers.js';
 import { getMetaIgDemographics } from './metrics/meta-ig-demographics.js';
 import { getMetaIgByType } from './metrics/meta-ig-by-type.js';
 import { getMetaFbAudience, saveMetaFbAudienceImport } from './metrics/meta-fb-audience.js';
@@ -774,6 +775,21 @@ marketing.get('/meta-fb-trend', async (_req, res) => {
   } catch (err) {
     console.error('[marketing:meta-fb-trend]', err);
     res.status(502).json({ error: 'Failed to load Facebook follower trend.', detail: err.message });
+  }
+});
+// Facebook end-of-month ABSOLUTE follower reconstruction — anchors on the live current follower
+// count and walks backward through public.meta_fb_monthly's net change (follows − unfollows) to
+// rebuild a month-by-month follower history reaching far past the weekly Apify snapshots. Also
+// extends the meta_fb_monthly backfill one batch further back on each cache-miss. Backs the
+// "Followers per month, by platform" chart's Facebook line on social_platforms.html. Facebook only
+// (IG/LinkedIn have no reconstructable history). See server/metrics/meta-fb-followers.js.
+marketing.get('/meta-fb-followers', async (_req, res) => {
+  try {
+    const payload = await cached('marketing:meta-fb-followers', getMetaFbFollowers, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[marketing:meta-fb-followers]', err);
+    res.status(502).json({ error: 'Failed to load Facebook follower reconstruction.', detail: err.message });
   }
 });
 // Instagram follower demographics — a lifetime snapshot (age×gender + top cities) of the current

@@ -57,6 +57,14 @@
     }
     .sp-context-line strong { color: var(--text); font-weight: 700; }
 
+    .sp-why-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 10px 2px 2px;
+    }
+    .sp-why-note strong { color: var(--text); font-weight: 700; }
+
     /* KPI cards row (auto-fit, 6 or 7 tiles) */
     .sp-kpi-grid {
       display: grid;
@@ -646,6 +654,7 @@
         audience: null,      // /api/marketing/social-audience
         igTrend: [],         // /api/marketing/meta-ig-trend
         fbTrend: [],         // /api/marketing/meta-fb-trend
+        fbFollowers: null,   // /api/marketing/meta-fb-followers (reconstructed end-of-month FB follower history)
         igDemo: null,        // { ageGender, locations }
         igByType: [],        // /api/marketing/meta-ig-by-type (IG "what works best by type", daily cache)
         topPosts: [],        // /api/marketing/meta-top-posts (IG)
@@ -1426,9 +1435,25 @@
         { key: 'mag_instagram',  label: 'Instagram',     color: PAL[3] }
       ];
 
-      // Build end-of-month follower series per platform (FY-aware) from the weekly audience snapshots.
+      // Facebook's end-of-month follower history, reconstructed server-side from Meta's monthly
+      // follows/unfollows (/api/marketing/meta-fb-followers), reaches far past the weekly snapshots.
+      // Returns null if the reconstruction hasn't loaded / isn't live so FB falls back to snapshots.
+      function fbReconstructedMonths() {
+        var fr = LIVE.fbFollowers;
+        if (!fr || !fr.data || !fr.data.length) return null;
+        return fr.data
+          .filter(function (r) { return r.followers != null && inSelectedFy(r.month + '-01'); })
+          .map(function (r) { return { month: r.month, followers: r.followers }; });
+      }
+
+      // Build end-of-month follower series per platform (FY-aware). Facebook uses the reconstructed
+      // Meta history; the other accounts use the weekly audience snapshots (their only history source).
       function monthlyFollowersByPlatform() {
         return ALL_PLAT_META.map(function (pm) {
+          if (pm.key === 'mag_facebook') {
+            var fbPts = fbReconstructedMonths();
+            if (fbPts) return { label: pm.label, color: pm.color, points: fbPts };
+          }
           var hist = platformHistory(pm.key);
           var snaps = (hist && hist.snaps) || [];
           var byMonth = {};
@@ -1447,14 +1472,26 @@
       function followersByPlatformCard(title, canvasId, series) {
         var totalPts = (series || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
         var chip = totalPts >= 2
-          ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly snapshots</span>'
+          ? '<span class="sp-live-pill"><span class="dot"></span>Live · FB reconstructed + snapshots</span>'
           : PENDING_CHIP;
+        // Facebook's earliest reconstructed month, for the footnote.
+        var fbPts = fbReconstructedMonths();
+        var fbFrom = (fbPts && fbPts.length) ? monthLbl(fbPts[0].month) : null;
+        var note =
+          '<p class="sp-why-note">' +
+            '<strong>Why only Facebook reaches back:</strong> Facebook followers are reconstructed from Meta\'s ' +
+            'monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '. ' +
+            'Instagram and both LinkedIn accounts only have the weekly snapshots we began recording in Nov 2026 — ' +
+            'Meta\'s API exposes no Instagram follower history (its follower metric covers the last 30 days only, ' +
+            'with no unfollows), and LinkedIn offers no historical follower API, so neither can be backfilled. ' +
+            'Those lines will lengthen one month at a time from here.' +
+          '</p>';
         var body = totalPts >= 1
-          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div>'
+          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div>' + note
           : pendingBox('Monthly follower history building', 'Once monthly follower snapshots are recorded for each account, this per-platform trend will draw automatically.');
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count for each account (JC\'s LinkedIn, MAG LinkedIn, Facebook, Instagram), from the weekly audience snapshots grouped by month. Respects the Financial year toggle.', 'Weekly social audience snapshots grouped by month') + '</h3>' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count for each account. Facebook is reconstructed from Meta\'s monthly follows/unfollows (anchored on the live total and walked backward), so it reaches well past the weekly snapshots; JC\'s LinkedIn, MAG LinkedIn and Instagram come from the weekly audience snapshots (from Nov 2026). Respects the Financial year toggle.', 'Facebook: Meta Graph reconstruction · others: weekly audience snapshots') + '</h3>' +
             chip +
           '</div>' +
           body +
@@ -2846,6 +2883,7 @@
         safeFetch('/api/marketing/meta-fb', function (res) { LIVE.metaFb = res; });
         safeFetch('/api/marketing/meta-ig-trend', function (res) { LIVE.igTrend = (res && res.data) || []; });
         safeFetch('/api/marketing/meta-fb-trend', function (res) { LIVE.fbTrend = (res && res.data) || []; });
+        safeFetch('/api/marketing/meta-fb-followers', function (res) { LIVE.fbFollowers = res; });
         safeFetch('/api/marketing/meta-ig-demographics', function (res) { LIVE.igDemo = res; });
         safeFetch('/api/marketing/meta-ig-by-type', function (res) { LIVE.igByType = (res && res.data) || []; });
         safeFetch('/api/marketing/meta-fb-audience', function (res) { LIVE.fbAudience = res; });

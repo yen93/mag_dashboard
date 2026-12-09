@@ -1,0 +1,3 @@
+## main task: update website_search.html
+- add a new graph line in "GA4 Website Traffic & AI Tool Visits" to represent the enquiries per month
+- create a new table at the bottom of the page to display all enquiries. when we click o the "Enquiries" card, we should be routed to the table.

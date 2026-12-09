@@ -1,0 +1,12 @@
+## main task: update website_search.html
+- fix delta notes in kpi cards. they should reflect the selected compare toggle
+- dsplay monthly data for tab_graphs when we use custome date range
+- apply graph_updates to "GA4 Website Traffic & AI Tool Visits"
+
+**tab_graphs:**
+1. GA4 Website Traffic & AI Tool Visits
+2. Phone enquiries · Click-to-call
+
+**graph_updates:**
+- add monthly view benchmark for website sessions: prev yr div by 12
+- add fy view benchmark for website sessions: total div by fys in view

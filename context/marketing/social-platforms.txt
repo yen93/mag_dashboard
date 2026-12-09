@@ -70,3 +70,18 @@
   `james_linkedin`/`mag_linkedin`/`mag_facebook`/`mag_instagram` and FY-filtered via `inSelectedFy(snap.d)`. Only
   ~2 months of Apify history so far (Nov+Dec 2026, FY27), so a non-FY27/All toggle shows the pending box. Inline
   script only (no app.js bump); needs a manual redeploy.
+  **FB follower reconstruction on the "Followers per month, by platform" chart (2026-12-09):** the Facebook line
+  no longer uses the ~2-month Apify snapshots — it now comes from `server/metrics/meta-fb-followers.js` →
+  `GET /api/marketing/meta-fb-followers` (`LIVE.fbFollowers`). The module ANCHORS on the live current FB follower
+  count (`followers_count`/`fan_count`) and walks BACKWARD through `public.meta_fb_monthly`'s net change
+  (`page_daily_follows_unique − page_daily_unfollows_unique`, which have NO 30-day cap) to rebuild end-of-month
+  absolute follower totals — currently 13 mo (from 2025-12), auto-extending ~2 yrs after deploy. On each cache-miss
+  it also refreshes the current+prev month AND extends the `meta_fb_monthly` backfill one batch further back
+  (`backfillOlderMonths`: walks back until Meta returns null = the ~2yr retention wall, or a 48-mo floor; cap 24
+  cold months/call; idempotent, cheap 2-call wall-probe in steady state). Verified the reconstruction ties out
+  (anchor 1440 → 1428–1442 EOM series, forward-consistent with every month's net). Frontend: `fbReconstructedMonths()`
+  feeds the FB series in `monthlyFollowersByPlatform()` (FY-aware); IG + both LinkedIn lines STAY on the weekly
+  Apify snapshots (from Nov 2026) because **Meta exposes no IG follower history** (`follower_count` is last-30-days
+  only, no unfollows metric) and **LinkedIn has no historical follower API** — a `.sp-why-note` caption under the
+  chart now explains exactly this. Facebook ONLY is reconstructable. Inline script only (no app.js bump); needs a
+  manual redeploy.

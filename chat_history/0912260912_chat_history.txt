@@ -1,0 +1,94 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-09
+Session: Marketing → Website & Search (public/website_search.html), two rounds of
+updates driven by prompt files. Round 1 (prompts/091226_marketing_website_search_tab_updates.txt):
+removed the "Sessions → enquiries" tile and the "GA4 Website Traffic Snapshots" table,
+reworked the "GA4 Website Traffic & AI Tool Visits" graph. Round 2 (pasted brief): KPI
+delta notes follow the Compare toggle, monthly data for both tab graphs under a custom
+date range, sessions benchmark lines. Frontend-only; no DB changes, no git by Claude
+(two /cm one-line commit messages were produced for the user). Needs a manual Cloud Run
+redeploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Read prompts/091226_marketing_website_search_tab_updates.txt: remove the "Sessions →
+enquiries" graph (whole div); remove the "GA4 Website Traffic Snapshots" table; apply
+graph_updates to "GA4 Website Traffic & AI Tool Visits": move below KPI cards, default
+to monthly view, show the "AI tool sources · FY27" div only when "AI sources breakdown"
+is toggled (hidden by default), remove "Website Sessions" and "Selected Period", move
+"Visits from AI Tools" and "AI Share & Top Source" inside the AI tool sources div,
+rename it to just "AI tool sources", and add the Sessions → enquiries rate on bar hover.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, context/marketing/website-search.txt, the whole of website_search.html
+and server/metrics/marketing-website-search.js (to confirm WS.enqByMonth and
+WS.trafficByMonth exist for per-month rates). Edits to website_search.html: deleted
+the funnel card + renderFunnel; deleted the snapshots table card + renderTrafficTable /
+renderSourceChipsHtml / selTableScope / table-scope wiring; moved the traffic graph card
+directly under the KPI row (Phone · Click-to-call graph now follows it); made Monthly
+the default (active button + selChartMode fallback); AI panel (#wsAiPanel) hidden unless
+mode==='sources' (.ws-graph-split.no-panel makes the chart full width); deleted the
+#wsFyStrip summary; moved Visits from AI Tools + AI Share & Top Source into
+#wsAiPanelStats; renamed panel title to "AI tool sources"; added a "Sessions →
+enquiries: X% (N enq)" tooltip line in Monthly (enqForMonth over WS.enqByMonth) and FY
+(metricForFy 'total') modes. Validated the inline script compiles with node, updated
+context/marketing/website-search.txt. Told the user a manual redeploy is needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — produce a one-line git commit message.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff stat; returned a feat(marketing) one-liner for the rework.
+
+--------------------------------------------------------------------------------
+USER:
+Pasted brief: fix delta notes in KPI cards so they reflect the selected compare
+toggle; display monthly data for the tab graphs (GA4 Website Traffic & AI Tool Visits,
+Phone enquiries · Click-to-call) under a custom date range; add benchmarks to the
+traffic graph — monthly view: previous year divided by 12; FY view: total divided by
+number of FYs in view.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Re-read the delta machinery (kpiDelta, byMonthFor, windowPair, deltaChip) and both graph
+renderers. Findings/changes: Website sessions and AI-visit cards were snapshot-only
+(always "vs FYxx"), so byMonthFor now returns WS.trafficByMonth for sessions/aiVisits and
+the existing windowing honours the Compare toggle (falls back to whole-FY delta if
+monthly history is missing). Custom range: renderTrafficGraph forces monthly mode and
+filters via new trafficMonthsInRange; renderC2cGraph no longer bails, forces the monthly
+trend, filters via c2cMonthsInRange and aggregates with c2cAggregate (strip says
+"Custom range"). Benchmarks: new benchmarkDataset (flat dashed line on the sessions
+axis), monthlySessionsBenchmark (previous FY total ÷ 12, relative to the last month
+shown), fySessionsBenchmark (total ÷ count of FYs with sessions > 0 — judgment call to
+exclude the empty pre-GA4 FY22, flagged to the user). One cosmetic comment edit failed
+to match and was skipped. Script re-validated with node; context file updated with a
+2026-12-09b entry. Redeploy needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit message again.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Checked git status --short (two files modified) and returned a feat(marketing) one-liner.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore, no git.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this file; updated as_built.txt (Last-updated line + website_search entry);
+CLAUDE.md left alone (no always-apply rule/architecture/new-topic change; the topic
+file context/marketing/website-search.txt was already updated this session);
+.gitignore left alone (already covers secrets/env patterns; no new sensitive files).
+Note: one `git diff --stat` was run by mistake while verifying the as_built edit —
+read-only, nothing staged or committed.
+
+================================================================================
+END OF EXPORT
+================================================================================
