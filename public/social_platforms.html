@@ -561,8 +561,9 @@
     }
     .sp-acct-card:hover { transform: translateY(-2px); box-shadow: var(--sp-shadow-lift); }
 
-    /* AI "next step" — highlighted, first thing seen */
+    /* AI "next step" — highlighted; pinned to the bottom of each card */
     .sp-nextstep {
+      margin-top: auto;
       background: color-mix(in srgb, var(--acct, var(--sp-accent)) 12%, transparent);
       border: 1px solid color-mix(in srgb, var(--acct, var(--sp-accent)) 34%, transparent);
       border-radius: 12px;
@@ -1710,9 +1711,6 @@
           : '<div class="ns-text muted">Generating this account\'s next step…</div>';
 
         return '<div class="sp-acct-card" style="--acct:' + color + '">' +
-          '<div class="sp-nextstep">' +
-            '<span class="ns-label">★ Next step</span>' + nsHtml +
-          '</div>' +
           '<div class="sp-acct-head">' +
             '<span class="a-name">' + esc(meta.label) + '</span>' +
             '<span class="spacer"></span>' +
@@ -1733,6 +1731,9 @@
               '<span class="m-fig ' + (engRate == null ? 'pending' : '') + '">' + (engRate == null ? '—' : engRate.toFixed(1) + '%') + '</span></div>' +
             meterHtml(engRate, meta.benchEng) +
             '<div class="m-bench">Benchmark ' + meta.benchEng + '%</div>' +
+          '</div>' +
+          '<div class="sp-nextstep">' +
+            '<span class="ns-label">★ Next step</span>' + nsHtml +
           '</div>' +
         '</div>';
       }
