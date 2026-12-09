@@ -1,0 +1,8 @@
+## main task: update website_search.html
+1. "GA4 Website Traffic & AI Tool Visits" should only display hover_list when we hover over the bars. the rest to be displayed by the modal.
+
+**hover_list:**
+1. enquiries
+2. benchmark
+3. visits from AI tools
+4. website sessions

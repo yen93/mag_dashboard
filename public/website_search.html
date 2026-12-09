@@ -1725,23 +1725,6 @@
       return '<article class="ws-kpi">' + head + body + delta + '</article>';
     }
 
-    // Extra detail lines for a traffic point/bar — AI share, Sessions → enquiries, then one
-    // line per AI source. The chart hover shows only the first 4 of these; the click-modal
-    // shows them all. Shared by the monthly + FY tooltips so they can't drift.
-    function trafficExtraLines(sessions, aiVisits, aiSources, enq) {
-      var out = ['AI share of sessions: ' + fmtPct(aiVisits, sessions, 2)];
-      if (enq != null && sessions) out.push('Sessions → enquiries: ' + fmtPct(enq, sessions, 2) + ' (' + fmtNum(enq) + ' enq)');
-      sortedAiSources(aiSources).forEach(function (s) {
-        out.push(s.source + ': ' + fmtNum(s.visits) + ' AI visits (' + fmtPct(s.visits, aiVisits, 1) + ')');
-      });
-      return out;
-    }
-    // Tooltip footer: nudge to the click-modal, noting how many extra lines were hidden.
-    function trafficMoreFooter(extras) {
-      var more = extras.length > 4 ? ('+' + (extras.length - 4) + ' more · ') : '';
-      return more + 'Click for all details';
-    }
-
     // Shared modal shell (used by the traffic-period detail + the compare-figures view).
     function openWsModal(title, sub, bodyHtml) {
       var bd = document.getElementById('wsDetailBackdrop');
@@ -1988,16 +1971,10 @@
                     var m = months[items[0].dataIndex];
                     return m ? (fmtMonthLabel(m.month) + ' · ' + m.fy) : items[0].label;
                   },
-                  afterBody: function (items) {
-                    var m = months[items[0].dataIndex];
-                    if (!m) return '';
-                    return trafficExtraLines(m.sessions, m.aiVisits, m.aiSources, enqForMonth(m.month)).slice(0, 4);
-                  },
-                  footer: function (items) {
-                    var m = months[items[0].dataIndex];
-                    if (!m) return '';
-                    return trafficMoreFooter(trafficExtraLines(m.sessions, m.aiVisits, m.aiSources, enqForMonth(m.month)));
-                  }
+                  // Hover shows ONLY the plotted series (Enquiries, Benchmark, AI visits,
+                  // Website sessions); AI share / conversion / AI sources live in the modal.
+                  label: function (ctx) { return ctx.dataset.label + ': ' + fmtNum(ctx.parsed.y); },
+                  footer: function () { return 'Click for all details'; }
                 }
               }
             }
@@ -2155,16 +2132,10 @@
                   var r = rows[items[0].dataIndex];
                   return r ? (r.fy + ' · ' + r.period + ' (Snapshot ' + r.snapshotDate + ')') : items[0].label;
                 },
-                afterBody: function (items) {
-                  var r = rows[items[0].dataIndex];
-                  if (!r) return '';
-                  return trafficExtraLines(r.sessions, r.aiVisits, r.aiSources, metricForFy(r.fyKey, 'total')).slice(0, 4);
-                },
-                footer: function (items) {
-                  var r = rows[items[0].dataIndex];
-                  if (!r) return '';
-                  return trafficMoreFooter(trafficExtraLines(r.sessions, r.aiVisits, r.aiSources, metricForFy(r.fyKey, 'total')));
-                }
+                // Hover shows ONLY the plotted series (Enquiries, Benchmark, AI visits,
+                // Website sessions); AI share / conversion / AI sources live in the modal.
+                label: function (ctx) { return ctx.dataset.label + ': ' + fmtNum(ctx.parsed.y); },
+                footer: function () { return 'Click for all details'; }
               }
             }
           }

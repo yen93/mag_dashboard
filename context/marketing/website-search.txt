@@ -172,3 +172,11 @@
   range whose comparison window hasn't loaded) -- state set in `renderCmpRange()`. Under a custom range
   only the dated metrics (Enquiries / Paid-search) show; snapshot-only ones are skipped. Frontend-only
   -> needs a **Cloud Run redeploy**.
+
+  **Hover trimmed to the plotted series (2026-12-09h):** the traffic-graph hover now shows ONLY the four
+  plotted datasets -- Enquiries, Benchmark, Visits from AI tools, Website sessions (default per-dataset
+  `label` callback, formatted via `fmtNum`) + a "Click for all details" footer. The old `afterBody` extra
+  lines (AI share of sessions, Sessions -> enquiries, the AI-source breakdown) were removed from the
+  tooltip -- those now live ONLY in the click modal (`openTrafficModal`). `trafficExtraLines()` /
+  `trafficMoreFooter()` deleted (dead after this). Applies to both monthly + FY tooltips. Frontend-only
+  -> needs a **Cloud Run redeploy**.
