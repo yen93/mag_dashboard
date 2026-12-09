@@ -46,3 +46,22 @@
   and the `mode==='monthly'` branch in `renderTrafficGraph` (empty-state `#wsMonthlyMsg` note
   until the route ships + sync runs). Table + edge fn + backfill (45 months) all DONE live;
   server + frontend → needs a **Cloud Run redeploy**.
+
+  **Traffic-graph rework + two removals (2026-12-09, frontend-only):** (1) the **"Sessions ->
+  enquiries" funnel tile** (`#wsFunnelCard` + `renderFunnel`) was **removed** -- its Visitor->enquiry
+  rate now lives in the traffic chart's bar-hover (see below). (2) the **"GA4 Website Traffic
+  Snapshots" table** (`#wsTrafficTableCard` + `renderTrafficTable`/`renderSourceChipsHtml`/
+  `selTableScope`/`#wsTableScopeSeg`) was **removed**. (3) The **"GA4 Website Traffic & AI Tool
+  Visits"** graph card (`#wsTrafficGraphCard`) was **moved directly below the KPI cards** (now the
+  first card after `#wsTopKpis`, above the Phone.Click-to-call graph) and reworked: **default view
+  = "Monthly"** (`#wsChartModeSeg` active button + `selChartMode()` fallback both now `'monthly'`;
+  button order fy . monthly . sources unchanged); the right-hand **`#wsAiPanel`** (title renamed
+  "AI tool sources . FYxx" -> **"AI tool sources"**, FY now shown in the sub) is **hidden by default**
+  and shown **only in `mode==='sources'`** (`.ws-graph-split.no-panel` -> chart full width otherwise);
+  the old `#wsFyStrip` 4-item summary strip was deleted -- **"Selected Period"** and **"Website
+  Sessions"** dropped, and **"Visits from AI Tools"** + **"AI Share & Top Source"** moved **inside**
+  `#wsAiPanel` as `#wsAiPanelStats` (`.ws-ai-stat`). Each **bar hover** (both Monthly and FY modes)
+  now adds a **"Sessions -> enquiries: X% (N enq)"** tooltip line -- per-month enquiries from new
+  helper `enqForMonth(month)` over `WS.enqByMonth`, per-FY from `metricForFy(fyKey,'total')`,
+  divided by that bar's sessions. Custom-range empty-state moved from `#wsFyStrip` to a new
+  `#wsTrafficNA` note. No `app.js` change (page inline script only) -> needs a **Cloud Run redeploy**.

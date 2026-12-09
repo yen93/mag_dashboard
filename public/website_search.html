@@ -306,6 +306,9 @@
     @media (max-width: 960px) {
       .ws-graph-split { grid-template-columns: 1fr; }
     }
+    /* When the AI-sources panel is hidden (every mode but "AI sources breakdown"),
+       the chart takes the full card width. */
+    .ws-graph-split.no-panel { grid-template-columns: 1fr; }
     .ws-chart-box {
       position: relative;
       min-height: 310px;
@@ -337,6 +340,33 @@
       font-size: 12px;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
+    }
+    /* Visits-from-AI-Tools + AI-share stats, moved inside the AI tool sources panel. */
+    .ws-ai-panel-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-ai-stat .k {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+    }
+    .ws-ai-stat .v {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .ws-ai-stat .s {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
     }
     .ws-ai-bars {
       display: flex;
@@ -623,18 +653,45 @@
       <!-- Row 1: 6 KPI cards — all on one line at full width -->
       <div class="ws-top-grid" id="wsTopKpis"></div>
 
-      <!-- Row 2: Sessions → enquiries tile (left) + Phone enquiries · Click-to-call (right) -->
-      <div class="ws-mid-grid">
-        <!-- Sessions → enquiries conversion tile (carries the Visitor → enquiry rate) -->
-        <section class="card ws-section-card ws-funnel-card" id="wsFunnelCard">
+      <!-- Row 2: GA4 Website Traffic & AI Tool Visits — moved directly below the KPI cards.
+           Default view is "Monthly"; the AI-sources panel is shown only in the
+           "AI sources breakdown" mode (hidden otherwise). -->
+      <div class="ws-snapshots-grid">
+        <section class="card ws-section-card" id="wsTrafficGraphCard">
           <div class="ws-card-head">
-            <h3 id="wsFunnelHeading">Sessions &rarr; enquiries</h3>
-            <span class="head-info" id="wsFunnelInfo"></span>
+            <h3 id="wsTrafficGraphHeading">GA4 Website Traffic &amp; AI Tool Visits</h3>
+            <span class="head-info" id="wsGraphInfo"></span>
+            <div class="spacer" style="flex:1"></div>
+            <div class="segmented" id="wsChartModeSeg" aria-label="Chart view">
+              <button data-mode="fy">By financial year</button>
+              <button class="active" data-mode="monthly">Monthly</button>
+              <button data-mode="sources">AI sources breakdown</button>
+            </div>
           </div>
-          <div id="wsFunnelBody"></div>
-        </section>
 
-        <!-- Phone enquiries · Click-to-call — Graph (moved below the KPI cards, right side) -->
+          <!-- Shown only while a custom date range is active (snapshot data is per-FY/month). -->
+          <div class="range-na" id="wsTrafficNA" style="display:none"></div>
+
+          <div class="ws-graph-split no-panel" id="wsGraphSplit">
+            <div class="ws-chart-box">
+              <canvas id="wsTrafficCanvas"></canvas>
+            </div>
+            <!-- AI tool sources — only visible in the "AI sources breakdown" mode. Carries
+                 the Visits-from-AI-Tools + AI-share stats plus the per-source breakdown. -->
+            <div class="ws-ai-panel" id="wsAiPanel" style="display:none">
+              <div class="ws-ai-panel-head">
+                <span class="ws-ai-panel-title" id="wsAiPanelTitle">AI tool sources</span>
+                <span class="ws-ai-panel-sub" id="wsAiPanelSub"></span>
+              </div>
+              <div class="ws-ai-panel-stats" id="wsAiPanelStats"></div>
+              <div class="ws-ai-bars" id="wsAiBars"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Row 3: Phone enquiries · Click-to-call -->
+      <div class="ws-snapshots-grid">
         <section class="card ws-section-card" id="wsC2cGraphCard">
           <div class="ws-card-head">
             <h3 id="wsC2cGraphHeading">Phone enquiries &middot; Click-to-call</h3>
@@ -651,92 +708,6 @@
 
           <div class="ws-chart-box" style="height:300px">
             <canvas id="wsC2cCanvas"></canvas>
-          </div>
-        </section>
-      </div>
-
-      <!-- Row 3: Click-to-call by channel (retained, full width) -->
-      <!-- <div class="ws-snapshots-grid">
-        <section class="card ws-section-card" id="wsC2cTableCard">
-          <div class="ws-card-head">
-            <h3 id="wsC2cTableHeading">Click-to-call by channel</h3>
-            <span class="head-info" id="wsC2cTableInfo"></span>
-            <div class="spacer" style="flex:1"></div>
-            <span class="muted" style="font-size:12px">Selected: <strong id="wsC2cTableFy"></strong></span>
-          </div>
-          <div class="ws-table-wrap" tabindex="0" role="region" aria-labelledby="wsC2cTableHeading">
-            <table class="ws-c2c-table">
-              <thead>
-                <tr>
-                  <th scope="col">Channel</th>
-                  <th scope="col">Phone clicks</th>
-                  <th scope="col">Share of FY</th>
-                </tr>
-              </thead>
-              <tbody id="wsC2cTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-      </div> -->
-
-      <!-- Row 4: GA4 Website Traffic & AI Tool Visits + GA4 Website Traffic Snapshots (retained) -->
-      <div class="ws-snapshots-grid">
-        <!-- Graph card -->
-        <section class="card ws-section-card" id="wsTrafficGraphCard">
-          <div class="ws-card-head">
-            <h3 id="wsTrafficGraphHeading">GA4 Website Traffic &amp; AI Tool Visits</h3>
-            <span class="head-info" id="wsGraphInfo"></span>
-            <div class="spacer" style="flex:1"></div>
-            <div class="segmented" id="wsChartModeSeg" aria-label="Chart view">
-              <button class="active" data-mode="fy">By financial year</button>
-              <button data-mode="monthly">Monthly</button>
-              <button data-mode="sources">AI sources breakdown</button>
-            </div>
-          </div>
-
-          <!-- Selected FY summary strip (updates dynamically with #fySeg) -->
-          <div class="ws-fy-strip" id="wsFyStrip"></div>
-
-          <div class="ws-graph-split">
-            <div class="ws-chart-box">
-              <canvas id="wsTrafficCanvas"></canvas>
-            </div>
-            <div class="ws-ai-panel">
-              <div class="ws-ai-panel-head">
-                <span class="ws-ai-panel-title" id="wsAiPanelTitle">AI tool sources</span>
-                <span class="ws-ai-panel-sub" id="wsAiPanelSub"></span>
-              </div>
-              <div class="ws-ai-bars" id="wsAiBars"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Table card -->
-        <section class="card ws-section-card" id="wsTrafficTableCard">
-          <div class="ws-card-head">
-            <h3 id="wsTrafficTableHeading">GA4 Website Traffic Snapshots</h3>
-            <span class="head-info" id="wsTableInfo"></span>
-            <div class="spacer" style="flex:1"></div>
-            <span class="muted" style="font-size:12px">Click any FY row to select that financial year</span>
-            <div class="segmented" id="wsTableScopeSeg" aria-label="Table filter scope">
-              <button class="active" data-scope="all">All FYs (highlight active)</button>
-              <button data-scope="selected">Selected FY only</button>
-            </div>
-          </div>
-          <div class="ws-table-wrap" tabindex="0" role="region" aria-labelledby="wsTrafficTableHeading">
-            <table class="ws-table">
-              <thead>
-                <tr>
-                  <th scope="col">Financial Year</th>
-                  <th scope="col">Snapshot Date</th>
-                  <th scope="col">Website Sessions</th>
-                  <th scope="col">Visits from AI Tools</th>
-                  <th scope="col">AI Traffic Share</th>
-                  <th scope="col">AI Sources Breakdown</th>
-                </tr>
-              </thead>
-              <tbody id="wsTrafficTableBody"></tbody>
-            </table>
           </div>
         </section>
       </div>
@@ -893,12 +864,7 @@
 
     function selChartMode() {
       var b = document.querySelector('#wsChartModeSeg button.active');
-      return b ? b.getAttribute('data-mode') : 'fy';
-    }
-
-    function selTableScope() {
-      var b = document.querySelector('#wsTableScopeSeg button.active');
-      return b ? b.getAttribute('data-scope') : 'all';
+      return b ? b.getAttribute('data-mode') : 'monthly';
     }
 
     function fmtNum(n) {
@@ -1002,6 +968,17 @@
         list = list.filter(function (m) { return String(m.fy || '').toLowerCase() === fyKey; });
       }
       return list.sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); });
+    }
+
+    // AC-matched enquiries total for a given 'YYYY-MM' (from WS.enqByMonth), or null
+    // when the month isn't in the series. Drives the "Sessions → enquiries" rate shown
+    // on the traffic chart's bar hover.
+    function enqForMonth(month) {
+      if (!WS || WS === true || !Array.isArray(WS.enqByMonth)) return null;
+      for (var i = 0; i < WS.enqByMonth.length; i++) {
+        if (WS.enqByMonth[i].month === month) return Number(WS.enqByMonth[i].total) || 0;
+      }
+      return null;
     }
 
     // The record {total,organic,cpc,organicAll,sessions,aiVisits,reviews,avgStars}
@@ -1386,65 +1363,19 @@
       return '<article class="ws-kpi">' + head + body + delta + '</article>';
     }
 
-    // Sessions → enquiries tile: the Visitor → enquiry rate headline + a two-step
-    // funnel (sessions → enquiries) for the selected FY.
-    function renderFunnel() {
-      var infoEl = document.getElementById('wsFunnelInfo');
-      if (infoEl && !infoEl.querySelector('.src-info')) {
-        infoEl.innerHTML = infoTip(
-          'Of all website visits, how many became an enquiry. The gap is the room to convert more.',
-          'GA4 sessions ÷ ActiveCampaign-matched enquiries'
-        );
-      }
-      var box = document.getElementById('wsFunnelBody');
-      if (!box) return;
-      if (CUSTOM) {
-        // Enquiries are day-level, but sessions are a weekly per-FY snapshot — so no rate for a custom range.
-        box.innerHTML = '<div class="range-na">Not available for custom ranges — the conversion rate needs website sessions, which are a weekly per-FY snapshot. Clear the date range to view it.</div>';
-        return;
-      }
-      if (WS === null) { box.innerHTML = '<div class="muted" style="padding:20px 0">Loading…</div>'; return; }
-      var d = selData();
-      var sessions = d ? Number(d.sessions) || 0 : 0;
-      var enq = d ? Number(d.total) || 0 : 0;
-      var rate = (sessions && enq != null) ? (enq / sessions * 100) : null;
-      var rateStr = (rate != null) ? rate.toFixed(2) + '%' : '—';
-      var enqWidth = (sessions && enq) ? Math.max(2, Math.min(100, Math.round(enq / sessions * 100))) : 0;
-      var k = selFyKey();
-      var scopeTxt = k === 'all' ? ' (all years)' : (' in ' + k.toUpperCase());
-      box.innerHTML =
-        '<div class="ws-funnel-rate kpi-good">' + esc(rateStr) + '</div>' +
-        '<div class="ws-funnel-rate-label">Visitor &rarr; enquiry rate</div>' +
-        kpiDelta('convRate', { pp: true }) +
-        '<div class="ws-funnel-steps">' +
-          '<div class="ws-funnel-step">' +
-            '<div class="ws-funnel-step-top"><span class="ws-funnel-step-name">Website sessions</span>' +
-              '<span class="ws-funnel-step-val">' + esc(fmtNum(sessions)) + '</span></div>' +
-            '<div class="ws-funnel-bar-track"><div class="ws-funnel-bar-fill" style="width:100%"></div></div>' +
-          '</div>' +
-          '<div class="ws-funnel-step">' +
-            '<div class="ws-funnel-step-top"><span class="ws-funnel-step-name">Enquiries</span>' +
-              '<span class="ws-funnel-step-val">' + esc(fmtNum(enq)) + '</span></div>' +
-            '<div class="ws-funnel-bar-track"><div class="ws-funnel-bar-fill" style="width:' + enqWidth + '%"></div></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="ws-funnel-foot">' + esc(fmtNum(enq)) + ' of ' + esc(fmtNum(sessions)) +
-          ' visits became an enquiry' + esc(scopeTxt) + '.</div>';
-    }
-
     function renderTrafficGraph() {
-      // Snapshot-only (weekly per-FY) — greyed while a custom date range is active.
+      // Snapshot-only (weekly per-FY / per-month) — greyed while a custom date range is active.
       var split = document.querySelector('#wsTrafficGraphCard .ws-graph-split');
-      var stripNA = document.getElementById('wsFyStrip');
+      var naEl = document.getElementById('wsTrafficNA');
       if (CUSTOM) {
         if (_trafficChart) { _trafficChart.destroy(); _trafficChart = null; }
         if (split) split.style.display = 'none';
-        if (stripNA) stripNA.innerHTML = '<div class="range-na">Not available for custom ranges — GA4 traffic is a weekly per-FY snapshot. Clear the date range to view it.</div>';
+        if (naEl) { naEl.style.display = ''; naEl.textContent = 'Not available for custom ranges — GA4 traffic is a weekly/monthly snapshot. Clear the date range to view it.'; }
         return;
       }
       if (split) split.style.display = '';
+      if (naEl) naEl.style.display = 'none';
       var rows = trafficRows();
-      var totalRow = trafficTotalRow(rows);
       var sel = selTrafficRow();
       var activeKey = selFyKey();
       var mode = selChartMode();
@@ -1460,41 +1391,33 @@
         );
       }
 
-      // Selected FY summary strip
-      var stripEl = document.getElementById('wsFyStrip');
-      if (stripEl) {
-        var shareOfAll = (activeKey === 'all')
-          ? '100% of tracked sessions'
-          : (fmtPct(sel.sessions, totalRow.sessions, 1) + ' of all-years sessions');
-        stripEl.innerHTML =
-          '<div class="ws-strip-item">' +
-            '<div class="k">Selected Period</div>' +
-            '<div class="v">' + esc(sel.fy) + '</div>' +
-            '<div class="s">' + esc(sel.period) + '</div>' +
-          '</div>' +
-          '<div class="ws-strip-item">' +
-            '<div class="k">Website Sessions</div>' +
-            '<div class="v">' + esc(fmtNum(sel.sessions)) + '</div>' +
-            '<div class="s">' + esc(shareOfAll) + '</div>' +
-          '</div>' +
-          '<div class="ws-strip-item">' +
+      // Right-hand "AI tool sources" panel — shown ONLY in the "AI sources breakdown"
+      // mode; hidden (and the chart goes full width) in every other mode.
+      var panelEl = document.getElementById('wsAiPanel');
+      if (panelEl) {
+        if (mode === 'sources') { panelEl.style.display = ''; if (split) split.classList.remove('no-panel'); }
+        else { panelEl.style.display = 'none'; if (split) split.classList.add('no-panel'); }
+      }
+      var panelTitle = document.getElementById('wsAiPanelTitle');
+      var panelSub = document.getElementById('wsAiPanelSub');
+      var statsEl = document.getElementById('wsAiPanelStats');
+      var barsEl = document.getElementById('wsAiBars');
+      if (panelTitle) panelTitle.textContent = 'AI tool sources';
+      if (panelSub) panelSub.textContent = sel.fy;
+      // Visits from AI Tools + AI Share & Top Source — moved inside the panel.
+      if (statsEl) {
+        statsEl.innerHTML =
+          '<div class="ws-ai-stat">' +
             '<div class="k">Visits from AI Tools</div>' +
             '<div class="v">' + esc(fmtNum(sel.aiVisits)) + '</div>' +
             '<div class="s">' + esc(sourcesList.length + (sourcesList.length === 1 ? ' AI source' : ' AI sources')) + '</div>' +
           '</div>' +
-          '<div class="ws-strip-item">' +
+          '<div class="ws-ai-stat">' +
             '<div class="k">AI Share &amp; Top Source</div>' +
             '<div class="v">' + esc(fmtPct(sel.aiVisits, sel.sessions, 2)) + '</div>' +
             '<div class="s">Top: ' + esc(topSrc) + '</div>' +
           '</div>';
       }
-
-      // Right-hand AI sources breakdown panel for the selected FY
-      var panelTitle = document.getElementById('wsAiPanelTitle');
-      var panelSub = document.getElementById('wsAiPanelSub');
-      var barsEl = document.getElementById('wsAiBars');
-      if (panelTitle) panelTitle.textContent = 'AI tool sources · ' + sel.fy;
-      if (panelSub) panelSub.textContent = fmtNum(sel.aiVisits) + ' visits';
       if (barsEl) {
         if (!sourcesList.length) {
           barsEl.innerHTML = '<div class="muted" style="font-size:13px;text-align:center;padding:24px 8px">' +
@@ -1667,8 +1590,12 @@
                   afterBody: function (items) {
                     var m = months[items[0].dataIndex];
                     if (!m) return '';
-                    var srcs = sortedAiSources(m.aiSources);
                     var lines = ['AI share of sessions: ' + fmtPct(m.aiVisits, m.sessions, 2)];
+                    var enqM = enqForMonth(m.month);
+                    if (enqM != null && m.sessions) {
+                      lines.push('Sessions → enquiries: ' + fmtPct(enqM, m.sessions, 2) + ' (' + fmtNum(enqM) + ' enq)');
+                    }
+                    var srcs = sortedAiSources(m.aiSources);
                     if (srcs.length) {
                       lines.push('AI sources: ' + srcs.slice(0, 4).map(function (s) {
                         return s.source + ' (' + s.visits + ')';
@@ -1810,8 +1737,12 @@
                 afterBody: function (items) {
                   var r = rows[items[0].dataIndex];
                   if (!r) return '';
-                  var srcs = sortedAiSources(r.aiSources);
                   var lines = ['AI share of sessions: ' + fmtPct(r.aiVisits, r.sessions, 2)];
+                  var enqFy = metricForFy(r.fyKey, 'total');
+                  if (enqFy != null && r.sessions) {
+                    lines.push('Sessions → enquiries: ' + fmtPct(enqFy, r.sessions, 2) + ' (' + fmtNum(enqFy) + ' enq)');
+                  }
+                  var srcs = sortedAiSources(r.aiSources);
                   if (srcs.length) {
                     lines.push('AI sources: ' + srcs.slice(0, 4).map(function (s) {
                       return s.source + ' (' + s.visits + ')';
@@ -1823,83 +1754,6 @@
             }
           }
         }
-      });
-    }
-
-    function renderSourceChipsHtml(aiSources) {
-      var list = sortedAiSources(aiSources);
-      if (!list.length) return '<span class="muted">—</span>';
-      return '<div class="ws-src-chips">' + list.map(function (item) {
-        return '<span class="ws-src-chip">' + esc(item.source) + ' <strong>' + esc(fmtNum(item.visits)) + '</strong></span>';
-      }).join('') + '</div>';
-    }
-
-    function renderTrafficTable() {
-      var infoEl = document.getElementById('wsTableInfo');
-      if (infoEl && !infoEl.querySelector('.src-info')) {
-        infoEl.innerHTML = infoTip(
-          'Website and AI-tool visits, one row per period. Click a row to switch the period.',
-          'GA4 website analytics (per-FY snapshots)'
-        );
-      }
-
-      var tbody = document.getElementById('wsTrafficTableBody');
-      if (!tbody) return;
-      if (CUSTOM) {   // snapshot-only — no sub-FY history to filter
-        tbody.innerHTML = '<tr><td colspan="6" class="range-na">Not available for custom ranges — these are weekly per-FY snapshots. Clear the date range to view them.</td></tr>';
-        return;
-      }
-      var rows = trafficRows();
-      var totalRow = trafficTotalRow(rows);
-      var activeKey = selFyKey();
-      var scope = selTableScope();
-
-      var displayRows;
-      if (scope === 'selected' && activeKey !== 'all') {
-        displayRows = rows.filter(function (r) { return r.fyKey === activeKey; });
-      } else {
-        displayRows = rows.slice();
-      }
-
-      var html = displayRows.map(function (r) {
-        var isSel = (activeKey !== 'all' && r.fyKey === activeKey);
-        var cls = 'ws-clickrow' + (isSel ? ' ws-rowsel' : '');
-        var pill = isSel ? ' <span class="ws-sel-pill">Selected</span>' : '';
-        var noteText = r.note ? (' · ' + r.note) : '';
-        return '<tr class="' + cls + '" data-fy-row="' + esc(r.fyKey) + '">' +
-          '<th scope="row">' +
-            '<div class="ws-fy-cell">' + esc(r.fy) + pill + '</div>' +
-            '<span class="ws-fy-period">' + esc(r.period + noteText) + '</span>' +
-          '</th>' +
-          '<td>' + esc(r.snapshotDate) + '</td>' +
-          '<td><strong>' + esc(fmtNum(r.sessions)) + '</strong></td>' +
-          '<td><strong>' + esc(fmtNum(r.aiVisits)) + '</strong></td>' +
-          '<td>' + esc(fmtPct(r.aiVisits, r.sessions, 2)) + '</td>' +
-          '<td>' + renderSourceChipsHtml(r.aiSources) + '</td>' +
-        '</tr>';
-      }).join('');
-
-      if (scope === 'all' || activeKey === 'all') {
-        var isAllSel = (activeKey === 'all');
-        var totPill = isAllSel ? ' <span class="ws-sel-pill">Selected</span>' : '';
-        html += '<tr class="ws-clickrow ws-total' + (isAllSel ? ' ws-rowsel' : '') + '" data-fy-row="all">' +
-          '<th scope="row">' +
-            '<div class="ws-fy-cell">' + esc(totalRow.fy) + totPill + '</div>' +
-            '<span class="ws-fy-period">' + esc(totalRow.period) + '</span>' +
-          '</th>' +
-          '<td>' + esc(totalRow.snapshotDate) + '</td>' +
-          '<td><strong>' + esc(fmtNum(totalRow.sessions)) + '</strong></td>' +
-          '<td><strong>' + esc(fmtNum(totalRow.aiVisits)) + '</strong></td>' +
-          '<td>' + esc(fmtPct(totalRow.aiVisits, totalRow.sessions, 2)) + '</td>' +
-          '<td>' + renderSourceChipsHtml(totalRow.aiSources) + '</td>' +
-        '</tr>';
-      }
-
-      tbody.innerHTML = html;
-      tbody.querySelectorAll('tr[data-fy-row]').forEach(function (tr) {
-        tr.addEventListener('click', function () {
-          setFyKey(tr.getAttribute('data-fy-row'));
-        });
       });
     }
 
@@ -2157,9 +2011,7 @@
     function renderAll() {
       renderCmpRange();   // keep the Compare date label in step with the cards
       document.getElementById('wsTopKpis').innerHTML = TOP_CARDS.map(cardHtml).join('');
-      renderFunnel();
       renderTrafficGraph();
-      renderTrafficTable();
       renderC2cGraph();
       renderC2cTable();
     }
@@ -2196,7 +2048,6 @@
     wireSeg('fySeg', renderAll);
     wireSeg('cmpSeg', function () { CMP = selCmp(); if (CUSTOM) fetchComparisonRange(); renderAll(); });
     wireSeg('wsChartModeSeg', renderTrafficGraph);
-    wireSeg('wsTableScopeSeg', renderTrafficTable);
     wireSeg('wsC2cModeSeg', renderC2cGraph);
     wireDateRange({ onChange: applyRange });
     window.onThemeChange = function () {

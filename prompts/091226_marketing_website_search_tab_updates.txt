@@ -1,0 +1,15 @@
+## main task: update website_search.html
+- remove "Sessions → enquiries" graph. whole div.
+- remove "GA4 Website Traffic Snapshots" table
+- apply graph_updates to "GA4 Website Traffic & AI Tool Visits"
+
+
+**graph_updates:**
+1`. move below kpi cards
+2. default view should be monthly data
+3. "AI tool sources · FY27" div should only be shown when we toggle "AI sources breakdown". hide it by default
+4. remove "Website Sessions" and "Selected Period"
+5. move "Visits from AI Tools" and "AI Share & Top Source" inside the "AI tool sources · FY27" div
+6. rename "AI tool sources · FY27" to just "AI tool sources"
+7. add "Sessions → enquiries" rate when we hover over each bar
+
