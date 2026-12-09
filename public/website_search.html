@@ -610,47 +610,29 @@
     }
 
     /* ============================================================
-       All enquiries — per-enquiry detail table (name / email / …)
+       All enquiries — per-enquiry detail table, built by the shared
+       renderSortableTable() (DESIGN_GUIDE §7 tier B). We only scope its
+       generated markup here: sticky header, a capped scroll height, and
+       the cell helpers used by the column renders.
        ============================================================ */
-    .ws-enq-wrap {
+    #wsEnqRows .table-scroll {
       max-block-size: 580px;
       overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
-    table.ws-enq-table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-      font-size: 13.5px;
-      min-width: 880px;
-    }
-    table.ws-enq-table th,
-    table.ws-enq-table td {
-      padding: 10px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-      white-space: nowrap;
-    }
-    table.ws-enq-table thead th {
+    #wsEnqRows table.sortable-table { min-width: 1120px; }
+    #wsEnqRows table.sortable-table thead th {
       position: sticky;
       inset-block-start: 0;
       z-index: 1;
-      background: var(--surface);
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .05em;
-      color: var(--text-muted);
-      border-bottom: 2px solid var(--border);
+      background: var(--surface-2);
     }
-    table.ws-enq-table tbody tr:hover td {
-      background: color-mix(in srgb, var(--mkt-accent) 6%, var(--surface));
-    }
-    table.ws-enq-table td.ws-enq-name { font-weight: 600; color: var(--text); }
-    table.ws-enq-table a { color: var(--mkt-accent); text-decoration: none; }
-    table.ws-enq-table a:hover { text-decoration: underline; }
+    #wsEnqRows table.sortable-table td { vertical-align: middle; white-space: nowrap; }
+    #wsEnqRows table.sortable-table a { color: var(--mkt-accent); text-decoration: none; }
+    #wsEnqRows table.sortable-table a:hover { text-decoration: underline; }
+    #wsEnqRows .ws-enq-name-txt { font-weight: 600; color: var(--text); }
     .ws-enq-dim { color: var(--text-muted); }
-    .ws-enq-date { font-variant-numeric: tabular-nums; color: var(--text-muted); }
     .ws-enq-conf {
       display: inline-block;
       margin-left: 6px;
@@ -660,7 +642,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: .03em;
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text-muted);
       vertical-align: middle;
@@ -789,22 +771,9 @@
             <span class="ws-sel-pill" id="wsEnqTableFyNote"></span>
             <span class="ws-card-sub" id="wsEnqTableCount"></span>
           </div>
-          <div class="ws-table-wrap ws-enq-wrap">
-            <table class="ws-enq-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>Company</th>
-                  <th>Channel</th>
-                  <th>Campaign</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody id="wsEnqTableBody"></tbody>
-            </table>
-          </div>
+          <!-- renderSortableTable() builds the search box + sortable/filterable table here
+               (DESIGN_GUIDE §7 tier B — mandatory for a per-record detail table). -->
+          <div id="wsEnqRows" class="ws-enq-rows"></div>
         </section>
       </div>
     </main>
@@ -932,6 +901,7 @@
     var CMP = 'yoy';        // Compare basis: 'yoy' (vs last year) | 'prev' (vs previous period)
     var _trafficChart = null;
     var _c2cChart = null;  // Chart.js instance for the click-to-call graph
+    var ENQ_TABLE_STATE = {};  // persists the enquiries table's sort/search/column filters across re-renders
 
     // Fixed channel order + colors for the click-to-call (phone enquiries) section.
     var C2C_CHANNELS = ['Google Ads', 'Bing Ads', 'Organic', 'Direct', 'Other'];
@@ -2287,65 +2257,88 @@
        ActiveCampaign contact — so this list reconciles with the Enquiries
        card count. Shows name, email, phone, company + attribution.
        ============================================================ */
+    var _ENQ_DASH = '<span class="ws-enq-dim">—</span>';
+    // Column cell renders (each escapes its own output — renderSortableTable requires it).
+    function enqNameCell(v, row) {
+      var nm = row.name;
+      var conf = row.confidence ? '<span class="ws-enq-conf" title="Match confidence: ' + esc(row.confidence) + '">' + esc(row.confidence) + '</span>' : '';
+      return '<span class="ws-enq-name-txt">' + (nm ? esc(nm) : _ENQ_DASH) + '</span>' + conf;
+    }
+    function enqEmailCell(v) {
+      return v ? '<a href="mailto:' + esc(v) + '">' + esc(v) + '</a>' : _ENQ_DASH;
+    }
+    function enqPhoneCell(v) {
+      if (!v) return _ENQ_DASH;
+      return '<a href="tel:' + esc(String(v).replace(/\s+/g, '')) + '">' + esc(String(v).trim()) + '</a>';
+    }
+    function enqPlainCell(v) { return (v == null || v === '') ? _ENQ_DASH : esc(v); }
+
     function renderEnqTable() {
       var infoEl = document.getElementById('wsEnqTableInfo');
       if (infoEl && !infoEl.querySelector('.src-info')) {
         infoEl.innerHTML = infoTip(
-          'Each enquiry is a website/ad lead matched to a saved ActiveCampaign contact (one contact = one enquiry), ' +
-          'with their name, email, phone and company plus where the visit came from (channel / campaign). ' +
-          'The count matches the Enquiries card for the selected period.',
-          'Website/Ads leads matched to ActiveCampaign'
+          'Enquiries that reached us through Google or Bing — organic search or paid ads (including leads tagged as a Google Ads lead) — ' +
+          'with the person’s name, email, phone and company plus where the visit came from (channel, source, medium, campaign). ' +
+          'Search, sort any column, or use a column’s ▾ to filter. This is a search/ads view, so it is narrower than the Enquiries card total.',
+          'Website & ad search enquiries (Google/Bing)'
         );
       }
 
       var fyNoteEl = document.getElementById('wsEnqTableFyNote');
       var countEl = document.getElementById('wsEnqTableCount');
-      var tbody = document.getElementById('wsEnqTableBody');
-      if (!tbody) return;
+      var host = document.getElementById('wsEnqRows');
+      if (!host) return;
 
       var fyKey = selFyKey();
       var periodName = CUSTOM ? 'Custom range' : (fyKey === 'all' ? 'All years' : fyKey.toUpperCase());
       if (fyNoteEl) fyNoteEl.textContent = periodName;
 
-      var COLS = 7;
-      if (WS === null) { if (countEl) countEl.textContent = ''; tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">Loading…</td></tr>'; return; }
-      if (WS === false) { if (countEl) countEl.textContent = ''; tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">—</td></tr>'; return; }
+      if (WS === null) { if (countEl) countEl.textContent = ''; host.innerHTML = '<div class="muted" style="padding:20px;text-align:center">Loading…</div>'; return; }
+      if (WS === false) { if (countEl) countEl.textContent = ''; host.innerHTML = '<div class="muted" style="padding:20px;text-align:center">—</div>'; return; }
 
-      var rows = enquiriesForView();
-      if (countEl) countEl.textContent = 'Showing ' + fmtNum(rows.length) + (rows.length === 1 ? ' enquiry' : ' enquiries');
+      // Period-scoped rows (the #fySeg FY toggle / custom range is the page period control,
+      // §4); renderSortableTable then layers search + sort + per-column filters on top (§7).
+      var rows = enquiriesForView().map(function (e) {
+        return {
+          name: enqName(e),
+          email: e.email || '',
+          phone: e.phone || '',
+          company: e.company || '',
+          channel: e.channel || '',
+          campaign: e.campaign || '',
+          fy: e.fy || '',
+          date: e.date || '',
+          source: e.source || '',
+          medium: e.medium || '',
+          confidence: e.confidence || ''
+        };
+      });
 
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">No enquiries recorded in ' + esc(periodName) + '.</td></tr>';
-        return;
-      }
+      var cols = [
+        { key: 'name', label: 'Name', render: enqNameCell, text: function (v, r) { return r.name || ''; } },
+        { key: 'email', label: 'Email', render: enqEmailCell, text: function (v) { return v || ''; } },
+        { key: 'phone', label: 'Phone', render: enqPhoneCell, text: function (v) { return v || ''; } },
+        { key: 'company', label: 'Company', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'channel', label: 'Channel', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'source', label: 'Source', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'medium', label: 'Medium', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'campaign', label: 'Campaign', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'fy', label: 'FY', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'date', label: 'Date', unit: 'date' }
+      ];
 
-      var dash = '<span class="ws-enq-dim">—</span>';
-      tbody.innerHTML = rows.map(function (e) {
-        var nm = enqName(e);
-        var conf = e.confidence ? '<span class="ws-enq-conf" title="Match confidence: ' + esc(e.confidence) + '">' + esc(e.confidence) + '</span>' : '';
-        var emailCell = e.email
-          ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>'
-          : dash;
-        var phoneCell = e.phone
-          ? '<a href="tel:' + esc(e.phone.replace(/\s+/g, '')) + '">' + esc(e.phone.trim()) + '</a>'
-          : dash;
-        // Channel already reads "source / medium"; campaign + source shown in the title tooltip.
-        var chanTitle = [e.source && ('Source: ' + e.source), e.medium && ('Medium: ' + e.medium)]
-          .filter(Boolean).join(' · ');
-        var chanCell = e.channel
-          ? '<span' + (chanTitle ? ' title="' + esc(chanTitle) + '"' : '') + '>' + esc(e.channel) + '</span>'
-          : dash;
-        var campCell = e.campaign ? esc(e.campaign) : dash;
-        return '<tr>' +
-          '<td class="ws-enq-name">' + (nm ? esc(nm) : dash) + conf + '</td>' +
-          '<td>' + emailCell + '</td>' +
-          '<td>' + phoneCell + '</td>' +
-          '<td>' + (e.company ? esc(e.company) : dash) + '</td>' +
-          '<td>' + chanCell + '</td>' +
-          '<td>' + campCell + '</td>' +
-          '<td class="ws-enq-date">' + (e.date ? esc(e.date) : dash) + '</td>' +
-        '</tr>';
-      }).join('');
+      renderSortableTable('wsEnqRows', rows, cols, {
+        stateStore: ENQ_TABLE_STATE,
+        searchPlaceholder: 'Search enquiries…',
+        sortKey: 'date', sortDir: 'desc',
+        emptyText: 'No enquiries recorded in ' + periodName + '.',
+        onCount: function (shown, total) {
+          if (!countEl) return;
+          countEl.textContent = (shown === total)
+            ? ('Showing ' + fmtNum(total) + (total === 1 ? ' enquiry' : ' enquiries'))
+            : (fmtNum(shown) + ' of ' + fmtNum(total) + ' enquiries');
+        }
+      });
     }
 
     function renderAll() {

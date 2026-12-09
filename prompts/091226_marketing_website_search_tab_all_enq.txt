@@ -1,0 +1,22 @@
+## main task: update website_search.html
+"All enquiries" table should only come from enq_query. add ga4_cols to table. retain the rest of the columns alr displayed.
+
+**enq_query:**
+select count(*) from ga4_ac_contact_source
+where source ilike '%organic%'
+or source ilike '%bing%'
+or source ilike '%google%'
+or source ilike '%cpc%'
+or channel ilike '%bing%'
+or channel ilike '%google%'
+or channel ilike '%cpc%'
+or channel ilike '%organic%'
+or medium ilike '%bing%'
+or medium ilike '%google%'
+or medium ilike '%cpc%'
+or medium ilike '%organic%'
+or google_ads_ac_field = 'Yes'
+
+**ga4_cols:**
+source
+medium

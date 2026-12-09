@@ -91,7 +91,22 @@
   of the page: **`#wsEnquiriesTableCard` "All enquiries"** -- a **PER-ENQUIRY DETAIL** table (NOT a
   by-month rollup): one row per AC-matched enquiry showing **Name · Email (mailto) · Phone (tel) ·
   Company · Channel · Campaign · Date**, newest-first, honouring the `#fySeg` FY toggle and any
-  custom date range. Source = a NEW server field **`enquiries`** on `/api/marketing/website-search`
+  custom date range. **SOURCE REDEFINED (2026-12-09d):** the table now comes ONLY from the
+  `enq_query` set -- `ga4_ac_contact_source` rows whose **source/channel/medium ILIKE any of
+  organic/bing/google/cpc, OR `google_ads_ac_field='Yes'`** (a Google/Bing search + paid-ads view,
+  113 rows as of 2026-12-09, NOT the 221 AC-matched set). `ENQUIRY_LIST_SQL` switched its `WHERE`
+  to those ORs and its inner join to a **LEFT JOIN** on `activecampaign_contacts` (keeps the 2 rows
+  with no saved contact, so the list length == `enq_query`'s own count, NOT the Enquiries KPI card
+  -- the ⓘ now says it's a narrower search/ads view). Columns gained **Source** + **Medium**
+  (ga4_cols) alongside the existing Name/Email/Phone/Company/Channel/Campaign/FY/Date (the Channel
+  cell's old source·medium hover title was dropped as redundant). Built with the shared **`renderSortableTable()`** (DESIGN_GUIDE §7 tier B --
+  mandatory for a per-record detail table), so it gets search + click-to-sort + per-column ▾
+  filters for free; host div `#wsEnqRows`, persistent `ENQ_TABLE_STATE` stateStore, default sort
+  date desc, column cell renders `enqNameCell`/`enqEmailCell`(mailto)/`enqPhoneCell`(tel)/
+  `enqChannelCell`(source·medium in a native title)/`enqPlainCell`, each with a `text` projection;
+  `#wsEnqTableCount` driven by the `onCount` callback. The `#fySeg` FY toggle / custom range stays
+  the page PERIOD control (§4) feeding `enquiriesForView()`; the table layers its own
+  search/sort/filter on that scoped set. Source = a NEW server field **`enquiries`** on `/api/marketing/website-search`
   (`ENQUIRY_LIST_SQL` in `marketing-website-search.js`): the SAME `ga4_ac_contact_source cs JOIN
   activecampaign_contacts c` + `cs.fy IS NOT NULL` as `MATCHED_SQL`, so the row count RECONCILES
   with the Enquiries card exactly (221 rows as of 2026-12-09; all distinct contacts, all fy+cdate
@@ -99,10 +114,10 @@
   channel/source/medium/campaign, confidence, fy, fyEnd, date(`to_char(cdate,'YYYY-MM-DD')`). The
   whole list ships in the payload (small) and is filtered CLIENT-SIDE: by `fyEnd` (FY toggle) or by
   `date` string within a custom range (`enquiriesForView()`); server does NOT range-filter it.
-  Dedicated table style `.ws-enq-table` (left-aligned, sticky head, `.ws-enq-wrap` max-height 580
-  scroll); `enqName()` falls back to the email local part; `confidence` shown as a `.ws-enq-conf`
-  pill. Rendered by **`renderEnqTable()`** (wired into `renderAll`); header count caption
-  `#wsEnqTableCount`. The old by-month helpers were REPLACED. (3) The **"Enquiries" KPI card** is a
+  Page-local CSS only SCOPES the generated table (`#wsEnqRows .table-scroll` max-height 580 +
+  sticky `thead th`, `min-width:940px`, `.ws-enq-conf` confidence pill, `.ws-enq-dim` dash);
+  `enqName()` falls back to the email local part. Rendered by **`renderEnqTable()`** (wired into
+  `renderAll`). The old by-month table + its helpers were REPLACED. (3) The **"Enquiries" KPI card** is a
   clickable anchor (`.ws-kpi.ws-kpi-jump`, href `#wsEnquiriesTableCard`, ↓ chevron instead of ↗)
   that scrolls to the table (`scroll-margin-top:140px` clears the sticky bars; a `:target` flash
   highlights the card on arrival), via a new `jump` prop on the card model + a `c.jump` branch in

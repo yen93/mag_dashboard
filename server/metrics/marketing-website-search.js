@@ -68,10 +68,13 @@ const MATCHED_SQL = `
   GROUP BY fy, fy_end
   ORDER BY fy_end`;
 
-// Per-enquiry DETAIL list = one row per AC-matched enquiry (same join + filter as
-// MATCHED_SQL, so the list length reconciles with the per-FY / all-years counts),
-// carrying the contact's identity + attribution for the "All enquiries" table.
-// One matched contact row = one enquiry; newest first.
+// Per-enquiry DETAIL list for the "All enquiries" table. Source rows come ONLY from
+// ga4_ac_contact_source whose attribution points to Google/Bing search or paid ads:
+// source / channel / medium contains organic / bing / google / cpc, OR the row is
+// flagged as a Google Ads lead (google_ads_ac_field = 'Yes'). The contact identity
+// (name / phone / company) is LEFT-joined from activecampaign_contacts, so rows with
+// no saved contact are still kept (the list length equals this filter's own count,
+// NOT the AC-matched Enquiries KPI card). One row per contact_source row; newest first.
 const ENQUIRY_LIST_SQL = `
   SELECT
     cs.contact_id                                 AS "contactId",
@@ -89,8 +92,14 @@ const ENQUIRY_LIST_SQL = `
     CASE WHEN cs.fy ~ '^FY[0-9]{2}$' THEN 2000 + right(cs.fy, 2)::int END AS "fyEnd",
     to_char(cs.cdate, 'YYYY-MM-DD')               AS "date"
   FROM public.ga4_ac_contact_source cs
-  JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
-  WHERE cs.fy IS NOT NULL
+  LEFT JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
+  WHERE cs.source ILIKE '%organic%' OR cs.source ILIKE '%bing%'
+     OR cs.source ILIKE '%google%'  OR cs.source ILIKE '%cpc%'
+     OR cs.channel ILIKE '%bing%'   OR cs.channel ILIKE '%google%'
+     OR cs.channel ILIKE '%cpc%'    OR cs.channel ILIKE '%organic%'
+     OR cs.medium ILIKE '%bing%'    OR cs.medium ILIKE '%google%'
+     OR cs.medium ILIKE '%cpc%'     OR cs.medium ILIKE '%organic%'
+     OR cs.google_ads_ac_field = 'Yes'
   ORDER BY cs.cdate DESC NULLS LAST`;
 
 // Organic enquiries INCL. unmatched = every organic-medium website form conversion
