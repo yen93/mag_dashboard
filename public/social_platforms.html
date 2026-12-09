@@ -540,10 +540,11 @@
     @media (max-width: 1000px) { .sp-score-layout { grid-template-columns: 1fr; } }
     .sp-score-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
     }
-    @media (max-width: 680px) { .sp-score-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 1240px) { .sp-score-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .sp-score-grid { grid-template-columns: 1fr; } }
     .sp-kpi-col { display: flex; flex-direction: column; gap: 14px; }
     .sp-kpi-col .sp-kpi { flex: 1; }
 
@@ -1314,8 +1315,9 @@
               y: {
                 beginAtZero: false,
                 grid: { color: tc.grid },
-                // 500-follower gap between every gridline / y-axis step.
-                ticks: { color: tc.muted, font: { size: 11 }, stepSize: 500, maxTicksLimit: 40, callback: function (v) { return fmt(v, 'count'); } }
+                // 500-follower gap between every gridline / y-axis step. autoSkip:false stops
+                // Chart.js thinning the 500-step ticks to fit the height (which looked like 1500).
+                ticks: { color: tc.muted, font: { size: 10.5 }, stepSize: 500, autoSkip: false, maxTicksLimit: 60, callback: function (v) { return fmt(v, 'count'); } }
               }
             },
             plugins: {
@@ -1609,7 +1611,7 @@
             'Those lines will lengthen one month at a time from here.' +
           '</p>';
         var body = totalPts >= 1
-          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div>' + note
+          ? '<div class="sp-chart-box" style="height:340px"><canvas id="' + canvasId + '"></canvas></div>' + note
           : pendingBox('Monthly follower history building', 'Once monthly follower snapshots are recorded for each account, this per-platform trend will draw automatically.');
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
