@@ -1605,6 +1605,22 @@
         return { leader: leader, others: others };
       }
 
+      // Clip a set of series to a common start month (the latest first-month across them) so every
+      // line begins together — e.g. Facebook's reconstructed history is trimmed back to the Nov 2026
+      // start the snapshot-only accounts (MAG LinkedIn, Instagram) share, keeping "Other Platforms"
+      // consistent. 'YYYY-MM' compares lexically, so string max === latest month.
+      function clipSeriesToCommonStart(series) {
+        var starts = (series || [])
+          .filter(function (s) { return s.points && s.points.length; })
+          .map(function (s) { return s.points[0].month; });
+        if (!starts.length) return series || [];
+        var common = starts.reduce(function (a, b) { return b > a ? b : a; });
+        return (series || []).map(function (s) {
+          if (!s.points) return s;
+          return { label: s.label, color: s.color, points: s.points.filter(function (p) { return p.month >= common; }) };
+        });
+      }
+
       // "Followers per platform" card (All accounts tab) — two graphs: the Platform Leader on
       // its own scale, and the Other Platforms together (so the smaller accounts stay readable).
       function followersByPlatformCard(title, series) {
@@ -1938,7 +1954,8 @@
 
         var platSplit = splitPlatformLeader(platMonthlySeries);
         if (platSplit.leader) drawFollowersByPlatformMonthly('allPlatLeaderChart', [platSplit.leader]);
-        if (platSplit.others && platSplit.others.length) drawFollowersByPlatformMonthly('allPlatOthersChart', platSplit.others);
+        var otherSeries = clipSeriesToCommonStart(platSplit.others); // all start together (Nov onwards)
+        if (otherSeries && otherSeries.length) drawFollowersByPlatformMonthly('allPlatOthersChart', otherSeries);
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
 
