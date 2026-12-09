@@ -1,0 +1,21 @@
+## main task: website_search.html
+- apply all_enquiries updates to "All enquirie" table
+- apply ga4_graph to "GA4 Website Traffic & AI Tool Visits"
+- make sure affected kpi cards reflect the data in the table if it relates to them
+
+**ga4_graph:**
+- update y axis scale on the right. should only be one for both green and yellow line. so there should only be one scale left. change the remaining scale color to gray.
+- yellow line should be faded. it's less important than the green line.
+
+**all_enquiries:**
+- remove cols_list from table
+- apply exclude_enquiries filter
+- fix double scroll issue. display 30 rows max per view. add next button to see rest of rows
+
+**cols_list:**
+source
+mediun
+
+**exclude_enquiries:**
+where name col ilike '%test%' 
+or email ilike '%myadventuregroup%'

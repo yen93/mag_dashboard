@@ -124,3 +124,24 @@
   `cardHtml`. **PII note:** the table lists MAG's own CRM contacts (names/emails/phones) -- fine on
   this JWT-gated internal page (the `restricted` partner role is already 403'd off this route). No
   `app.js` change; server (new `enquiries` field) + frontend -> needs a **Cloud Run redeploy**.
+
+  **Unified enquiry definition + graph/table polish (2026-12-09e) -- SUPERSEDES the 09c/09d state:**
+  The whole page's enquiry metric is now ONE definition, shared server-side so the Enquiries KPI card,
+  the Paid-search card, the chart's green Enquiries line (+ its Compare deltas) and the "All enquiries"
+  table ALL reconcile (user chose "match the table"). Two JS consts in `marketing-website-search.js` --
+  **`ENQ_WHERE`** (source/channel/medium ILIKE organic|bing|google|cpc OR `google_ads_ac_field='Yes'`)
+  and **`ENQ_EXCLUDE`** (`NOT` name ILIKE '%test%' OR email ILIKE '%myadventuregroup%') -- are
+  interpolated into `MATCHED_SQL`, `MATCHED_MONTH_SQL`, `MATCHED_RANGE_SQL` and `ENQUIRY_LIST_SQL`, all
+  now **LEFT JOIN** contacts (alias `c`; the exclude reads name/email, so unmatched rows are kept).
+  Count dropped from the old AC-matched 221 to **107 all-years** (FY22 10 / FY23 8 / FY24 17 / FY25 34 /
+  FY26 22 / FY27 **16**) -- verified card byFy sum == table list_count == 107, 0 test/internal left.
+  Card ⓘ copy for Enquiries/Paid-search rewritten (Google/Bing search + paid ads, test/internal
+  excluded); `SRC` string updated. **ga4_graph:** the traffic chart's Enquiries (green) + AI-visits
+  (yellow) lines now share **ONE right axis `yAi`** (the separate `yEnq` from 09c was removed),
+  recoloured neutral **gray** (`rightAxisColor`), titled "Enquiries / AI visits"; the AI line is
+  **faded** (`aiFadedColor`, thinner + smaller points) as it's secondary to Enquiries -- both monthly +
+  FY modes. **all_enquiries:** the Source + Medium columns added in 09d were REMOVED again (back to
+  Name/Email/Phone/Company/Channel/Campaign/FY/Date); the table now **paginates 30 rows/view**
+  (`pageSize:30`, built-in Prev/Next pager) and its inner vertical scroll was dropped
+  (`#wsEnqRows .table-scroll` = `overflow-x` only) to kill the double scrollbar. No `app.js` change;
+  server + frontend -> needs a **Cloud Run redeploy**.

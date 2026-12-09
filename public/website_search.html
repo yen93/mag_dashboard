@@ -615,19 +615,14 @@
        generated markup here: sticky header, a capped scroll height, and
        the cell helpers used by the column renders.
        ============================================================ */
+    /* Horizontal scroll only — the table paginates (30 rows/view) instead of scrolling
+       vertically, so there's no nested vertical scrollbar inside the page scroll. */
     #wsEnqRows .table-scroll {
-      max-block-size: 580px;
-      overflow: auto;
+      overflow-x: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
     }
-    #wsEnqRows table.sortable-table { min-width: 1120px; }
-    #wsEnqRows table.sortable-table thead th {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 1;
-      background: var(--surface-2);
-    }
+    #wsEnqRows table.sortable-table { min-width: 940px; }
     #wsEnqRows table.sortable-table td { vertical-align: middle; white-space: nowrap; }
     #wsEnqRows table.sortable-table a { color: var(--mkt-accent); text-decoration: none; }
     #wsEnqRows table.sortable-table a:hover { text-decoration: underline; }
@@ -878,11 +873,11 @@
         source: 'GA4 website analytics' },
       { label: 'Enquiries', kind: 'live', key: 'total', metric: 'total',
         jump: 'wsEnquiriesTableCard',
-        desc: 'Website/ad leads that matched a saved contact in ActiveCampaign (one match = one enquiry). Click to see them all by month.',
-        source: 'Website/Ads leads matched to ActiveCampaign' },
+        desc: 'Enquiries that reached us through Google or Bing — organic search or paid ads (including leads tagged as a Google Ads lead), excluding test and internal entries. Click to see every one.',
+        source: 'Website & ad search enquiries (Google/Bing)' },
       { label: 'Paid-search enquiries', kind: 'live', key: 'cpc', metric: 'cpc',
-        desc: 'Enquiries that came from a paid Google or Bing ad.',
-        source: 'Website/Ads leads matched to ActiveCampaign (paid Google/Bing)' },
+        desc: 'Of those enquiries, the ones that came from a paid Google or Bing ad.',
+        source: 'Website & ad search enquiries (Google/Bing)' },
       { label: 'Visits from AI tools', kind: 'live', key: 'aiVisits', metric: 'aiVisits',
         desc: 'Website visits sent from AI assistants like ChatGPT, Gemini, Perplexity, Claude and Copilot.',
         source: 'GA4 website analytics (AI referrers)' },
@@ -1608,8 +1603,12 @@
       var dimmedBarBg = isDark ? 'rgba(91, 133, 255, 0.24)' : 'rgba(59, 110, 240, 0.22)';
       var aiLineColor = isDark ? '#f5b95f' : '#e08b1a';
       var aiPointIdle = isDark ? 'rgba(245, 185, 95, 0.35)' : 'rgba(224, 139, 26, 0.35)';
+      // AI-visits line is FADED — it's secondary to the green Enquiries line.
+      var aiFadedColor = isDark ? 'rgba(245, 185, 95, 0.5)' : 'rgba(224, 139, 26, 0.45)';
       var enqLineColor = isDark ? '#34d399' : '#0f9d6b';
       var enqPointIdle = isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(15, 157, 107, 0.35)';
+      // Enquiries + AI visits now share ONE right-hand axis, drawn in neutral gray.
+      var rightAxisColor = isDark ? '#cbd5e1' : '#64748b';
 
       if (mode === 'sources') {
         var srcLabels = sourcesList.length ? sourcesList.map(function (s) { return s.source; }) : ['No AI visits in ' + sel.fy];
@@ -1694,14 +1693,14 @@
             type: 'line',
             label: 'Visits from AI tools',
             data: months.map(function (m) { return Number(m.aiVisits) || 0; }),
-            borderColor: aiLineColor,
-            backgroundColor: aiLineColor,
-            pointBackgroundColor: aiLineColor,
+            borderColor: aiFadedColor,
+            backgroundColor: aiFadedColor,
+            pointBackgroundColor: aiFadedColor,
             pointBorderColor: isDark ? '#141b2d' : '#ffffff',
-            pointBorderWidth: 1.5,
-            pointRadius: 3,
-            pointHoverRadius: 6,
-            borderWidth: 2.5,
+            pointBorderWidth: 1,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            borderWidth: 1.5,
             tension: 0.28,
             yAxisID: 'yAi',
             order: 1
@@ -1719,7 +1718,7 @@
             pointHoverRadius: 6,
             borderWidth: 2.5,
             tension: 0.28,
-            yAxisID: 'yEnq',
+            yAxisID: 'yAi',
             order: 0
           }
         ];
@@ -1748,14 +1747,8 @@
               yAi: {
                 type: 'linear', position: 'right', beginAtZero: true,
                 grid: { drawOnChartArea: false },
-                ticks: { color: aiLineColor, font: { size: 11 }, precision: 0 },
-                title: { display: true, text: 'Visits from AI tools', color: aiLineColor, font: { size: 11, weight: '600' } }
-              },
-              yEnq: {
-                type: 'linear', position: 'right', beginAtZero: true,
-                grid: { drawOnChartArea: false },
-                ticks: { color: enqLineColor, font: { size: 11 }, precision: 0 },
-                title: { display: true, text: 'Enquiries', color: enqLineColor, font: { size: 11, weight: '600' } }
+                ticks: { color: rightAxisColor, font: { size: 11 }, precision: 0 },
+                title: { display: true, text: 'Enquiries / AI visits', color: rightAxisColor, font: { size: 11, weight: '600' } }
               }
             },
             plugins: {
@@ -1826,14 +1819,14 @@
           type: 'line',
           label: 'Visits from AI tools',
           data: rows.map(function (r) { return r.aiVisits; }),
-          borderColor: aiLineColor,
-          backgroundColor: aiLineColor,
-          pointBackgroundColor: ptColors,
+          borderColor: aiFadedColor,
+          backgroundColor: aiFadedColor,
+          pointBackgroundColor: aiFadedColor,
           pointBorderColor: isDark ? '#141b2d' : '#ffffff',
-          pointBorderWidth: 2,
-          pointRadius: ptRadii,
-          pointHoverRadius: 8,
-          borderWidth: 2.5,
+          pointBorderWidth: 1,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 1.5,
           tension: 0.28,
           yAxisID: 'yAi',
           order: 1
@@ -1853,7 +1846,7 @@
           pointHoverRadius: 8,
           borderWidth: 2.5,
           tension: 0.28,
-          yAxisID: 'yEnq',
+          yAxisID: 'yAi',
           order: 0
         }
       ];
@@ -1914,31 +1907,14 @@
               beginAtZero: true,
               grid: { drawOnChartArea: false },
               ticks: {
-                color: aiLineColor,
+                color: rightAxisColor,
                 font: { size: 11 },
                 precision: 0
               },
               title: {
                 display: true,
-                text: 'Visits from AI tools',
-                color: aiLineColor,
-                font: { size: 11, weight: '600' }
-              }
-            },
-            yEnq: {
-              type: 'linear',
-              position: 'right',
-              beginAtZero: true,
-              grid: { drawOnChartArea: false },
-              ticks: {
-                color: enqLineColor,
-                font: { size: 11 },
-                precision: 0
-              },
-              title: {
-                display: true,
-                text: 'Enquiries',
-                color: enqLineColor,
+                text: 'Enquiries / AI visits',
+                color: rightAxisColor,
                 font: { size: 11, weight: '600' }
               }
             }
@@ -2308,8 +2284,6 @@
           campaign: e.campaign || '',
           fy: e.fy || '',
           date: e.date || '',
-          source: e.source || '',
-          medium: e.medium || '',
           confidence: e.confidence || ''
         };
       });
@@ -2320,8 +2294,6 @@
         { key: 'phone', label: 'Phone', render: enqPhoneCell, text: function (v) { return v || ''; } },
         { key: 'company', label: 'Company', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'channel', label: 'Channel', render: enqPlainCell, text: function (v) { return v || ''; } },
-        { key: 'source', label: 'Source', render: enqPlainCell, text: function (v) { return v || ''; } },
-        { key: 'medium', label: 'Medium', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'campaign', label: 'Campaign', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'fy', label: 'FY', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'date', label: 'Date', unit: 'date' }
@@ -2331,6 +2303,7 @@
         stateStore: ENQ_TABLE_STATE,
         searchPlaceholder: 'Search enquiries…',
         sortKey: 'date', sortDir: 'desc',
+        pageSize: 30,   // 30 rows per view + a Next/Previous pager (avoids a nested scrollbar)
         emptyText: 'No enquiries recorded in ' + periodName + '.',
         onCount: function (shown, total) {
           if (!countEl) return;

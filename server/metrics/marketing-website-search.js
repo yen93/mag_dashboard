@@ -42,12 +42,36 @@ const C2C_CHANNELS = ['Google Ads', 'Bing Ads', 'Organic', 'Direct', 'Other'];
 const SRC =
   'Live (Supabase): website sessions + AI-tool visits from public.ga4_website_traffic_snapshots ' +
   '(weekly GA4 Data API snapshot per AU FY); enquiries (total/organic/cpc) = GA4 & Ads leads ' +
-  '(ga4_ac_contact_source) matched to an existing saved AC contact; organic incl. unmatched = ' +
+  '(ga4_ac_contact_source) attributable to Google/Bing search or paid ads, excluding test/internal; ' +
+  'organic incl. unmatched = ' +
   'all organic-medium website form conversions from ga4_ac_event_matches; Google reviews from ' +
   'public.google_reviews (review_create_time, star_rating); phone enquiries = GA4 click_to_call ' +
   'events by channel from public.ga4_click_to_call_monthly.';
 
-// Primary enquiries = AC-matched contacts, split by medium, per FY.
+// ---- Shared "enquiry" definition (one source of truth for every enquiry query) ----
+// An enquiry on this page = a GA4/Ads contact-source row attributable to Google/Bing
+// search or paid ads — source / channel / medium contains organic / bing / google /
+// cpc, OR the row is flagged a Google Ads lead (google_ads_ac_field = 'Yes') — EXCLUDING
+// obvious test rows and internal staff (name contains "test", or an @myadventuregroup
+// email). Identity + the exclude read activecampaign_contacts via a LEFT JOIN (alias c),
+// so rows with no saved contact are still counted. Every query below (per-FY cards,
+// per-month line, custom-range roll-up, and the detail table) uses BOTH clauses, so the
+// KPI cards, the chart's Enquiries line and the "All enquiries" table all reconcile.
+const ENQ_WHERE = `(
+       cs.source ILIKE '%organic%' OR cs.source ILIKE '%bing%'
+    OR cs.source ILIKE '%google%'  OR cs.source ILIKE '%cpc%'
+    OR cs.channel ILIKE '%bing%'   OR cs.channel ILIKE '%google%'
+    OR cs.channel ILIKE '%cpc%'    OR cs.channel ILIKE '%organic%'
+    OR cs.medium ILIKE '%bing%'    OR cs.medium ILIKE '%google%'
+    OR cs.medium ILIKE '%cpc%'     OR cs.medium ILIKE '%organic%'
+    OR cs.google_ads_ac_field = 'Yes'
+  )`;
+const ENQ_EXCLUDE = `NOT (
+       btrim(coalesce(c."firstName", '') || ' ' || coalesce(c."lastName", '')) ILIKE '%test%'
+    OR coalesce(c.email, cs.email, '') ILIKE '%myadventuregroup%'
+  )`;
+
+// Primary enquiries = the shared enquiry set, split by medium, per FY.
 const MATCHED_SQL = `
   WITH e AS (
     SELECT
@@ -55,8 +79,10 @@ const MATCHED_SQL = `
       CASE WHEN cs.fy ~ '^FY[0-9]{2}$' THEN 2000 + right(cs.fy, 2)::int END AS fy_end,
       lower(coalesce(cs.medium, '')) AS med
     FROM public.ga4_ac_contact_source cs
-    JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
+    LEFT JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
     WHERE cs.fy IS NOT NULL
+      AND ${ENQ_WHERE}
+      AND ${ENQ_EXCLUDE}
   )
   SELECT
     fy,
@@ -68,13 +94,9 @@ const MATCHED_SQL = `
   GROUP BY fy, fy_end
   ORDER BY fy_end`;
 
-// Per-enquiry DETAIL list for the "All enquiries" table. Source rows come ONLY from
-// ga4_ac_contact_source whose attribution points to Google/Bing search or paid ads:
-// source / channel / medium contains organic / bing / google / cpc, OR the row is
-// flagged as a Google Ads lead (google_ads_ac_field = 'Yes'). The contact identity
-// (name / phone / company) is LEFT-joined from activecampaign_contacts, so rows with
-// no saved contact are still kept (the list length equals this filter's own count,
-// NOT the AC-matched Enquiries KPI card). One row per contact_source row; newest first.
+// Per-enquiry DETAIL list for the "All enquiries" table — the shared enquiry set
+// (ENQ_WHERE + ENQ_EXCLUDE), with the contact's identity + attribution. One row per
+// contact_source row; newest first. Its length equals the Enquiries KPI card count.
 const ENQUIRY_LIST_SQL = `
   SELECT
     cs.contact_id                                 AS "contactId",
@@ -93,13 +115,8 @@ const ENQUIRY_LIST_SQL = `
     to_char(cs.cdate, 'YYYY-MM-DD')               AS "date"
   FROM public.ga4_ac_contact_source cs
   LEFT JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
-  WHERE cs.source ILIKE '%organic%' OR cs.source ILIKE '%bing%'
-     OR cs.source ILIKE '%google%'  OR cs.source ILIKE '%cpc%'
-     OR cs.channel ILIKE '%bing%'   OR cs.channel ILIKE '%google%'
-     OR cs.channel ILIKE '%cpc%'    OR cs.channel ILIKE '%organic%'
-     OR cs.medium ILIKE '%bing%'    OR cs.medium ILIKE '%google%'
-     OR cs.medium ILIKE '%cpc%'     OR cs.medium ILIKE '%organic%'
-     OR cs.google_ads_ac_field = 'Yes'
+  WHERE ${ENQ_WHERE}
+    AND ${ENQ_EXCLUDE}
   ORDER BY cs.cdate DESC NULLS LAST`;
 
 // Organic enquiries INCL. unmatched = every organic-medium website form conversion
@@ -196,8 +213,10 @@ const MATCHED_MONTH_SQL = `
         + CASE WHEN extract(month FROM cs.cdate) >= 7 THEN 1 ELSE 0 END) AS fy_end,
       lower(coalesce(cs.medium, '')) AS med
     FROM public.ga4_ac_contact_source cs
-    JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
+    LEFT JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
     WHERE cs.cdate IS NOT NULL
+      AND ${ENQ_WHERE}
+      AND ${ENQ_EXCLUDE}
   )
   SELECT
     month,
@@ -266,10 +285,12 @@ const MATCHED_RANGE_SQL = `
   WITH e AS (
     SELECT lower(coalesce(cs.medium, '')) AS med
     FROM public.ga4_ac_contact_source cs
-    JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
+    LEFT JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
     WHERE cs.cdate IS NOT NULL
       AND ($1::date IS NULL OR cs.cdate::date >= $1::date)
       AND ($2::date IS NULL OR cs.cdate::date <= $2::date)
+      AND ${ENQ_WHERE}
+      AND ${ENQ_EXCLUDE}
   )
   SELECT count(*)                                 AS total,
          count(*) FILTER (WHERE med = 'organic')  AS organic,
