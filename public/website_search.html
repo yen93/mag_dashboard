@@ -678,7 +678,7 @@
       border-radius: 16px;
       box-shadow: var(--mkt-shadow-lift);
       width: 100%;
-      max-width: 460px;
+      max-width: 560px;
       max-height: 82vh;
       display: flex;
       flex-direction: column;
@@ -724,6 +724,43 @@
       color: var(--text-muted);
       margin: 16px 0 2px;
     }
+    /* "Δ Compare" button in the controls bar + the figures table inside the modal. */
+    .ws-cmp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--mkt-accent);
+      background: color-mix(in srgb, var(--mkt-accent) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--mkt-accent) 35%, var(--border));
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .12s ease;
+    }
+    .ws-cmp-btn:hover { background: color-mix(in srgb, var(--mkt-accent) 18%, transparent); }
+    .ws-cmp-btn:disabled { opacity: .45; cursor: default; color: var(--text-muted); background: transparent; }
+    .ws-cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ws-cmp-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--text-muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-cmp-table td {
+      padding: 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      color: var(--text);
+    }
+    .ws-cmp-table td:first-child { font-weight: 600; }
+    .ws-cmp-table th.num, .ws-cmp-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .ws-cmp-table td.num .ws-delta { display: inline-flex; }
   </style>
 </head>
 <body>
@@ -771,6 +808,7 @@
                mode) or day (custom range) windows the windowed KPI delta chips sum over, so the
                figures on the cards always align with it. -->
           <span class="muted cmp-range" id="cmpRange" style="font-size:12.5px"></span>
+          <button type="button" class="ws-cmp-btn" id="wsCmpBtn" title="See the figures behind each change">Δ Compare</button>
           <div class="spacer" style="flex:1"></div>
           <span class="muted" id="fyNote" style="font-size:13px">Figures are per financial year · deltas compare to the chosen basis · hover any ⓘ for what a tile shows and its source</span>
         </div>
@@ -1484,6 +1522,8 @@
     function renderCmpRange() {
       var el = document.getElementById('cmpRange');
       if (el) el.textContent = compareRangeLabel();
+      var btn = document.getElementById('wsCmpBtn');
+      if (btn) btn.disabled = !hasComparison();
     }
     // Windowed { cur, prev } sums of valOf over the selection vs the comparison window,
     // or null when there's no current window / no comparable history in the base window.
@@ -1534,6 +1574,80 @@
       var ck = cmpFyKey(fyKey);
       if (!ck) return '';
       return deltaChip(metricForFy(fyKey, metric), metricForFy(ck, metric), cmpLabel(ck), opts);
+    }
+
+    /* ============================================================
+       "Δ Compare" button + modal — shows the actual figures behind each
+       delta chip: the current period's value vs the comparison period's,
+       for the SAME window, using the exact same math as kpiDelta above.
+       ============================================================ */
+    // { cur, prev, label } for a metric's Compare pair (mirrors kpiDelta's branching),
+    // or null when there's nothing to compare (all-years, or no comparable history).
+    function kpiComparePair(metric) {
+      if (CUSTOM) {
+        if (!WS_RANGE || !WS_RANGE_CMP) return null;
+        if (metric !== 'total' && metric !== 'cpc' && metric !== 'convRate') return null;
+        return { cur: WS_RANGE[metric], prev: WS_RANGE_CMP[metric], label: cmpRangeLabel() };
+      }
+      var fyKey = selFyKey();
+      if (fyKey === 'all') return null;
+      var bm = byMonthFor(metric);
+      if (bm) {
+        var pair = (metric === 'avgStars') ? avgStarsPair(bm) : windowPair(bm, valOfMetric(metric));
+        if (pair) return { cur: pair.cur, prev: pair.prev, label: cmpWindowLabel() };
+      }
+      var ck = cmpFyKey(fyKey);
+      if (!ck) return null;
+      return { cur: metricForFy(fyKey, metric), prev: metricForFy(ck, metric), label: cmpLabel(ck) };
+    }
+
+    // The KPI metrics shown in the compare modal (label + value format + delta style).
+    var COMPARE_METRICS = [
+      { metric: 'total', label: 'Enquiries', fmt: 'num' },
+      { metric: 'cpc', label: 'Paid-search enquiries', fmt: 'num' },
+      { metric: 'sessions', label: 'Website sessions', fmt: 'num' },
+      { metric: 'aiVisits', label: 'Visits from AI tools', fmt: 'num' },
+      { metric: 'avgStars', label: 'Google rating', fmt: 'stars', opts: { abs: true, suffix: ' ★' } },
+      { metric: 'phone', label: 'Phone enquiries', fmt: 'num' }
+    ];
+    function fmtMetricVal(v, kind) {
+      if (v == null || isNaN(v)) return '—';
+      if (kind === 'stars') return Number(v).toFixed(2) + ' ★';
+      if (kind === 'pct') return Number(v).toFixed(2) + '%';
+      return fmtNum(v);
+    }
+    // Is there anything to compare right now? (false → button disabled.)
+    function hasComparison() {
+      if (selFyKey() === 'all' && !CUSTOM) return false;
+      if (CUSTOM && (!WS_RANGE || !WS_RANGE_CMP)) return false;
+      return !!WS && WS !== true;
+    }
+    function openCompareModal() {
+      if (!hasComparison()) return;
+      var rowsHtml = '';
+      var shown = 0;
+      COMPARE_METRICS.forEach(function (c) {
+        var pair = kpiComparePair(c.metric);
+        if (!pair || pair.cur == null || pair.prev == null) return;
+        shown++;
+        var chip = deltaChip(pair.cur, pair.prev, '', c.opts || {});
+        rowsHtml += '<tr>' +
+          '<td>' + esc(c.label) + '</td>' +
+          '<td class="num">' + esc(fmtMetricVal(pair.cur, c.fmt)) + '</td>' +
+          '<td class="num">' + esc(fmtMetricVal(pair.prev, c.fmt)) + '</td>' +
+          '<td class="num">' + (chip || '<span class="ws-enq-dim">—</span>') + '</td>' +
+        '</tr>';
+      });
+      var period = CUSTOM ? 'Custom range' : selFyKey().toUpperCase();
+      var body;
+      if (!shown) {
+        body = '<div class="muted" style="padding:14px 2px;font-size:13px">Nothing to compare for this selection.</div>';
+      } else {
+        body = '<table class="ws-cmp-table">' +
+          '<thead><tr><th>Metric</th><th class="num">This period</th><th class="num">Comparison</th><th class="num">Change</th></tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody></table>';
+      }
+      openWsModal('Comparison figures · ' + period, compareRangeLabel(), body);
     }
 
     // ---- custom-range comparison window (shifted per Compare basis) ----
@@ -1628,13 +1742,23 @@
       return more + 'Click for all details';
     }
 
+    // Shared modal shell (used by the traffic-period detail + the compare-figures view).
+    function openWsModal(title, sub, bodyHtml) {
+      var bd = document.getElementById('wsDetailBackdrop');
+      if (!bd) return;
+      document.getElementById('wsDetailTitle').textContent = title || '';
+      document.getElementById('wsDetailSub').textContent = sub || '';
+      document.getElementById('wsDetailBody').innerHTML = bodyHtml;
+      bd.classList.add('open');
+    }
+    function closeTrafficModal() {
+      var bd = document.getElementById('wsDetailBackdrop');
+      if (bd) bd.classList.remove('open');
+    }
+
     // Click-to-open detail modal for a traffic period (month or FY) — shows EVERY figure
     // + the full AI-source list (the hover is capped at 4 lines).
     function openTrafficModal(d) {
-      var bd = document.getElementById('wsDetailBackdrop');
-      if (!bd) return;
-      document.getElementById('wsDetailTitle').textContent = d.title || 'Details';
-      document.getElementById('wsDetailSub').textContent = d.sub || '';
       var row = function (k, v) { return '<div class="ws-dt-row"><span class="ws-dt-k">' + esc(k) + '</span><span class="ws-dt-v">' + esc(v) + '</span></div>'; };
       var html = row('Website sessions', fmtNum(d.sessions)) +
         row('Visits from AI tools', fmtNum(d.aiVisits)) +
@@ -1648,12 +1772,7 @@
       html += srcs.length
         ? srcs.map(function (s) { return row(s.source, fmtNum(s.visits) + ' (' + fmtPct(s.visits, d.aiVisits, 1) + ')'); }).join('')
         : '<div class="muted" style="padding:6px 2px;font-size:13px">No AI-tool referral visits recorded.</div>';
-      document.getElementById('wsDetailBody').innerHTML = html;
-      bd.classList.add('open');
-    }
-    function closeTrafficModal() {
-      var bd = document.getElementById('wsDetailBackdrop');
-      if (bd) bd.classList.remove('open');
+      openWsModal(d.title || 'Details', d.sub || '', html);
     }
 
     function renderTrafficGraph() {
@@ -2476,6 +2595,8 @@
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && bd && bd.classList.contains('open')) closeTrafficModal();
       });
+      var cmpBtn = document.getElementById('wsCmpBtn');
+      if (cmpBtn) cmpBtn.addEventListener('click', openCompareModal);
     })();
 
     // Load the live website form-enquiry & traffic snapshot figures.

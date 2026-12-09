@@ -161,3 +161,14 @@
   (FY27-to-date Jul-Dec = 16 vs the SAME months of FY26 = 9 -> up ~78%, labelled "vs same period last
   year"); the 22 is full FY26 incl. months FY27 hasn't reached. No code change for that. No `app.js`
   change; server (`googleAdsAcField`) + frontend -> needs a **Cloud Run redeploy**.
+
+  **"Δ Compare" figures button (2026-12-09g):** a pill button `#wsCmpBtn` in the Compare controls bar
+  (next to `#cmpRange`) opens a modal listing, for each KPI with a delta (Enquiries, Paid-search, Website
+  sessions, Visits from AI tools, Google rating, Phone enquiries), the **This period** value vs the
+  **Comparison** value + the change chip -- the exact figures behind each delta. Uses `kpiComparePair()`
+  (mirrors `kpiDelta`'s windowing branch-for-branch so modal + chips can't drift) + `COMPARE_METRICS` +
+  the shared `openWsModal()` shell (the traffic-detail modal was refactored onto it too; modal widened to
+  560px). Button **disabled** when there's nothing to compare (`hasComparison()`: all-years, or a custom
+  range whose comparison window hasn't loaded) -- state set in `renderCmpRange()`. Under a custom range
+  only the dated metrics (Enquiries / Paid-search) show; snapshot-only ones are skipped. Frontend-only
+  -> needs a **Cloud Run redeploy**.
