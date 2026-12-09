@@ -65,3 +65,18 @@
   helper `enqForMonth(month)` over `WS.enqByMonth`, per-FY from `metricForFy(fyKey,'total')`,
   divided by that bar's sessions. Custom-range empty-state moved from `#wsFyStrip` to a new
   `#wsTrafficNA` note. No `app.js` change (page inline script only) -> needs a **Cloud Run redeploy**.
+
+  **KPI deltas + custom-range monthly graphs + sessions benchmarks (2026-12-09b, frontend-only):**
+  (1) **Website sessions + Visits-from-AI-tools delta chips now honour the Compare toggle** --
+  `byMonthFor()` returns `WS.trafficByMonth` for `sessions`/`aiVisits`, so `kpiDelta` windows them
+  (vs last year / vs previous period) like the other cards, falling back to the whole-FY `vs FYxx`
+  delta only when that FY's monthly history is missing (e.g. partial FY23). (2) **Both tab-graphs
+  now show MONTHLY data under a custom date range** instead of greying out: `renderTrafficGraph`
+  forces `mode='monthly'` + filters to the range via new `trafficMonthsInRange(from,to)`;
+  `renderC2cGraph` dropped its custom-range bail, forces the monthly-trend mode, filters via new
+  `c2cMonthsInRange(from,to)` and aggregates totals/channels via new `c2cAggregate(months)` (strip
+  label "Custom range"). (`#wsTrafficNA` is now unused.) (3) **Website-sessions benchmark line**
+  (flat dashed, slate, left/`ySessions` axis, via new `benchmarkDataset()`): in **Monthly** view =
+  previous FY total sessions / 12 (last-yr monthly avg, relative to the last month shown, via
+  `monthlySessionsBenchmark`); in **FY** view = total sessions / number of FYs in view with
+  sessions>0 (via `fySessionsBenchmark`). No `app.js` change -> needs a **Cloud Run redeploy**.

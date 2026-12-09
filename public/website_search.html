@@ -981,6 +981,58 @@
       return null;
     }
 
+    // Live per-month traffic rows whose month ('YYYY-MM') falls within a custom day range
+    // [from,to] ('YYYY-MM-DD'). Lets the traffic chart show monthly data under a custom range.
+    function trafficMonthsInRange(from, to) {
+      var list = (WS && Array.isArray(WS.trafficByMonth)) ? WS.trafficByMonth.slice() : [];
+      var fromM = from ? from.slice(0, 7) : null;
+      var toM = to ? to.slice(0, 7) : null;
+      list = list.filter(function (m) {
+        var mm = String(m.month);
+        return (!fromM || mm >= fromM) && (!toM || mm <= toM);
+      });
+      return list.sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); });
+    }
+
+    // Monthly-view benchmark for website sessions = the PREVIOUS financial year's total
+    // sessions ÷ 12 (last-year monthly average), taken relative to the last month shown.
+    function monthlySessionsBenchmark(months) {
+      if (!months || !months.length) return null;
+      var lastFe = Number(months[months.length - 1].fyEnd);
+      if (!isFinite(lastFe)) return null;
+      var prevKey = 'fy' + String(lastFe - 1 - 2000).padStart(2, '0');
+      var prevRow = trafficRowByKey(prevKey);
+      if (!prevRow || !prevRow.sessions) return null;
+      return { value: Math.round(prevRow.sessions / 12), label: 'Last-yr monthly avg (' + prevRow.fy + ')' };
+    }
+
+    // FY-view benchmark for website sessions = total sessions ÷ the number of FYs in view
+    // (counting only FYs that actually have sessions, so pre-GA4 zero years don't skew it).
+    function fySessionsBenchmark(rows) {
+      var withData = (rows || []).filter(function (r) { return Number(r.sessions) > 0; });
+      if (!withData.length) return null;
+      var total = withData.reduce(function (a, r) { return a + (Number(r.sessions) || 0); }, 0);
+      return { value: Math.round(total / withData.length), label: 'Avg per FY in view (' + withData.length + ')' };
+    }
+
+    // A flat dashed reference line (on the left "sessions" axis) for a benchmark value.
+    function benchmarkDataset(labels, bm, color) {
+      return {
+        type: 'line',
+        label: bm.label,
+        data: labels.map(function () { return bm.value; }),
+        borderColor: color,
+        borderDash: [6, 5],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        fill: false,
+        tension: 0,
+        yAxisID: 'ySessions',
+        order: 0
+      };
+    }
+
     // The record {total,organic,cpc,organicAll,sessions,aiVisits,reviews,avgStars}
     // for the selected FY ('all' → all-years total; an FY with no rows → zeros),
     // enriched with GA4_TRAFFIC_SNAPSHOTS_DB so sessions & aiVisits are always populated.
@@ -1143,12 +1195,17 @@
     function fyEndOfKey(key) { return key === 'all' ? null : 2000 + parseInt(String(key).slice(2), 10); }
 
     // The per-month series backing a metric's windowed delta, or null if the metric
-    // is snapshot-only (sessions / aiVisits / convRate → plain prior-FY delta).
+    // has no monthly history (→ plain prior-FY delta). Website sessions + AI-tool visits
+    // now window over WS.trafficByMonth so their delta chips honour the Compare toggle
+    // (vs last year / vs previous period) like every other card.
     function byMonthFor(metric) {
       if (!WS || WS === true) return null;
       if (metric === 'phone') return (WS.clickToCall && WS.clickToCall.byMonth) || null;
       if (metric === 'total' || metric === 'organic' || metric === 'cpc') return WS.enqByMonth || null;
       if (metric === 'avgStars') return WS.reviewsByMonth || null;
+      if (metric === 'sessions' || metric === 'aiVisits') {
+        return (Array.isArray(WS.trafficByMonth) && WS.trafficByMonth.length) ? WS.trafficByMonth : null;
+      }
       return null;
     }
     // Per-row value accessor for a metric's series (phone rows key the total as .total).
@@ -1364,21 +1421,16 @@
     }
 
     function renderTrafficGraph() {
-      // Snapshot-only (weekly per-FY / per-month) — greyed while a custom date range is active.
       var split = document.querySelector('#wsTrafficGraphCard .ws-graph-split');
       var naEl = document.getElementById('wsTrafficNA');
-      if (CUSTOM) {
-        if (_trafficChart) { _trafficChart.destroy(); _trafficChart = null; }
-        if (split) split.style.display = 'none';
-        if (naEl) { naEl.style.display = ''; naEl.textContent = 'Not available for custom ranges — GA4 traffic is a weekly/monthly snapshot. Clear the date range to view it.'; }
-        return;
-      }
       if (split) split.style.display = '';
       if (naEl) naEl.style.display = 'none';
       var rows = trafficRows();
       var sel = selTrafficRow();
       var activeKey = selFyKey();
-      var mode = selChartMode();
+      // A custom date range always shows the MONTHLY view (filtered to the range months) —
+      // the per-FY and AI-sources modes don't apply to an arbitrary day window.
+      var mode = CUSTOM ? 'monthly' : selChartMode();
       var sourcesList = sortedAiSources(sel.aiSources);
       var topSrc = sourcesList.length ? (sourcesList[0].source + ' (' + fmtNum(sourcesList[0].visits) + ')') : 'None recorded';
 
@@ -1505,9 +1557,11 @@
       }
 
       if (mode === 'monthly') {
-        // Month-by-month combo chart (sessions bars + AI-visits line), honouring the
-        // selected FY toggle ('all' = every month since GA4 go-live, Apr 2023).
-        var months = trafficMonths(activeKey);
+        // Month-by-month combo chart (sessions bars + AI-visits line). Honours the selected
+        // FY toggle ('all' = every month since GA4 go-live, Apr 2023), or — under a custom
+        // date range — just the months within that range.
+        var rng = CUSTOM ? getDateRange() : null;
+        var months = CUSTOM ? trafficMonthsInRange(rng.from, rng.to) : trafficMonths(activeKey);
         if (!months.length) {
           if (_trafficChart) { _trafficChart.destroy(); _trafficChart = null; }
           canvas.style.display = 'none';
@@ -1515,44 +1569,48 @@
           msg.id = 'wsMonthlyMsg';
           msg.className = 'range-na';
           msg.textContent = (WS && Array.isArray(WS.trafficByMonth) && WS.trafficByMonth.length)
-            ? ('No monthly GA4 traffic recorded for ' + sel.fy + '.')
+            ? (CUSTOM ? 'No monthly GA4 traffic in the selected date range.' : ('No monthly GA4 traffic recorded for ' + sel.fy + '.'))
             : 'Monthly GA4 traffic appears here after the next website-traffic sync.';
           canvas.parentNode.appendChild(msg);
           return;
         }
         var mLabels = months.map(function (m) { return fmtMonthLabel(m.month); });
+        var benchColor = isDark ? '#cbd5e1' : '#64748b';
+        var mBench = monthlySessionsBenchmark(months);   // last-year monthly avg = prev FY total ÷ 12
+        var mDatasets = [
+          {
+            type: 'bar',
+            label: 'Website sessions',
+            data: months.map(function (m) { return Number(m.sessions) || 0; }),
+            backgroundColor: activeBarBg,
+            borderRadius: 4,
+            maxBarThickness: 26,
+            yAxisID: 'ySessions',
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Visits from AI tools',
+            data: months.map(function (m) { return Number(m.aiVisits) || 0; }),
+            borderColor: aiLineColor,
+            backgroundColor: aiLineColor,
+            pointBackgroundColor: aiLineColor,
+            pointBorderColor: isDark ? '#141b2d' : '#ffffff',
+            pointBorderWidth: 1.5,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            borderWidth: 2.5,
+            tension: 0.28,
+            yAxisID: 'yAi',
+            order: 1
+          }
+        ];
+        if (mBench) mDatasets.push(benchmarkDataset(mLabels, mBench, benchColor));
         _trafficChart = new Chart(canvas.getContext('2d'), {
           type: 'bar',
           data: {
             labels: mLabels,
-            datasets: [
-              {
-                type: 'bar',
-                label: 'Website sessions',
-                data: months.map(function (m) { return Number(m.sessions) || 0; }),
-                backgroundColor: activeBarBg,
-                borderRadius: 4,
-                maxBarThickness: 26,
-                yAxisID: 'ySessions',
-                order: 2
-              },
-              {
-                type: 'line',
-                label: 'Visits from AI tools',
-                data: months.map(function (m) { return Number(m.aiVisits) || 0; }),
-                borderColor: aiLineColor,
-                backgroundColor: aiLineColor,
-                pointBackgroundColor: aiLineColor,
-                pointBorderColor: isDark ? '#141b2d' : '#ffffff',
-                pointBorderWidth: 1.5,
-                pointRadius: 3,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.28,
-                yAxisID: 'yAi',
-                order: 1
-              }
-            ]
+            datasets: mDatasets
           },
           options: {
             responsive: true,
@@ -1624,41 +1682,46 @@
       var ptColors = rows.map(function (r) {
         return (activeKey === 'all' || r.fyKey === activeKey) ? aiLineColor : aiPointIdle;
       });
+      var fyLabels = rows.map(function (r) { return r.fy; });
+      var fyBenchColor = isDark ? '#cbd5e1' : '#64748b';
+      var fyBench = fySessionsBenchmark(rows);   // total sessions ÷ number of FYs in view
+      var fyDatasets = [
+        {
+          type: 'bar',
+          label: 'Website sessions',
+          data: rows.map(function (r) { return r.sessions; }),
+          backgroundColor: barColors,
+          borderColor: barBorders,
+          borderWidth: 1.5,
+          borderRadius: 6,
+          maxBarThickness: 54,
+          yAxisID: 'ySessions',
+          order: 2
+        },
+        {
+          type: 'line',
+          label: 'Visits from AI tools',
+          data: rows.map(function (r) { return r.aiVisits; }),
+          borderColor: aiLineColor,
+          backgroundColor: aiLineColor,
+          pointBackgroundColor: ptColors,
+          pointBorderColor: isDark ? '#141b2d' : '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius: ptRadii,
+          pointHoverRadius: 8,
+          borderWidth: 2.5,
+          tension: 0.28,
+          yAxisID: 'yAi',
+          order: 1
+        }
+      ];
+      if (fyBench) fyDatasets.push(benchmarkDataset(fyLabels, fyBench, fyBenchColor));
 
       _trafficChart = new Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
-          labels: rows.map(function (r) { return r.fy; }),
-          datasets: [
-            {
-              type: 'bar',
-              label: 'Website sessions',
-              data: rows.map(function (r) { return r.sessions; }),
-              backgroundColor: barColors,
-              borderColor: barBorders,
-              borderWidth: 1.5,
-              borderRadius: 6,
-              maxBarThickness: 54,
-              yAxisID: 'ySessions',
-              order: 2
-            },
-            {
-              type: 'line',
-              label: 'Visits from AI tools',
-              data: rows.map(function (r) { return r.aiVisits; }),
-              borderColor: aiLineColor,
-              backgroundColor: aiLineColor,
-              pointBackgroundColor: ptColors,
-              pointBorderColor: isDark ? '#141b2d' : '#ffffff',
-              pointBorderWidth: 2,
-              pointRadius: ptRadii,
-              pointHoverRadius: 8,
-              borderWidth: 2.5,
-              tension: 0.28,
-              yAxisID: 'yAi',
-              order: 1
-            }
-          ]
+          labels: fyLabels,
+          datasets: fyDatasets
         },
         options: {
           responsive: true,
@@ -1803,6 +1866,27 @@
       return rows.filter(function (r) { return r.fy === fyUpper; });
     }
 
+    // byMonth rows whose month ('YYYY-MM') falls within a custom day range [from,to].
+    function c2cMonthsInRange(from, to) {
+      if (!WS || WS === true || !WS.clickToCall || !WS.clickToCall.byMonth) return [];
+      var fromM = from ? from.slice(0, 7) : null, toM = to ? to.slice(0, 7) : null;
+      return WS.clickToCall.byMonth.slice().filter(function (r) {
+        var mm = String(r.month);
+        return (!fromM || mm >= fromM) && (!toM || mm <= toM);
+      }).sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); });
+    }
+
+    // Aggregate { total, channels } across a list of byMonth rows.
+    function c2cAggregate(months) {
+      var out = { total: 0, channels: {} };
+      C2C_CHANNELS.forEach(function (c) { out.channels[c] = 0; });
+      (months || []).forEach(function (r) {
+        out.total += Number(r.total) || 0;
+        C2C_CHANNELS.forEach(function (c) { out.channels[c] += (r.channels && Number(r.channels[c])) || 0; });
+      });
+      return out;
+    }
+
     // 'YYYY-MM' → 'Mon YY' (e.g. '2026-10' → 'Oct 26').
     function c2cMonthLabel(m) {
       if (!m || m.length < 7) return m || '';
@@ -1825,25 +1909,21 @@
       var canvas = document.getElementById('wsC2cCanvas');
       var chartBox = card ? card.querySelector('.ws-chart-box') : null;
 
-      // Monthly snapshot — greyed while a custom date range is active.
-      if (CUSTOM) {
-        if (_c2cChart) { _c2cChart.destroy(); _c2cChart = null; }
-        if (chartBox) chartBox.style.display = 'none';
-        if (stripEl) stripEl.innerHTML = '<div class="range-na">Not available for custom ranges — click-to-call is a monthly GA4 snapshot. Clear the date range to view it.</div>';
-        return;
-      }
       if (chartBox) chartBox.style.display = '';
 
+      // Under a custom date range, show the monthly trend of the months inside the range;
+      // otherwise the selected-FY months. Totals/channels are aggregated from those months.
       var fyKey = selFyKey();
-      var sel = c2cForFy(fyKey);
-      var months = c2cMonthsForFy(fyKey);
+      var rngC = CUSTOM ? getDateRange() : null;
+      var months = CUSTOM ? c2cMonthsInRange(rngC.from, rngC.to) : c2cMonthsForFy(fyKey);
+      var sel = CUSTOM ? c2cAggregate(months) : c2cForFy(fyKey);
       var topCh = c2cTopChannel(sel.channels);
       var paid = (Number(sel.channels['Google Ads']) || 0) + (Number(sel.channels['Bing Ads']) || 0);
       var activeMonths = months.filter(function (r) { return (r.total || 0) > 0; }).length;
 
       // Summary strip
       if (stripEl) {
-        var fyName = fyKey === 'all' ? 'All years' : fyKey.toUpperCase();
+        var fyName = CUSTOM ? 'Custom range' : (fyKey === 'all' ? 'All years' : fyKey.toUpperCase());
         stripEl.innerHTML =
           '<div class="ws-strip-item"><div class="k">Selected Period</div>' +
             '<div class="v">' + esc(fyName) + '</div>' +
@@ -1862,7 +1942,9 @@
       if (!canvas || typeof Chart === 'undefined') return;
       if (_c2cChart) { _c2cChart.destroy(); _c2cChart = null; }
       var tc = themeColors();
-      var mode = (function () {
+      // A custom date range always shows the monthly trend (the "by channel" view has no
+      // month axis to window), so force it; otherwise honour the mode toggle.
+      var mode = CUSTOM ? 'month' : (function () {
         var b = document.querySelector('#wsC2cModeSeg button.active');
         return b ? b.getAttribute('data-mode') : 'month';
       })();
