@@ -65,6 +65,18 @@
     }
     .sp-why-note strong { color: var(--text); font-weight: 700; }
 
+    /* "So what?" AI takeaway line under a graph (graph_1 / graph_3) */
+    .sp-sowhat {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 12px 2px 2px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+    .sp-sowhat .sw-label { color: var(--text); font-weight: 700; margin-right: 4px; }
+    .sp-sowhat.muted { opacity: .7; font-style: italic; }
+
     /* KPI cards row (auto-fit, 6 or 7 tiles) */
     .sp-kpi-grid {
       display: grid;
@@ -775,7 +787,8 @@
         fbAudience: null,    // /api/marketing/meta-fb-audience (imported FB Audience CSV)
         linkedin: {},        // { james_linkedin, mag_linkedin } from /api/marketing/linkedin-analytics
         socialEnq: null,     // /api/marketing/social-enquiries (UTM-tagged enquiries per platform/FY)
-        nextSteps: null      // /api/marketing/social-next-steps ({ steps:{<account_key>:text}, meta })
+        nextSteps: null,     // /api/marketing/social-next-steps ({ steps:{<account_key>:text}, meta })
+        jcInsights: null     // /api/marketing/social-jc-insights ({ insights:{followers_pace, engagement}, meta })
       };
 
       // Account line/accent colours (acc_list — kept in sync with the per-platform toggle colours).
@@ -808,6 +821,16 @@
         if (!ym) return '';
         var p = ym.split('-');
         return MONTHS[+p[1] - 1] + ' ' + p[0].slice(2);
+      }
+      // graph_month convention — a month 'YYYY-MM' → "MON 1-<last day>" (e.g. "Nov 1-30").
+      // The last day is computed from the month, never hardcoded. Used as the x-axis label on
+      // every month-by-month graph (see DESIGN_GUIDE.md §9).
+      function monthRangeLbl(ym) {
+        if (!ym) return '';
+        var p = ym.split('-');
+        var mi = +p[1] - 1;
+        var lastDay = new Date(+p[0], mi + 1, 0).getDate(); // day 0 of next month = last day of this one
+        return MONTHS[mi] + ' 1-' + lastDay;
       }
       function fmtPct(v, dp) {
         if (v == null || isNaN(v)) return null;
@@ -1488,6 +1511,222 @@
         });
       }
 
+      // Benchmark dataset (flat green dashed "target" line) overlaid on a monthly line/bar chart.
+      // value is constant across every month label; drawn with no fill and no points.
+      var BENCH_COLOR = PAL[2]; // palette green
+      function benchmarkDataset(label, value, nMonths) {
+        return {
+          type: 'line',
+          label: label,
+          data: new Array(nMonths).fill(value),
+          borderColor: BENCH_COLOR,
+          borderWidth: 2,
+          borderDash: [6, 5],
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          fill: false,
+          tension: 0,
+          order: 0
+        };
+      }
+
+      // graph_1 — "Followers vs the 1%-a-month pace". Monthly end-of-month followers (purple) vs a
+      // green dashed pace line that compounds `benchGrowthPct`% per month off the first month's total.
+      // rows = [{ month:'YYYY-MM', followers:int }]
+      function drawFollowersPaceMonthly(canvasId, rows, benchGrowthPct, color) {
+        var el = document.getElementById(canvasId);
+        if (!el || !rows || rows.length < 2) return;
+        var tc = themeColors();
+        var anchor = rows[0].followers;
+        var pace = rows.map(function (_, i) { return Math.round(anchor * Math.pow(1 + benchGrowthPct / 100, i)); });
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: rows.map(function (r) { return monthRangeLbl(r.month); }),
+            datasets: [
+              {
+                label: 'Followers',
+                data: rows.map(function (r) { return r.followers; }),
+                borderColor: color || PAL[1],
+                backgroundColor: 'color-mix(in srgb, ' + (color || PAL[1]) + ' 14%, transparent)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                pointRadius: 3.5,
+                pointHoverRadius: 5,
+                fill: false,
+                order: 1
+              },
+              {
+                label: benchGrowthPct + '% a month pace',
+                data: pace,
+                borderColor: BENCH_COLOR,
+                borderWidth: 2,
+                borderDash: [6, 5],
+                pointRadius: 0,
+                pointHoverRadius: 0,
+                tension: 0.3,
+                fill: false,
+                order: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: {
+                beginAtZero: false,
+                grid: { color: tc.grid },
+                ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } }
+              }
+            },
+            plugins: {
+              legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 'count'); } } }
+            }
+          }
+        });
+      }
+
+      // graph_2 — a monthly metric LINE with a flat green dashed benchmark line.
+      // rows = [{ month:'YYYY-MM', <valueKey>:int }]
+      function drawMonthlyMetricLine(canvasId, rows, valueKey, opts) {
+        opts = opts || {};
+        var el = document.getElementById(canvasId);
+        if (!el || !rows || rows.length < 1) return;
+        var tc = themeColors();
+        var color = opts.color || PAL[1];
+        var labels = rows.map(function (r) { return monthRangeLbl(r.month); });
+        var datasets = [{
+          label: opts.label || valueKey,
+          data: rows.map(function (r) { return r[valueKey]; }),
+          borderColor: color,
+          backgroundColor: 'color-mix(in srgb, ' + color + ' 14%, transparent)',
+          borderWidth: 2.5,
+          tension: 0.3,
+          pointRadius: 3.5,
+          pointHoverRadius: 5,
+          fill: false,
+          order: 1
+        }];
+        if (opts.benchmark != null) datasets.push(benchmarkDataset(opts.benchLabel || 'Benchmark', opts.benchmark, rows.length));
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: 'line',
+          data: { labels: labels, datasets: datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } } }
+            },
+            plugins: {
+              legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 'count'); } } }
+            }
+          }
+        });
+      }
+
+      // graph_3 — a monthly metric BAR with a flat green dashed benchmark line.
+      // rows = [{ month:'YYYY-MM', <valueKey>:int }]
+      function drawMonthlyMetricBar(canvasId, rows, valueKey, opts) {
+        opts = opts || {};
+        var el = document.getElementById(canvasId);
+        if (!el || !rows || rows.length < 1) return;
+        var tc = themeColors();
+        var color = opts.color || PAL[1];
+        var labels = rows.map(function (r) { return monthRangeLbl(r.month); });
+        var datasets = [{
+          type: 'bar',
+          label: opts.label || valueKey,
+          data: rows.map(function (r) { return r[valueKey]; }),
+          backgroundColor: color,
+          borderRadius: 4,
+          maxBarThickness: 46,
+          order: 1
+        }];
+        if (opts.benchmark != null) datasets.push(benchmarkDataset(opts.benchLabel || 'Benchmark', opts.benchmark, rows.length));
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: 'bar',
+          data: { labels: labels, datasets: datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } } }
+            },
+            plugins: {
+              legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 'count'); } } }
+            }
+          }
+        });
+      }
+
+      // "So what?" AI takeaway line shown under graph_1 / graph_3 (LIVE.jcInsights.insights[key]).
+      // Muted placeholder until the daily-cached insight loads.
+      function soWhatHtml(key) {
+        var ins = LIVE.jcInsights && LIVE.jcInsights.insights && LIVE.jcInsights.insights[key];
+        if (ins) return '<p class="sp-sowhat"><span class="sw-label">So what:</span>' + esc(ins) + '</p>';
+        return '<p class="sp-sowhat muted"><span class="sw-label">So what:</span>Generating this month’s read…</p>';
+      }
+
+      // End-of-month follower points for an account (FY-aware), from its weekly follower snapshots
+      // (the latest snapshot in each YYYY-MM) — the monthly series graph_1 and the monthly
+      // "Followers over time" line both plot.
+      function monthlyFollowersFromSnaps(snaps) {
+        var byMonth = {};
+        (snaps || []).forEach(function (s) {
+          if (s.followers == null || !inSelectedFy(s.d)) return;
+          byMonth[s.d.slice(0, 7)] = s.followers; // snaps sorted asc → month's latest wins
+        });
+        return Object.keys(byMonth).sort().map(function (ym) { return { month: ym, followers: byMonth[ym] }; });
+      }
+
+      // A monthly end-of-month followers LINE (graph_month labels) — the updated
+      // "Followers over time" card. rows = [{ month:'YYYY-MM', followers:int }]
+      function drawMonthlyFollowersLine(canvasId, rows, color) {
+        var el = document.getElementById(canvasId);
+        if (!el || !rows || rows.length < 2) return;
+        var tc = themeColors();
+        var c = color || PAL[1];
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: rows.map(function (r) { return monthRangeLbl(r.month); }),
+            datasets: [{
+              label: 'Followers',
+              data: rows.map(function (r) { return r.followers; }),
+              borderColor: c,
+              backgroundColor: 'color-mix(in srgb, ' + c + ' 14%, transparent)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 3.5,
+              pointHoverRadius: 5,
+              fill: false
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: { beginAtZero: false, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } } }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: function (c2) { return fmt(c2.parsed.y, 'count') + ' followers'; } } }
+            }
+          }
+        });
+      }
+
       // Reusable sortable Top Posts table (DESIGN_GUIDE §7)
       function mountTopPostsTable(hostId, posts, opts) {
         opts = opts || {};
@@ -2038,6 +2277,8 @@
           ? '<div class="delta ' + (li.netNew >= 0 ? 'pos' : 'neg') + '">' + (li.netNew >= 0 ? '▲ +' : '▼ ') + fmt(li.netNew, 'count') + (li.netNewRate != null ? ' (' + li.netNewRate.toFixed(1) + '%)' : '') + ' in period</div>'
           : deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
 
+        // First-row KPI cards follow card_order: followers, impressions, members reached,
+        // engagements, engagement rate, newsletter subscription, posts, enquiries traced to LinkedIn.
         var kpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Followers',
@@ -2047,11 +2288,18 @@
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
           ) +
           kpiTile(
-            'Posts delivered',
-            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
-            hasLi && li.topPosts.length ? '<div class="delta">' + fmt(li.topPosts.length, 'count') + ' top posts in period</div>' : deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
-            'Posts captured on James\'s LinkedIn profile in the selected period.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
+            'Impressions',
+            (hasLi && li.impressions != null) ? fmt(li.impressions, 'count') : PENDING_CHIP,
+            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">' + (hasLi ? 'Post impressions in period' : 'Import LinkedIn Analytics') + '</div>',
+            'Total post impressions on James\'s LinkedIn across the selected period.',
+            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
+          ) +
+          kpiTile(
+            'Members reached',
+            (hasLi && li.membersReached != null) ? fmt(li.membersReached, 'count') : PENDING_CHIP,
+            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">Import LinkedIn Analytics</div>',
+            'Unique LinkedIn members reached by James\'s posts across the imported analytics window.',
+            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
           ) +
           kpiTile(
             'Engagements',
@@ -2067,10 +2315,6 @@
             hasLi ? 'Total engagements divided by total post impressions in the selected period.' : 'Average per-post engagement as a share of James\'s LinkedIn follower base.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
           ) +
-          enquiriesTile(
-            ['linkedin'],
-            'People who reached us through LinkedIn and then enquired, counted in the financial year they first came in. We can\'t tell the two LinkedIn accounts apart, so JC\'s and MAG\'s LinkedIn tabs show the same figure. It\'s a traceable minimum, so the real number is usually higher.'
-          ) +
           kpiTile(
             'Newsletter subscribers',
             nlVal == null ? PENDING_CHIP : fmt(nlVal, 'count'),
@@ -2079,99 +2323,107 @@
             'LinkedIn newsletter count'
           ) +
           kpiTile(
-            'Members reached',
-            (hasLi && li.membersReached != null) ? fmt(li.membersReached, 'count') : PENDING_CHIP,
-            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">Import LinkedIn Analytics</div>',
-            'Unique LinkedIn members reached by James\'s posts across the imported analytics window.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
+            'Posts delivered',
+            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
+            hasLi && li.topPosts.length ? '<div class="delta">' + fmt(li.topPosts.length, 'count') + ' top posts in period</div>' : deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
+            'Posts captured on James\'s LinkedIn profile in the selected period.',
+            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
+          ) +
+          enquiriesTile(
+            ['linkedin'],
+            'People who reached us through LinkedIn and then enquired, counted in the financial year they first came in. We can\'t tell the two LinkedIn accounts apart, so JC\'s and MAG\'s LinkedIn tabs show the same figure. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
         '</div>';
 
-        var netHtml = '';
-        if (hasLi && li.monthlyFollowers && li.monthlyFollowers.length) {
-          netHtml =
-            '<div class="sp-bar-list" style="margin-bottom:14px"><div class="sp-bar-row">' +
-              '<span class="b-lbl">Net new</span>' +
-              '<div class="b-track"><div class="b-fill accent" style="width:100%"></div></div>' +
-              '<span class="b-val ' + (li.netNew >= 0 ? 'pos' : 'neg') + '">' + (li.netNew > 0 ? '+' : '') + fmt(li.netNew, 'count') + '</span>' +
-            '</div></div>' +
-            '<div class="sp-chart-box h-sm"><canvas id="jlMonthlyFollowsChart"></canvas></div>';
-        } else if (st.netNew != null) {
-          netHtml = '<div class="sp-bar-list"><div class="sp-bar-row">' +
-            '<span class="b-lbl">Net</span>' +
-            '<div class="b-track"><div class="b-fill accent" style="width:100%"></div></div>' +
-            '<span class="b-val ' + (st.netNew >= 0 ? 'pos' : 'neg') + '">' + (st.netNew > 0 ? '+' : '') + fmt(st.netNew, 'count') + '</span>' +
-          '</div></div>';
-        } else {
-          netHtml = PENDING_CHIP;
-        }
+        // Monthly series: end-of-month followers (graph_1 + Followers-over-time) and the imported
+        // monthly impressions/engagements (graph_2 + graph_3). All FY-aware already.
+        var jcFollowersMonthly = monthlyFollowersFromSnaps(st.snaps);
+        var hasFolMonthly = jcFollowersMonthly.length >= 2;
+        var monthlyEng = (hasLi && li.monthlyEngagement) ? li.monthlyEngagement : [];
+        var hasImpMonthly = monthlyEng.some(function (r) { return r.impressions != null; }) && monthlyEng.length >= 1;
+        var hasEngMonthly = monthlyEng.some(function (r) { return r.engagements != null; }) && monthlyEng.length >= 1;
 
-        var discoveryHtml = (hasLi && (li.impressions != null || li.membersReached != null))
-          ? '<div class="sp-bar-list">' +
-              '<div class="sp-bar-row"><span class="b-lbl">Impressions</span><div class="b-track"><div class="b-fill accent" style="width:100%"></div></div><span class="b-val">' + fmt(li.impressions, 'count') + '</span></div>' +
-              (li.membersReached != null ? '<div class="sp-bar-row"><span class="b-lbl">Members reached</span><div class="b-track"><div class="b-fill" style="width:' + Math.min(100, Math.round((li.membersReached / Math.max(li.impressions || 1, 1)) * 100)) + '%"></div></div><span class="b-val">' + fmt(li.membersReached, 'count') + '</span></div>' : '') +
-              (li.engagements != null ? '<div class="sp-bar-row"><span class="b-lbl">Engagements</span><div class="b-track"><div class="b-fill muted" style="width:' + Math.min(100, Math.max(2, Math.round((li.engagements / Math.max(li.impressions || 1, 1)) * 100))) + '%"></div></div><span class="b-val">' + fmt(li.engagements, 'count') + '</span></div>' : '') +
-            '</div>'
-          : pendingBox('LinkedIn post discovery pending', 'Import LinkedIn Analytics (.xlsx) to view impressions, members reached and engagement breakdown.');
+        // graph_1 — Followers vs the 1%-a-month pace (purple followers line + green dashed pace).
+        var paceCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Followers vs the 1%-a-month pace ' + infoTip('End-of-month followers on JC\'s LinkedIn against a 1%-a-month growth pace. The green dashed line is the benchmark pace, compounded off the first month in view. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasFolMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="jlPaceChart"></canvas></div>' + soWhatHtml('followers_pace')
+              : pendingBox('Monthly follower history building', 'Once at least two months of follower snapshots are recorded for JC\'s LinkedIn, this pace comparison draws automatically.')) +
+          '</div>';
+
+        // item 7 — "Followers over time" relabeled to the graph_month monthly convention.
+        var folOverTimeCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Followers over time — JC\'s LinkedIn ' + infoTip('End-of-month follower trajectory from the weekly follower snapshots, labelled by month (e.g. "Nov 1-30"). Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasFolMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="jlFollowersChart"></canvas></div>'
+              : pendingBox('Monthly snapshot history building', 'Once at least two monthly follower snapshots are recorded for JC\'s LinkedIn, this trend line draws automatically.')) +
+          '</div>';
+
+        // graph_2 — Impressions per month (line + green dashed 1,500 benchmark).
+        var impMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Impressions per month ' + infoTip('Post impressions on JC\'s LinkedIn each month, against a 1,500-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
+              (hasImpMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasImpMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="jlImpMonthlyChart"></canvas></div>'
+              : pendingBox('Monthly impressions pending', 'Import LinkedIn Analytics (.xlsx) to chart post impressions by month.')) +
+          '</div>';
+
+        // graph_3 — Engagement per month (bar + green dashed 30 benchmark + "So what").
+        var engMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Engagement per month ' + infoTip('Total engagements (reactions, comments, reposts) on JC\'s LinkedIn each month, against a 30-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
+              (hasEngMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasEngMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="jlEngMonthlyChart"></canvas></div>' + soWhatHtml('engagement')
+              : pendingBox('Monthly engagement pending', 'Import LinkedIn Analytics (.xlsx) to chart engagements by month.')) +
+          '</div>';
+
+        var topPostsCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Top posts ' + infoTip('Individual LinkedIn posts ranked by engagements and impressions from imported LinkedIn Analytics.', hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn post analytics (pending import)') + '</h3>' +
+              (hasLi && li.topPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + fmt(li.topPosts.length, 'count') + ' posts</span>' : PENDING_CHIP) +
+            '</div>' +
+            '<div id="jlTopPostsHost"></div>' +
+          '</div>';
 
         root.innerHTML =
           '<p class="sp-context-line">Showing <strong>JC\'s LinkedIn</strong> — its own metrics (LinkedIn Analytics). Shared metrics re-slice to this account; cross-account cards are hidden.</p>' +
           kpisHtml +
           '<div class="sp-grid">' +
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>JC\'s LinkedIn — LinkedIn Analytics ' + infoTip('LinkedIn personal profile analytics covering 7-day & period post impressions, members reached, engagements and total followers.', hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Analytics (import .xlsx to populate)') + '</h3>' +
-                liImportBadgeHtml(li, 'james_linkedin') +
-              '</div>' +
-              '<div class="sp-mini-grid cols-4">' +
-                '<div class="sp-mini-box"><div class="m-label">Post impressions · 7 days</div><div class="m-val">' + (hasLi && li.impressions7d != null ? fmt(li.impressions7d, 'count') : PENDING_CHIP) + '</div>' +
-                  (hasLi && li.engagements7d != null ? '<div class="m-sub">' + fmt(li.engagements7d, 'count') + ' engagements (last 7d)</div>' : '') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Period impressions</div><div class="m-val">' + (hasLi && li.impressions != null ? fmt(li.impressions, 'count') : PENDING_CHIP) + '</div>' +
-                  (hasLi && li.monthlyEngagement.length >= 2 ? '<div class="sp-spark"><canvas id="jlImpSpark"></canvas></div>' : '') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Total followers</div><div class="m-val">' + (st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count')) + '</div>' +
-                  (st.netNew != null ? '<div class="m-sub ' + (st.netNew >= 0 ? 'pos' : 'neg') + '">' + (st.netNew >= 0 ? '▲ +' : '▼ ') + fmt(Math.abs(st.netNew), 'count') + (hasLi ? ' in period' : ' vs prior snapshot') + '</div>' : '') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Members reached</div><div class="m-val">' + (hasLi && li.membersReached != null ? fmt(li.membersReached, 'count') : PENDING_CHIP) + '</div>' +
-                  (hasLi && li.monthlyEngagement.length >= 2 ? '<div class="sp-spark"><canvas id="jlEngSpark"></canvas></div>' : '') +
-                '</div>' +
-              '</div>' +
-              '<div class="sp-subsec-title">Discovery · overall performance</div>' +
-              discoveryHtml +
-            '</div>' +
-
-            followersOverTimeCard("Followers over time — JC's LinkedIn", 'jlFollowersChart', st.snaps, "JC's LinkedIn") +
-
-            '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>Follows vs unfollows — JC\'s LinkedIn ' + infoTip('LinkedIn reports net new followers only (unfollows are not exposed separately).', hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn follower snapshots') + '</h3>' +
-                (hasLi && li.monthlyFollowers.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : (st.netNew != null ? '<span class="sp-live-pill"><span class="dot"></span>Live</span>' : PENDING_CHIP)) +
-              '</div>' +
-              '<div class="cap">LinkedIn reports net new followers only</div>' +
-              netHtml +
-            '</div>' +
-
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Top posts ' + infoTip('Individual LinkedIn posts ranked by engagements and impressions from imported LinkedIn Analytics.', hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn post analytics (pending import)') + '</h3>' +
-                (hasLi && li.topPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + fmt(li.topPosts.length, 'count') + ' posts</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div id="jlTopPostsHost"></div>' +
-            '</div>' +
-
+            paceCard +
+            folOverTimeCard +
+            impMonthlyCard +
+            engMonthlyCard +
+            // Audience — who follows us is moved ABOVE Top posts.
             liAudienceCardHtml('jl', "JC's LinkedIn", li && li.demographics) +
+            topPostsCard +
           '</div>';
 
         wireInlineImportButtons(root);
-        drawFollowersLine('jlFollowersChart', st.snaps);
-        if (hasLi && li.monthlyEngagement.length >= 2) {
-          var mLabels = li.monthlyEngagement.map(function (r) { return monthLbl(r.month); });
-          drawSparkline('jlImpSpark', mLabels, li.monthlyEngagement.map(function (r) { return r.impressions; }), PAL[0]);
-          drawSparkline('jlEngSpark', mLabels, li.monthlyEngagement.map(function (r) { return r.engagements; }), PAL[2]);
+        var jcColor = ACC_COLORS.james_linkedin;
+        if (hasFolMonthly) {
+          drawFollowersPaceMonthly('jlPaceChart', jcFollowersMonthly, 1, jcColor);
+          drawMonthlyFollowersLine('jlFollowersChart', jcFollowersMonthly, jcColor);
         }
-        if (hasLi && li.monthlyFollowers.length) {
-          drawMonthlyNewFollowers('jlMonthlyFollowsChart', li.monthlyFollowers);
+        if (hasImpMonthly) {
+          drawMonthlyMetricLine('jlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark · 1,500', label: 'Impressions', color: jcColor });
+        }
+        if (hasEngMonthly) {
+          drawMonthlyMetricBar('jlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark · 30', label: 'Engagements', color: jcColor });
         }
         mountTopPostsTable('jlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Published', seenLabel: 'Impressions' });
         drawLiDemographics('jl', li && li.demographics);
@@ -3171,6 +3423,7 @@
         });
         safeFetch('/api/marketing/linkedin-analytics', function (res) { LIVE.linkedin = (res && res.byPlatform) || {}; });
         safeFetch('/api/marketing/social-next-steps', function (res) { LIVE.nextSteps = res; });
+        safeFetch('/api/marketing/social-jc-insights', function (res) { LIVE.jcInsights = res; });
       }
 
       // ── Bootstrap ───────────────────────────────────────────────────────────

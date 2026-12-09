@@ -155,3 +155,35 @@
   500-step/`autoSkip:false` y-axis, 300px tall. The single `allPlatFollowersChart` canvas is gone. Also: the four
   account score cards are laid out in ONE horizontal row (`.sp-score-grid` → `repeat(4,…)`, 2-up <1240px, 1-up
   <560px), and each card's AI "Next step" box sits at the BOTTOM (`margin-top:auto`). Still inline-only; redeploy.
+  **Other Platforms common start + y-axis fix (2026-12-09).** `clipSeriesToCommonStart(series)` trims the "Other
+  Platforms" lines to the latest first-month across them (Nov 2026 today), so Facebook's reconstructed history
+  no longer starts earlier than the snapshot-only MAG LinkedIn/Instagram lines; the Leader chart is unclipped.
+  The 500-step y-axis needed `autoSkip:false` (Chart.js 4.4.3 otherwise thinned ticks to ~1500).
+  **JC's LinkedIn view rebuild + graph "So what?" AI insights (2026-12-09).** `renderJamesLinkedin()` was
+  reworked: (1) the first KPI row now follows **card_order** — Followers, **Impressions (new tile)**, Members
+  reached, Engagements, Engagement rate, Newsletter subscribers, Posts delivered, Enquiries traced to LinkedIn;
+  (2) the two **unused cards were removed** — "JC's LinkedIn — LinkedIn Analytics" (the cols-4 mini-grid +
+  Discovery bars, incl. the `jlImpSpark`/`jlEngSpark` sparklines) and "Follows vs unfollows — JC's LinkedIn"
+  (incl. `jlMonthlyFollowsChart`); their dead `netHtml`/`discoveryHtml` builders are gone. (3) Three NEW graphs,
+  all MONTHLY (one point/bar per calendar month): **"Followers vs the 1%-a-month pace"** (`jlPaceChart`,
+  `drawFollowersPaceMonthly` — purple end-of-month followers line + a **green dashed pace line** that compounds
+  1%/mo off the first month in view), **"Impressions per month"** (`jlImpMonthlyChart`, `drawMonthlyMetricLine`,
+  green dashed **1,500** benchmark) and **"Engagement per month"** (`jlEngMonthlyChart`, `drawMonthlyMetricBar`,
+  bar + green dashed **30** benchmark). Monthly followers come from `monthlyFollowersFromSnaps(st.snaps)`
+  (end-of-month = the month's latest weekly snapshot, FY-aware); impressions/engagements from
+  `li.monthlyEngagement`. (4) The existing **"Followers over time — JC's LinkedIn"** card is KEPT but redrawn
+  monthly (`drawMonthlyFollowersLine`, same series as the pace graph minus the pace line). (5) **Audience — who
+  follows us** was moved ABOVE Top posts. Benchmark lines = a flat green-dashed `line` dataset (`benchmarkDataset`,
+  palette green `PAL[2]`). **graph_month label convention**: all month-over-month x-axis labels use the new
+  `monthRangeLbl('YYYY-MM')` → `"MON 1-<last day>"` (e.g. `Nov 1-30`, last day computed not hardcoded); added to
+  DESIGN_GUIDE.md §9 so every month graph follows it.
+  **Graph "So what?" lines = daily-cached AI (2026-12-09).** The two "So what:" takeaways under the pace graph
+  (`followers_pace`) and the engagement graph (`engagement`) come from new `server/socialJcInsights.js` →
+  `GET /api/marketing/social-jc-insights` (`LIVE.jcInsights`), mirroring `socialNextSteps.js`: **OpenAI primary
+  (`config.openai`, json_object) → Gemini fallback (`config.gemini`, responseSchema)** over a compact server-built
+  snapshot of JC's monthly followers/impressions/engagements + the benchmarks. **Daily-gated + cached** in the
+  SAME `public.social_ai_insight_cache` table, **cache_key `jc-linkedin-insights`** (24h TTL; regenerated at most
+  once/day on page view, 30-min in-process cache on top; `?force=1` bypasses). Server-side daily gate, **NOT an
+  edge-fn/cron** — reuses the existing OPENAI_API_KEY/GEMINI_API_KEY Cloud Run secrets (no new secret, no new
+  table/migration). The `soWhatHtml(key)` client helper shows a muted "Generating…" placeholder until it loads.
+  Inline script only (no app.js bump). **Needs a manual Cloud Run redeploy** for the new route.

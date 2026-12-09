@@ -1,0 +1,74 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-09
+Session: social_platforms.html "All accounts" redesign (score cards, AI next-steps, Followers per platform split)
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/091226_marketing_soc_med_tab_updates.txt: for social_platforms.html > Platform: All accounts —
+remove div_list ("Followers over time" graph + all KPI cards except the last 2); create new_graph (followers vs
+months, 4 acc_list lines) below the KPI section; recolour platform toggles to acc_list (JC's LinkedIn purple, MAG
+LinkedIn green, Facebook yellow, Instagram pink); 500 gap on the y-axis of "Followers per month, by platform";
+stack the 2 remaining KPI cards on the right; add four_graphs on the left (copy of four_graphs.png minus line
+graphs, with AI "next step" via OpenAI primary / Gemini fallback, highlighted, daily-cached).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, the reference image, context/marketing/social-platforms.txt and the page. Asked three clarifying
+questions; answers: keep Enquiries + Video hours KPIs, keep the other existing cards (By account, Video hours vs
+engagement, Top posts), compute figures live with fixed status pills + benchmarks.
+
+Built: new Supabase table public.social_ai_insight_cache (migration applied, upsert-only, RLS on); new
+server/socialNextSteps.js (one call -> 4 per-account steps, OpenAI primary -> Gemini fallback, 24h DB-gated cache)
+and route GET /api/marketing/social-next-steps in server/index.js; in social_platforms.html: ACC_COLORS, per-platform
+toggle colours, .sp-score-layout / four account score cards (accountScoreCard, meterHtml) + 2 stacked KPI tiles,
+500-step y-axis. Syntax-checked, smoke-tested route (401 behind auth, graceful pending payload without keys).
+Updated the context file and memory. Provided /cm commit lines.
+
+--------------------------------------------------------------------------------
+USER:
+Move the Next step to the bottom of each card.
+ASSISTANT:
+Moved the box to the card bottom and pinned it with margin-top:auto.
+
+--------------------------------------------------------------------------------
+USER:
+/q why isn't main_task.4 implemented?
+ASSISTANT:
+Read-only check: stepSize:500 was in the code and committed (a93fcca) but not yet redeployed to Cloud Run.
+
+--------------------------------------------------------------------------------
+USER:
+The chart still shows a 1500 gap; it should be 500.
+ASSISTANT:
+Root cause: Chart.js 4.4.3 autoSkip thinned the 500 ticks. Set autoSkip:false, maxTicksLimit 60, taller chart (340px).
+
+--------------------------------------------------------------------------------
+USER:
+The four_graphs should be arranged horizontally in one line.
+ASSISTANT:
+.sp-score-grid changed to 4 columns (2-up under 1240px, 1-up under 560px).
+
+--------------------------------------------------------------------------------
+USER:
+See main_task.7: rename "Followers per month, by platform" to "Followers per platform", with 2 graphs "Platform Leader" and "Other Platforms".
+ASSISTANT:
+Renamed; added splitPlatformLeader() (leader = most current followers) and two sub-charts (allPlatLeaderChart,
+allPlatOthersChart) in a .sp-aud-grid. Context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+Make "Other Platforms" all display Nov onwards so they are consistent.
+ASSISTANT:
+Added clipSeriesToCommonStart(): clips the Other Platforms series to the latest first-month across them (Nov 2026).
+Leader chart untouched.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+ASSISTANT:
+Saved this chat history; updated as_built.txt and the social-platforms context file. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

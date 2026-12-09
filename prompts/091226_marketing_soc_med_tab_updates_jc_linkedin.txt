@@ -1,0 +1,48 @@
+## main_task: update social_platforms.html > Platform: JC's LinkedIn
+1. first row kpi cards should follow card_order
+2. remove unused_div
+3. create new "Followers vs the 1%-a-month pace" graph. see graph_1_details 
+4. create "Impressions per month" graph. see graph_2_details
+5. create "Engagement per month" (bar graph). see graph_3_details
+6. move "Audience — who follows us" above "Top posts"
+7. update "Followers over time — JC's LinkedIn" monthly labeling. see graph_month. add graph_month to the design md so all month-month graphs follow this
+
+**ai_insights:**
+use our AI api tokens to generate the insights. use openAI as primary and Gemini as fallback. create scheduled daily sync and caching so we only use the tokens once a day for this. 
+
+**graph_3_details:**
+1. x - number of engagements
+2. y - month
+3. see ai_insights for the "So what" insight. 
+4. benchmark - 30
+5. "C:\Users\Cloverly\Downloads\graph_3.png"
+
+**see graph_2_details:**
+1. x - number of impressions
+2. y - month
+3. benchmark - 1500 imp
+4. follow graph_1_details.3 design
+
+**graph_1_details:**
+1. x - number of followers
+2. y - month (see graph_month)
+3. should look like this: "C:\Users\Cloverly\Downloads\graph_1.png"
+4. see ai_insights for the "So what" insight. 
+5. green broken line is the benchmark
+
+**graph_month:**
+- follow [MONTH SHORTHAND 1-LAST DAY] naming convention; Sample is Nov 1-31 where 31 is last day of month not hardcoded
+
+**unused_div:**
+JC's LinkedIn — LinkedIn Analytics
+Follows vs unfollows — JC's LinkedIn
+
+**card_order:**
+followers
+impressions
+members reached
+engagements
+engagement rate
+newsletter subscription
+posts
+& enquiries traced to LinkedIn

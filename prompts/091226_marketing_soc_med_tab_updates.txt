@@ -6,7 +6,6 @@
 5. 2 remaining kpi cards should be vertically arranged/stacked on top of each other. place them on the right side.
 6. on the left side of the kpi cards, create and add four_graphs
 7. rename "Followers per month, by platform" to "Followers per platform". there should be 2 graphs under this section: "Platform Leader" and "Other Platforms"
-8. 
 
 **four_graphs:**
 1. "C:\Users\Cloverly\Downloads\four_graphs.png"

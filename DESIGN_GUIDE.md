@@ -494,6 +494,18 @@ hand-rolling sort/filter. Key options: `columns:[{key,label,unit,render,text}]`,
 - **Conventions:**
   - Gridlines `var(--grid)`; tick labels `var(--text-muted)` at `11px`; hide the
     x gridline (`grid:{display:false}`).
+  - **Month-by-month x-axis labels — the `graph_month` convention.** Any chart whose
+    points/bars are one-per-calendar-month labels each month as **`MON 1-<last day>`**,
+    e.g. `Nov 1-30`, `Jul 1-31`, `Feb 1-28`. The last day is **computed from the month,
+    never hardcoded** (`new Date(year, monthIndex+1, 0).getDate()`). Use the shared
+    `monthRangeLbl('YYYY-MM')` helper (see `social_platforms.html`); every new
+    month-over-month graph on the dashboard follows this so the axis reads as the full
+    month it covers, not an ambiguous point date.
+  - **Benchmark / target lines** draw as a flat **green dashed** `line` dataset
+    (`borderDash:[6,5]`, `pointRadius:0`, constant value across every label) overlaid on
+    the series — works on both a `line` base and a `bar` base (give the benchmark dataset
+    its own `type:'line'`). See the JC's LinkedIn "Impressions per month" (1,500) and
+    "Engagement per month" (30) graphs.
   - **Multi-axis charts — colour each y-axis to match the series it measures.** When a
     chart has more than one value axis, set that axis's `ticks.color` AND `title.color`
     to the same colour as the series plotted against it, so the reader can tell which
