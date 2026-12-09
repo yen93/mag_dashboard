@@ -146,3 +146,12 @@
   NOT an edge-fn/cron** — reuses the dashboard's existing OPENAI_API_KEY/GEMINI_API_KEY Cloud Run secrets
   (no new Supabase edge secret needed). Inline script only (no app.js bump). **Needs a manual Cloud Run
   redeploy** for the new route + page.
+  **"Followers per platform" split (2026-12-09).** The new_graph card was renamed "Followers per month, by
+  platform" → **"Followers per platform"** and now holds TWO charts in a `.sp-aud-grid`: **"Platform Leader"**
+  (`allPlatLeaderChart`, the single account with the most current followers — JC's LinkedIn today) and
+  **"Other Platforms"** (`allPlatOthersChart`, the remaining three) — so the dominant account no longer flattens
+  the smaller lines on a shared 0–7000 scale. New helper `splitPlatformLeader(series)` (leader = max latest-point
+  followers) feeds both the card HTML and the two `drawFollowersByPlatformMonthly` calls; each sub-chart keeps the
+  500-step/`autoSkip:false` y-axis, 300px tall. The single `allPlatFollowersChart` canvas is gone. Also: the four
+  account score cards are laid out in ONE horizontal row (`.sp-score-grid` → `repeat(4,…)`, 2-up <1240px, 1-up
+  <560px), and each card's AI "Next step" box sits at the BOTTOM (`margin-top:auto`). Still inline-only; redeploy.
