@@ -145,3 +145,19 @@
   (`pageSize:30`, built-in Prev/Next pager) and its inner vertical scroll was dropped
   (`#wsEnqRows .table-scroll` = `overflow-x` only) to kill the double scrollbar. No `app.js` change;
   server + frontend -> needs a **Cloud Run redeploy**.
+
+  **Traffic-graph modal + sources-mode + Google Ads col (2026-12-09f):** (1) **ga4_graph:** the traffic
+  chart hover now shows only the **first 4 extra info lines** (`trafficExtraLines()` sliced; shared by
+  monthly + FY tooltips) with a `footer` nudge "(+N more ·) Click for all details"; **clicking any
+  bar/point opens a detail modal** (`openTrafficModal()` -> `#wsDetailBackdrop`/`.ws-detail-*`, DESIGN_GUIDE
+  §10; close on ×/backdrop/Esc) listing every figure + the full AI-source list. FY-mode click NO LONGER
+  selects the FY (use the toggle) -- it opens the modal; `setFyKey()` is now unused-but-kept. The benchmark
+  line label was renamed to **"Benchmark"** (both `monthlySessionsBenchmark` + `fySessionsBenchmark`). The
+  **"AI sources breakdown"** toggle now draws the **monthly combo chart on the left** (same as Monthly
+  mode) + the AI-sources panel on the right -- the redundant horizontal source-bar chart was removed
+  (`mode==='monthly' || mode==='sources'` share the monthly branch). (2) **All enquiries:** added a
+  **"Google Ads (AC)"** column (`cs.google_ads_ac_field` -> payload `googleAdsAcField`; `enqGadsCell`
+  green `.ws-gads-pill` for Yes). (3) The FY27 Enquiries **delta is NOT a bug**: it's period-aligned
+  (FY27-to-date Jul-Dec = 16 vs the SAME months of FY26 = 9 -> up ~78%, labelled "vs same period last
+  year"); the 22 is full FY26 incl. months FY27 hasn't reached. No code change for that. No `app.js`
+  change; server (`googleAdsAcField`) + frontend -> needs a **Cloud Run redeploy**.

@@ -622,8 +622,23 @@
       border: 1px solid var(--border);
       border-radius: 10px;
     }
-    #wsEnqRows table.sortable-table { min-width: 940px; }
+    #wsEnqRows table.sortable-table { min-width: 1040px; }
     #wsEnqRows table.sortable-table td { vertical-align: middle; white-space: nowrap; }
+    .ws-gads-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .ws-gads-pill.yes {
+      background: color-mix(in srgb, var(--pos) 16%, transparent);
+      border-color: color-mix(in srgb, var(--pos) 35%, var(--border));
+      color: var(--pos);
+    }
     #wsEnqRows table.sortable-table a { color: var(--mkt-accent); text-decoration: none; }
     #wsEnqRows table.sortable-table a:hover { text-decoration: underline; }
     #wsEnqRows .ws-enq-name-txt { font-weight: 600; color: var(--text); }
@@ -641,6 +656,73 @@
       border: 1px solid var(--border);
       color: var(--text-muted);
       vertical-align: middle;
+    }
+
+    /* ============================================================
+       Traffic-graph "click a period" detail modal (DESIGN_GUIDE §10)
+       ============================================================ */
+    .ws-detail-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .ws-detail-backdrop.open { display: flex; }
+    .ws-detail-modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--mkt-shadow-lift);
+      width: 100%;
+      max-width: 460px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ws-detail-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-detail-title { font-size: 16px; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
+    .ws-detail-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .ws-detail-x {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+      border-radius: 8px;
+    }
+    .ws-detail-x:hover { color: var(--text); background: var(--surface-2); }
+    .ws-detail-body { padding: 8px 18px 18px; overflow-y: auto; }
+    .ws-dt-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 8px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    }
+    .ws-dt-k { font-size: 13px; color: var(--text-muted); }
+    .ws-dt-v { font-size: 13.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+    .ws-dt-sub {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+      margin: 16px 0 2px;
     }
   </style>
 </head>
@@ -770,6 +852,20 @@
                (DESIGN_GUIDE §7 tier B — mandatory for a per-record detail table). -->
           <div id="wsEnqRows" class="ws-enq-rows"></div>
         </section>
+      </div>
+
+      <!-- Click-a-period detail modal for the traffic graph (full figures + every AI source). -->
+      <div class="ws-detail-backdrop" id="wsDetailBackdrop" aria-hidden="true">
+        <div class="ws-detail-modal" role="dialog" aria-modal="true" aria-labelledby="wsDetailTitle">
+          <div class="ws-detail-head">
+            <div>
+              <div class="ws-detail-title" id="wsDetailTitle"></div>
+              <div class="ws-detail-sub" id="wsDetailSub"></div>
+            </div>
+            <button type="button" class="ws-detail-x" id="wsDetailClose" aria-label="Close">×</button>
+          </div>
+          <div class="ws-detail-body" id="wsDetailBody"></div>
+        </div>
       </div>
     </main>
   </div>
@@ -1093,7 +1189,7 @@
       var prevKey = 'fy' + String(lastFe - 1 - 2000).padStart(2, '0');
       var prevRow = trafficRowByKey(prevKey);
       if (!prevRow || !prevRow.sessions) return null;
-      return { value: Math.round(prevRow.sessions / 12), label: 'Last-yr monthly avg (' + prevRow.fy + ')' };
+      return { value: Math.round(prevRow.sessions / 12), label: 'Benchmark' };
     }
 
     // FY-view benchmark for website sessions = total sessions ÷ the number of FYs in view
@@ -1102,7 +1198,7 @@
       var withData = (rows || []).filter(function (r) { return Number(r.sessions) > 0; });
       if (!withData.length) return null;
       var total = withData.reduce(function (a, r) { return a + (Number(r.sessions) || 0); }, 0);
-      return { value: Math.round(total / withData.length), label: 'Avg per FY in view (' + withData.length + ')' };
+      return { value: Math.round(total / withData.length), label: 'Benchmark' };
     }
 
     // A flat dashed reference line (on the left "sessions" axis) for a benchmark value.
@@ -1515,6 +1611,51 @@
       return '<article class="ws-kpi">' + head + body + delta + '</article>';
     }
 
+    // Extra detail lines for a traffic point/bar — AI share, Sessions → enquiries, then one
+    // line per AI source. The chart hover shows only the first 4 of these; the click-modal
+    // shows them all. Shared by the monthly + FY tooltips so they can't drift.
+    function trafficExtraLines(sessions, aiVisits, aiSources, enq) {
+      var out = ['AI share of sessions: ' + fmtPct(aiVisits, sessions, 2)];
+      if (enq != null && sessions) out.push('Sessions → enquiries: ' + fmtPct(enq, sessions, 2) + ' (' + fmtNum(enq) + ' enq)');
+      sortedAiSources(aiSources).forEach(function (s) {
+        out.push(s.source + ': ' + fmtNum(s.visits) + ' AI visits (' + fmtPct(s.visits, aiVisits, 1) + ')');
+      });
+      return out;
+    }
+    // Tooltip footer: nudge to the click-modal, noting how many extra lines were hidden.
+    function trafficMoreFooter(extras) {
+      var more = extras.length > 4 ? ('+' + (extras.length - 4) + ' more · ') : '';
+      return more + 'Click for all details';
+    }
+
+    // Click-to-open detail modal for a traffic period (month or FY) — shows EVERY figure
+    // + the full AI-source list (the hover is capped at 4 lines).
+    function openTrafficModal(d) {
+      var bd = document.getElementById('wsDetailBackdrop');
+      if (!bd) return;
+      document.getElementById('wsDetailTitle').textContent = d.title || 'Details';
+      document.getElementById('wsDetailSub').textContent = d.sub || '';
+      var row = function (k, v) { return '<div class="ws-dt-row"><span class="ws-dt-k">' + esc(k) + '</span><span class="ws-dt-v">' + esc(v) + '</span></div>'; };
+      var html = row('Website sessions', fmtNum(d.sessions)) +
+        row('Visits from AI tools', fmtNum(d.aiVisits)) +
+        row('AI share of sessions', fmtPct(d.aiVisits, d.sessions, 2));
+      if (d.enq != null) {
+        html += row('Enquiries', fmtNum(d.enq));
+        if (d.sessions) html += row('Sessions → enquiries', fmtPct(d.enq, d.sessions, 2));
+      }
+      var srcs = sortedAiSources(d.aiSources);
+      html += '<div class="ws-dt-sub">AI sources' + (srcs.length ? ' (' + srcs.length + ')' : '') + '</div>';
+      html += srcs.length
+        ? srcs.map(function (s) { return row(s.source, fmtNum(s.visits) + ' (' + fmtPct(s.visits, d.aiVisits, 1) + ')'); }).join('')
+        : '<div class="muted" style="padding:6px 2px;font-size:13px">No AI-tool referral visits recorded.</div>';
+      document.getElementById('wsDetailBody').innerHTML = html;
+      bd.classList.add('open');
+    }
+    function closeTrafficModal() {
+      var bd = document.getElementById('wsDetailBackdrop');
+      if (bd) bd.classList.remove('open');
+    }
+
     function renderTrafficGraph() {
       var split = document.querySelector('#wsTrafficGraphCard .ws-graph-split');
       var naEl = document.getElementById('wsTrafficNA');
@@ -1533,7 +1674,7 @@
       var infoEl = document.getElementById('wsGraphInfo');
       if (infoEl && !infoEl.querySelector('.src-info')) {
         infoEl.innerHTML = infoTip(
-          'Website visits and AI-tool visits by period. Click a period to highlight it and see the AI-source breakdown.',
+          'Website visits, AI-tool visits and enquiries by period. Hover a period for a quick summary, or click it for the full detail including every AI source.',
           'GA4 website analytics'
         );
       }
@@ -1610,54 +1751,10 @@
       // Enquiries + AI visits now share ONE right-hand axis, drawn in neutral gray.
       var rightAxisColor = isDark ? '#cbd5e1' : '#64748b';
 
-      if (mode === 'sources') {
-        var srcLabels = sourcesList.length ? sourcesList.map(function (s) { return s.source; }) : ['No AI visits in ' + sel.fy];
-        var srcValues = sourcesList.length ? sourcesList.map(function (s) { return s.visits; }) : [0];
-        var palette = ['#3b6ef0', '#6a4bf5', '#17a673', '#f0a63b', '#06b6d4', '#ec4899', '#8b5cf6', '#14b8a6'];
-        _trafficChart = new Chart(canvas.getContext('2d'), {
-          type: 'bar',
-          data: {
-            labels: srcLabels,
-            datasets: [{
-              label: 'Visits from AI tools (' + sel.fy + ')',
-              data: srcValues,
-              backgroundColor: srcLabels.map(function (_, i) { return palette[i % palette.length]; }),
-              borderRadius: 6,
-              maxBarThickness: 38
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-              x: {
-                beginAtZero: true,
-                grid: { color: tc.grid },
-                ticks: { color: tc.muted, font: { size: 11 }, precision: 0 }
-              },
-              y: {
-                grid: { display: false },
-                ticks: { color: tc.text, font: { size: 12, weight: '600' } }
-              }
-            },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: function (ctx) {
-                    var v = ctx.parsed.x || 0;
-                    return fmtNum(v) + ' visits (' + fmtPct(v, sel.aiVisits, 1) + ' of ' + sel.fy + ' AI visits)';
-                  }
-                }
-              }
-            }
-          }
-        });
-        return;
-      }
-
-      if (mode === 'monthly') {
+      // "Monthly" AND "AI sources breakdown" both draw the month-by-month combo chart on the
+      // left (the sources mode just also reveals the right-hand AI-sources panel — the old
+      // redundant horizontal source-bar was removed). Only the "By financial year" mode differs.
+      if (mode === 'monthly' || mode === 'sources') {
         // Month-by-month combo chart (sessions bars + AI-visits line). Honours the selected
         // FY toggle ('all' = every month since GA4 go-live, Apr 2023), or — under a custom
         // date range — just the months within that range.
@@ -1733,6 +1830,16 @@
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
+            onClick: function (_e, els) {
+              if (els && els.length) {
+                var mm = months[els[0].index];
+                if (mm) openTrafficModal({
+                  title: fmtMonthLabel(mm.month), sub: mm.fy,
+                  sessions: mm.sessions, aiVisits: mm.aiVisits,
+                  enq: enqForMonth(mm.month), aiSources: mm.aiSources
+                });
+              }
+            },
             scales: {
               x: {
                 grid: { display: false },
@@ -1765,18 +1872,12 @@
                   afterBody: function (items) {
                     var m = months[items[0].dataIndex];
                     if (!m) return '';
-                    var lines = ['AI share of sessions: ' + fmtPct(m.aiVisits, m.sessions, 2)];
-                    var enqM = enqForMonth(m.month);
-                    if (enqM != null && m.sessions) {
-                      lines.push('Sessions → enquiries: ' + fmtPct(enqM, m.sessions, 2) + ' (' + fmtNum(enqM) + ' enq)');
-                    }
-                    var srcs = sortedAiSources(m.aiSources);
-                    if (srcs.length) {
-                      lines.push('AI sources: ' + srcs.slice(0, 4).map(function (s) {
-                        return s.source + ' (' + s.visits + ')';
-                      }).join(', '));
-                    }
-                    return lines;
+                    return trafficExtraLines(m.sessions, m.aiVisits, m.aiSources, enqForMonth(m.month)).slice(0, 4);
+                  },
+                  footer: function (items) {
+                    var m = months[items[0].dataIndex];
+                    if (!m) return '';
+                    return trafficMoreFooter(trafficExtraLines(m.sessions, m.aiVisits, m.aiSources, enqForMonth(m.month)));
                   }
                 }
               }
@@ -1864,9 +1965,12 @@
           interaction: { mode: 'index', intersect: false },
           onClick: function (_evt, elements) {
             if (elements && elements.length) {
-              var idx = elements[0].index;
-              var clicked = rows[idx];
-              if (clicked) setFyKey(clicked.fyKey);
+              var clicked = rows[elements[0].index];
+              if (clicked) openTrafficModal({
+                title: clicked.fy, sub: clicked.period + ' · Snapshot ' + clicked.snapshotDate,
+                sessions: clicked.sessions, aiVisits: clicked.aiVisits,
+                enq: metricForFy(clicked.fyKey, 'total'), aiSources: clicked.aiSources
+              });
             }
           },
           scales: {
@@ -1935,18 +2039,12 @@
                 afterBody: function (items) {
                   var r = rows[items[0].dataIndex];
                   if (!r) return '';
-                  var lines = ['AI share of sessions: ' + fmtPct(r.aiVisits, r.sessions, 2)];
-                  var enqFy = metricForFy(r.fyKey, 'total');
-                  if (enqFy != null && r.sessions) {
-                    lines.push('Sessions → enquiries: ' + fmtPct(enqFy, r.sessions, 2) + ' (' + fmtNum(enqFy) + ' enq)');
-                  }
-                  var srcs = sortedAiSources(r.aiSources);
-                  if (srcs.length) {
-                    lines.push('AI sources: ' + srcs.slice(0, 4).map(function (s) {
-                      return s.source + ' (' + s.visits + ')';
-                    }).join(', '));
-                  }
-                  return lines;
+                  return trafficExtraLines(r.sessions, r.aiVisits, r.aiSources, metricForFy(r.fyKey, 'total')).slice(0, 4);
+                },
+                footer: function (items) {
+                  var r = rows[items[0].dataIndex];
+                  if (!r) return '';
+                  return trafficMoreFooter(trafficExtraLines(r.sessions, r.aiVisits, r.aiSources, metricForFy(r.fyKey, 'total')));
                 }
               }
             }
@@ -2248,6 +2346,11 @@
       return '<a href="tel:' + esc(String(v).replace(/\s+/g, '')) + '">' + esc(String(v).trim()) + '</a>';
     }
     function enqPlainCell(v) { return (v == null || v === '') ? _ENQ_DASH : esc(v); }
+    function enqGadsCell(v) {
+      if (!v) return _ENQ_DASH;
+      var yes = String(v).trim().toLowerCase() === 'yes';
+      return '<span class="ws-gads-pill' + (yes ? ' yes' : '') + '">' + esc(v) + '</span>';
+    }
 
     function renderEnqTable() {
       var infoEl = document.getElementById('wsEnqTableInfo');
@@ -2282,6 +2385,7 @@
           company: e.company || '',
           channel: e.channel || '',
           campaign: e.campaign || '',
+          googleAds: e.googleAdsAcField || '',
           fy: e.fy || '',
           date: e.date || '',
           confidence: e.confidence || ''
@@ -2295,6 +2399,7 @@
         { key: 'company', label: 'Company', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'channel', label: 'Channel', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'campaign', label: 'Campaign', render: enqPlainCell, text: function (v) { return v || ''; } },
+        { key: 'googleAds', label: 'Google Ads (AC)', render: enqGadsCell, text: function (v) { return v || ''; } },
         { key: 'fy', label: 'FY', render: enqPlainCell, text: function (v) { return v || ''; } },
         { key: 'date', label: 'Date', unit: 'date' }
       ];
@@ -2361,6 +2466,17 @@
       renderTrafficGraph();
       renderC2cGraph();
     };
+
+    // Traffic detail modal — close on ×, backdrop click, or Escape.
+    (function wireDetailModal() {
+      var bd = document.getElementById('wsDetailBackdrop');
+      var x = document.getElementById('wsDetailClose');
+      if (x) x.addEventListener('click', closeTrafficModal);
+      if (bd) bd.addEventListener('click', function (e) { if (e.target === bd) closeTrafficModal(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && bd && bd.classList.contains('open')) closeTrafficModal();
+      });
+    })();
 
     // Load the live website form-enquiry & traffic snapshot figures.
     fetchJSON('/api/marketing/website-search')

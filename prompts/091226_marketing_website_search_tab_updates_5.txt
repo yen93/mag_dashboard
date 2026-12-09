@@ -1,0 +1,9 @@
+## main_task: update website_search.html
+1. apply ga4_graph to "GA4 Website Traffic & AI Tool Visits"
+2. update "All enquiries" tbl and add "Google Ads (AC)" column
+3. double check why "enquiries" card show higher delta notes for fy 27 compared last fy when it's 16 vs 22
+
+**ga4_graph:**
+1. update hover info and show only first 4 info. add modal on click to display all details.
+2. rename "last-yr monthly avg" to benchmark
+3. "AI sources breakdown" toggle should show monthly graph on the left side instead of the redundant horizontal bar
