@@ -511,6 +511,117 @@
       padding: 14px 22px 18px;
       border-top: 1px solid var(--border);
     }
+
+    /* ── Per-platform toggle colours (consistent with the account line colours) ── */
+    #platformSeg button[data-platform="james-linkedin"].active {
+      background: linear-gradient(135deg, #7c5cff, #9b7dff);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #7c5cff 60%, transparent);
+    }
+    #platformSeg button[data-platform="mag-linkedin"].active {
+      background: linear-gradient(135deg, #17a673, #26c48d);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #17a673 60%, transparent);
+    }
+    #platformSeg button[data-platform="facebook"].active {
+      background: linear-gradient(135deg, #f0a63b, #f7c15e);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #f0a63b 60%, transparent);
+    }
+    #platformSeg button[data-platform="instagram"].active {
+      background: linear-gradient(135deg, #ec4899, #f472b6);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #ec4899 60%, transparent);
+    }
+
+    /* ── All-accounts "score" section: four account cards (left) + 2 KPI tiles (right) ── */
+    .sp-score-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1000px) { .sp-score-layout { grid-template-columns: 1fr; } }
+    .sp-score-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 680px) { .sp-score-grid { grid-template-columns: 1fr; } }
+    .sp-kpi-col { display: flex; flex-direction: column; gap: 14px; }
+    .sp-kpi-col .sp-kpi { flex: 1; }
+
+    .sp-acct-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--acct, var(--sp-accent));
+      border-radius: 16px;
+      padding: 15px 17px 16px;
+      box-shadow: var(--sp-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .sp-acct-card:hover { transform: translateY(-2px); box-shadow: var(--sp-shadow-lift); }
+
+    /* AI "next step" — highlighted, first thing seen */
+    .sp-nextstep {
+      background: color-mix(in srgb, var(--acct, var(--sp-accent)) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--acct, var(--sp-accent)) 34%, transparent);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sp-nextstep .ns-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--acct, var(--sp-accent));
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sp-nextstep .ns-text { font-size: 12.5px; line-height: 1.45; color: var(--text); font-weight: 600; }
+    .sp-nextstep .ns-text.muted { color: var(--text-muted); font-weight: 500; font-style: italic; }
+
+    .sp-acct-head { display: flex; align-items: center; gap: 8px; }
+    .sp-acct-head .a-name { font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+    .sp-acct-head .spacer { flex: 1; }
+    .sp-status-pill {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--acct, var(--sp-accent)) 16%, transparent);
+      color: var(--acct, var(--sp-accent));
+      white-space: nowrap;
+    }
+    .sp-acct-foll { display: flex; align-items: baseline; gap: 6px; }
+    .sp-acct-foll .f-val { font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.05; }
+    .sp-acct-foll .f-unit { font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+    .sp-acct-delta { font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--text-muted); margin-top: -4px; }
+    .sp-acct-delta.pos { color: var(--pos); }
+    .sp-acct-delta.neg { color: var(--neg); }
+
+    /* Metric row with a benchmark-marked meter */
+    .sp-metric { margin-top: 2px; }
+    .sp-metric .m-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .sp-metric .m-name { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .sp-metric .m-fig { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--acct, var(--sp-accent)); }
+    .sp-metric .m-fig.pending { color: var(--text-muted); font-weight: 600; }
+    .sp-meter {
+      position: relative;
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      margin: 6px 0 3px;
+      overflow: visible;
+    }
+    .sp-meter .mt-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--acct, var(--sp-accent)); max-width: 100%; }
+    .sp-meter .mt-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 2px; background: var(--text-muted); }
+    .sp-metric .m-bench { font-size: 10.5px; color: var(--text-muted); }
   </style>
 </head>
 <body>
@@ -661,7 +772,16 @@
         fbTopPosts: [],      // /api/marketing/meta-top-posts (FB)
         fbAudience: null,    // /api/marketing/meta-fb-audience (imported FB Audience CSV)
         linkedin: {},        // { james_linkedin, mag_linkedin } from /api/marketing/linkedin-analytics
-        socialEnq: null      // /api/marketing/social-enquiries (UTM-tagged enquiries per platform/FY)
+        socialEnq: null,     // /api/marketing/social-enquiries (UTM-tagged enquiries per platform/FY)
+        nextSteps: null      // /api/marketing/social-next-steps ({ steps:{<account_key>:text}, meta })
+      };
+
+      // Account line/accent colours (acc_list — kept in sync with the per-platform toggle colours).
+      var ACC_COLORS = {
+        james_linkedin: '#7c5cff', // purple
+        mag_linkedin:   '#17a673', // green
+        mag_facebook:   '#f0a63b', // yellow / amber
+        mag_instagram:  '#ec4899'  // pink
       };
 
       var PENDING_CHIP = '<span class="chip warn">pending</span>';
@@ -1193,7 +1313,8 @@
               y: {
                 beginAtZero: false,
                 grid: { color: tc.grid },
-                ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } }
+                // 500-follower gap between every gridline / y-axis step.
+                ticks: { color: tc.muted, font: { size: 11 }, stepSize: 500, maxTicksLimit: 40, callback: function (v) { return fmt(v, 'count'); } }
               }
             },
             plugins: {
@@ -1429,10 +1550,10 @@
 
       // Platform display metadata for the "all accounts" per-platform followers chart
       var ALL_PLAT_META = [
-        { key: 'james_linkedin', label: "JC's LinkedIn", color: PAL[0] },
-        { key: 'mag_linkedin',   label: 'MAG LinkedIn',  color: PAL[1] },
-        { key: 'mag_facebook',   label: 'Facebook',      color: PAL[2] },
-        { key: 'mag_instagram',  label: 'Instagram',     color: PAL[3] }
+        { key: 'james_linkedin', label: "JC's LinkedIn", color: ACC_COLORS.james_linkedin },
+        { key: 'mag_linkedin',   label: 'MAG LinkedIn',  color: ACC_COLORS.mag_linkedin },
+        { key: 'mag_facebook',   label: 'Facebook',      color: ACC_COLORS.mag_facebook },
+        { key: 'mag_instagram',  label: 'Instagram',     color: ACC_COLORS.mag_instagram }
       ];
 
       // Facebook's end-of-month follower history, reconstructed server-side from Meta's monthly
@@ -1509,6 +1630,113 @@
         '</div>';
       }
 
+      // Fixed per-account framing for the "How each account is doing" score cards
+      // (status posture + benchmark targets — curated, as agreed; figures compute live).
+      var ACCT_SCORE_META = {
+        james_linkedin: { label: "JC's LinkedIn", status: 'FIX REACH', benchGrowth: 1, benchEng: 3 },
+        mag_linkedin:   { label: 'MAG LinkedIn',  status: 'GROW',      benchGrowth: 1, benchEng: 3 },
+        mag_facebook:   { label: 'Facebook',      status: 'HOLD',      benchGrowth: 1, benchEng: 2 },
+        mag_instagram:  { label: 'Instagram',     status: 'TEST',      benchGrowth: 1, benchEng: 2 }
+      };
+
+      function monthDiff(a, b) { // 'YYYY-MM' → whole months from a to b
+        var pa = a.split('-'), pb = b.split('-');
+        return (parseInt(pb[0], 10) - parseInt(pa[0], 10)) * 12 + (parseInt(pb[1], 10) - parseInt(pa[1], 10));
+      }
+
+      // A benchmark-marked meter: fill to `value`, a tick at `bench`, both scaled to a shared max.
+      function meterHtml(value, bench) {
+        var max = Math.max((bench || 1) * 2, (value || 0) * 1.12, 0.1);
+        var fillPct = value == null ? 0 : Math.max(0, Math.min(100, (value / max) * 100));
+        var markPct = Math.max(0, Math.min(100, ((bench || 0) / max) * 100));
+        return '<div class="sp-meter">' +
+          '<div class="mt-fill" style="width:' + fillPct.toFixed(1) + '%"></div>' +
+          '<div class="mt-mark" style="left:' + markPct.toFixed(1) + '%"></div>' +
+        '</div>';
+      }
+
+      // One "How each account is doing" card: AI next step (highlighted, on top) + follower
+      // figure + since-FY-start delta + growth-per-month & engagement meters (no line graph).
+      function accountScoreCard(key, stats, seriesPoints, nextStepText) {
+        var meta = ACCT_SCORE_META[key] || { label: key, status: '', benchGrowth: 1, benchEng: 2 };
+        var color = ACC_COLORS[key] || 'var(--sp-accent)';
+
+        // Headline followers — live current where we have it, else the latest monthly point.
+        var followers = stats && stats.followers != null ? stats.followers
+          : (seriesPoints && seriesPoints.length ? seriesPoints[seriesPoints.length - 1].followers : null);
+
+        // Net change since the start of the selected period + growth per month.
+        var net = null, pct = null, growthPerMo = null, sinceLabel = null;
+        if (seriesPoints && seriesPoints.length >= 2) {
+          var first = seriesPoints[0], last = seriesPoints[seriesPoints.length - 1];
+          net = last.followers - first.followers;
+          pct = first.followers > 0 ? (net / first.followers) * 100 : null;
+          var months = Math.max(1, monthDiff(first.month, last.month));
+          growthPerMo = first.followers > 0 ? (net / first.followers * 100) / months : null;
+          sinceLabel = monthLbl(first.month);
+        } else if (stats) {
+          net = stats.netNew;
+          pct = stats.netNewRate;
+          growthPerMo = stats.netNewRate; // ~28-day net ≈ per-month
+        }
+
+        // Pace read vs the 1%-a-month growth benchmark.
+        var pace = '';
+        if (growthPerMo != null) {
+          if (growthPerMo >= meta.benchGrowth) pace = 'on pace';
+          else if (growthPerMo > 0.05) pace = 'below pace';
+          else if (growthPerMo <= 0.05 && growthPerMo >= -0.05) pace = 'flat';
+          else pace = 'declining';
+        }
+
+        var deltaCls = net == null ? '' : (net > 0 ? 'pos' : (net < 0 ? 'neg' : ''));
+        var arrow = net == null ? '' : (net > 0 ? '▲ ' : (net < 0 ? '▼ ' : ''));
+        var deltaHtml;
+        if (net == null) {
+          deltaHtml = '<div class="sp-acct-delta">Follower history still building</div>';
+        } else {
+          var netStr = (net > 0 ? '+' : '') + fmt(net, 'count');
+          var pctStr = pct != null ? ' (' + (pct > 0 ? '+' : '') + pct.toFixed(1) + '%)' : '';
+          var sinceStr = sinceLabel ? ' since ' + esc(sinceLabel) : '';
+          deltaHtml = '<div class="sp-acct-delta ' + deltaCls + '">' + arrow + netStr + pctStr + sinceStr +
+            (pace ? ' · ' + pace : '') + '</div>';
+        }
+
+        var engRate = stats ? stats.engRate : null;
+
+        // AI next step — highlighted on top; muted placeholder until it loads.
+        var nsHtml = nextStepText
+          ? '<div class="ns-text">' + esc(nextStepText) + '</div>'
+          : '<div class="ns-text muted">Generating this account\'s next step…</div>';
+
+        return '<div class="sp-acct-card" style="--acct:' + color + '">' +
+          '<div class="sp-nextstep">' +
+            '<span class="ns-label">★ Next step</span>' + nsHtml +
+          '</div>' +
+          '<div class="sp-acct-head">' +
+            '<span class="a-name">' + esc(meta.label) + '</span>' +
+            '<span class="spacer"></span>' +
+            (meta.status ? '<span class="sp-status-pill">' + esc(meta.status) + '</span>' : '') +
+          '</div>' +
+          '<div>' +
+            '<div class="sp-acct-foll"><span class="f-val">' + (followers == null ? '—' : fmt(followers, 'count')) + '</span><span class="f-unit">followers</span></div>' +
+            deltaHtml +
+          '</div>' +
+          '<div class="sp-metric">' +
+            '<div class="m-top"><span class="m-name">Growth per month</span>' +
+              '<span class="m-fig ' + (growthPerMo == null ? 'pending' : '') + '">' + (growthPerMo == null ? '—' : growthPerMo.toFixed(growthPerMo >= 1 ? 1 : 2) + '% / mo') + '</span></div>' +
+            meterHtml(growthPerMo, meta.benchGrowth) +
+            '<div class="m-bench">Benchmark ' + meta.benchGrowth + '% a month</div>' +
+          '</div>' +
+          '<div class="sp-metric">' +
+            '<div class="m-top"><span class="m-name">Engagement rate</span>' +
+              '<span class="m-fig ' + (engRate == null ? 'pending' : '') + '">' + (engRate == null ? '—' : engRate.toFixed(1) + '%') + '</span></div>' +
+            meterHtml(engRate, meta.benchEng) +
+            '<div class="m-bench">Benchmark ' + meta.benchEng + '%</div>' +
+          '</div>' +
+        '</div>';
+      }
+
       // ── 1. ALL ACCOUNTS VIEW (all_accounts.pdf) ─────────────────────────────
       function renderAllAccounts() {
         var root = document.getElementById('spViewRoot');
@@ -1552,37 +1780,26 @@
         });
         var overallEngRate = (haveRate && seenSum > 0) ? Math.round((engForRate / seenSum) * 1000) / 10 : null;
 
-        var kpisHtml = '<div class="sp-kpi-grid">' +
-          kpiTile(
-            'Followers',
-            totFollowers == null ? PENDING_CHIP : fmt(totFollowers, 'count'),
-            deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers),
-            'Combined followers across JC\'s LinkedIn, MAG LinkedIn, Facebook and Instagram.',
-            'Meta Insights (Facebook & Instagram) + weekly LinkedIn snapshots'
-          ) +
-          kpiTile(
-            'Posts delivered',
-            totPosts == null ? PENDING_CHIP : fmt(totPosts, 'count'),
-            deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
-            'Recent posts captured across all four social accounts in the latest tracking window.',
-            'Weekly social platform snapshots'
-          ) +
-          kpiTile(
-            'Engagements',
-            totEng == null ? PENDING_CHIP : fmt(totEng, 'count'),
-            deltaHtmlFromPair(pair.latest && pair.latest.engagement, pair.base && pair.base.engagement),
-            'Total reactions, likes, comments and shares across all four accounts (Facebook 28-day post engagements; Instagram and LinkedIn recent posts).',
-            'Meta Insights + weekly LinkedIn snapshots'
-          ) +
-          kpiTile(
-            'Engagement rate',
-            overallEngRate == null ? PENDING_CHIP : '≈' + fmtPct(overallEngRate, 1),
-            overallEngRate == null
-              ? '<div class="delta">Requires reach/impressions on an account</div>'
-              : '<div class="delta">Pooled engagements ÷ times seen</div>',
-            'Overall engagement rate — total engagements divided by total times seen, pooled (reach-weighted) across the accounts that report reach/impressions (Facebook views, Instagram reach, LinkedIn impressions when imported).',
-            'Meta Insights (Facebook & Instagram) + LinkedIn Analytics'
-          ) +
+        // Monthly follower series per account (also feeds the new_graph below). Map points by key.
+        var platMonthlySeries = monthlyFollowersByPlatform();
+        var seriesByKey = {};
+        ALL_PLAT_META.forEach(function (pm, i) {
+          seriesByKey[pm.key] = (platMonthlySeries[i] && platMonthlySeries[i].points) || [];
+        });
+
+        // ── "How each account is doing": four score cards (left) + 2 KPI tiles (right) ──
+        var steps = (LIVE.nextSteps && LIVE.nextSteps.steps) || {};
+        var scoreSpec = [
+          { key: 'james_linkedin', st: jl },
+          { key: 'mag_linkedin',   st: ml },
+          { key: 'mag_facebook',   st: fb },
+          { key: 'mag_instagram',  st: ig }
+        ];
+        var scoreCardsHtml = scoreSpec.map(function (sc) {
+          return accountScoreCard(sc.key, sc.st, seriesByKey[sc.key], steps[sc.key]);
+        }).join('');
+
+        var kpiColHtml = '<div class="sp-kpi-col">' +
           enquiriesTile(
             ['linkedin', 'facebook', 'instagram'],
             'People who reached us through social media — LinkedIn, Facebook or Instagram — and then enquired, counted in the financial year they first came in. It\'s a traceable minimum: only enquiries we could link back to a social post are counted, so the real social influence is usually higher.'
@@ -1595,6 +1812,12 @@
             'Video production log (pending setup)'
           ) +
         '</div>';
+
+        var scoreLayoutHtml =
+          '<div class="sp-score-layout">' +
+            '<div class="sp-score-grid">' + scoreCardsHtml + '</div>' +
+            kpiColHtml +
+          '</div>';
 
         // By account table
         var rowsHtml = accounts.map(function (a) {
@@ -1618,9 +1841,6 @@
           '<td>' + (overallEngRate == null ? PENDING_CHIP : fmtPct(overallEngRate, 1)) + '</td>' +
         '</tr>';
 
-        var allSnaps = (aud && aud.snaps) || [];
-        var platMonthlySeries = monthlyFollowersByPlatform();
-
         var allTopPosts = (isLiveWindowFy() ? LIVE.topPosts : []).slice();
         if (isLiveWindowFy() && LIVE.fbTopPosts && LIVE.fbTopPosts.length) allTopPosts = allTopPosts.concat(LIVE.fbTopPosts);
         var jlLi = liDataForFy('james_linkedin');
@@ -1634,8 +1854,12 @@
         if (mlLi && mlLi.topPosts && mlLi.topPosts.length) topSources.push('MAG LinkedIn');
 
         root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>all accounts</strong> — only the metrics every account shares. Pick an account for its full, platform-specific set.</p>' +
-          kpisHtml +
+          '<p class="sp-context-line">Showing <strong>all accounts</strong> — how each is doing against its goal, plus the metrics every account shares. Pick an account for its full, platform-specific set.</p>' +
+          scoreLayoutHtml +
+
+          // new_graph — Followers per month, by platform (4 lines, acc_list colours, 500 y-gap)
+          followersByPlatformCard('Followers per month, by platform', 'allPlatFollowersChart', platMonthlySeries) +
+
           '<div class="sp-grid">' +
             '<div class="sp-card wide">' +
               '<div class="sp-card-head">' +
@@ -1646,10 +1870,6 @@
                 '<tbody>' + rowsHtml + '</tbody>' +
               '</table></div>' +
             '</div>' +
-
-            followersOverTimeCard('Followers over time', 'allFollowersChart', allSnaps, 'all accounts') +
-
-            followersByPlatformCard('Followers per month, by platform', 'allPlatFollowersChart', platMonthlySeries) +
 
             '<div class="sp-card">' +
               '<div class="sp-card-head">' +
@@ -1676,7 +1896,6 @@
           tr.addEventListener('click', function () { setPlatform(tr.getAttribute('data-jump')); });
         });
 
-        drawFollowersLine('allFollowersChart', allSnaps);
         drawFollowersByPlatformMonthly('allPlatFollowersChart', platMonthlySeries);
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
@@ -2892,6 +3111,7 @@
           LIVE.fbTopPosts = (res && res.fbPosts) || [];
         });
         safeFetch('/api/marketing/linkedin-analytics', function (res) { LIVE.linkedin = (res && res.byPlatform) || {}; });
+        safeFetch('/api/marketing/social-next-steps', function (res) { LIVE.nextSteps = res; });
       }
 
       // ── Bootstrap ───────────────────────────────────────────────────────────

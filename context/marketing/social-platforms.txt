@@ -85,3 +85,64 @@
   only, no unfollows metric) and **LinkedIn has no historical follower API** — a `.sp-why-note` caption under the
   chart now explains exactly this. Facebook ONLY is reconstructable. Inline script only (no app.js bump); needs a
   manual redeploy.
+  **DAILY FB+IG follower sync (2026-12-09).** The Meta Graph data is otherwise fetched LIVE at page-view only
+  (self-refreshing caches, no cron) — so we added a true scheduled daily snapshot of ABSOLUTE follower counts.
+  New upsert-only table **`public.meta_follower_daily`** (`platform` 'facebook'|'instagram', `snapshot_date`,
+  `followers`, `source`, `captured_at`; PK `(platform, snapshot_date)`, RLS on). Filled by edge fn
+  **`meta-followers-sync`** (`verify_jwt=false`): FB = `GET /{pageId}?fields=followers_count,fan_count`,
+  IG = `GET /{pageId}?fields=instagram_business_account{followers_count}` — ONE Graph call each, same
+  `META_PAGE_TOKEN` (added as a **Supabase edge secret**, separate from the Cloud Run secret) + `META_PAGE_ID`
+  (defaults to the MAG Page). Each platform upserts independently (one failing still writes the other); both
+  failing throws + emails via GMAIL_*. Supports `?sync=1` (await) / `?dry=1` / background default like the other
+  syncs. **pg_cron jobid 57 `meta-followers-sync-daily` `20 22 * * *`** (daily, no Authorization header, matches
+  apify job 30). Seeded 2026-12-09 (FB 1438, IG 1900). **Supabase-only — NOT wired to the frontend yet** (no route,
+  no chart change, no app.js bump, no dashboard redeploy needed). This table is deliberately NOT
+  `social_platform_stats` (would clobber the weekly Apify engagement rows on the same platform_key/date).
+  **DAILY LinkedIn follower sync (2026-12-09).** Same pattern, for the two LinkedIn accounts. New upsert-only table
+  **`public.linkedin_follower_daily`** (`account_key` 'mag_linkedin'|'james_linkedin', `account_name`, `profile_url`,
+  `snapshot_date`, `followers`, `source`, `captured_at`; PK `(account_key, snapshot_date)`, RLS on). Filled by edge fn
+  **`linkedin-followers-sync`** (`verify_jwt=false`): scrapes ONLY the two harvestapi FOLLOWER actors
+  (`harvestapi/linkedin-company` `{companies:[url]}` → company; `harvestapi/linkedin-profile-scraper` `{queries:[url]}`
+  → personal), parses `followerCount`, ~2 Apify runs/day — reuses the **existing `APIFY_API_TOKEN` Supabase secret**
+  (no new secret). Each account upserts independently; both-fail throws + GMAIL_* email. `?sync=1`/`?dry=1`/background.
+  **pg_cron jobid 58 `linkedin-followers-sync-daily` `40 20 * * *`** (daily). Seeded 2026-12-09 (company 459,
+  personal 6943). **Why a separate lean job (not bumping apify-platforms-sync to daily):** that weekly job scrapes
+  ALL platforms + posts (~7 actor runs) and its `reload_social_platform_stats` RPC overwrites engagement cols on
+  conflict, and `social-audience.js` sums followers per snapshot_date expecting EVERY date to carry all 4 accounts —
+  so LinkedIn-only daily rows in `social_platform_stats` would break the Total-audience card. **Supabase-only — NOT
+  wired to the frontend** (LinkedIn chart/cards still read the weekly `social_platform_stats`; no redeploy). FB/IG
+  daily followers come from `meta_follower_daily` (above); LinkedIn daily from this table.
+  **All-accounts view REDESIGN + per-account AI "next step" (2026-12-09).** The "All accounts" tab
+  (`renderAllAccounts`) was restructured around a "How each account is doing" section: a two-column
+  **`.sp-score-layout`** (`minmax(0,3fr) / minmax(220px,1fr)`) with **four per-account score cards** on the
+  left (`.sp-score-grid`, 2×2) and the **two surviving KPI tiles — "Enquiries traced to social" + "Video
+  hours" — stacked** in a `.sp-kpi-col` on the right. REMOVED from this view: the four other KPI tiles
+  (Followers, Posts delivered, Engagements, Engagement rate) and the "Followers over time" chart
+  (`allFollowersChart` + its `drawFollowersLine` call — both helpers KEPT, still used by the four per-platform
+  views). KEPT below: the "By account" table, "Video hours vs engagement" (pending) and "Top posts".
+  **new_graph** = the existing "Followers per month, by platform" card (`followersByPlatformCard` /
+  `drawFollowersByPlatformMonthly`, canvas `allPlatFollowersChart`) relocated to directly BELOW the score
+  section; its y-axis now steps every **500 followers** (`ticks.stepSize=500, maxTicksLimit=40`).
+  **Account score card** (`accountScoreCard(key, stats, seriesPoints, nextStepText)` + `meterHtml` +
+  `monthDiff`): mirrors `four_graphs.png` MINUS the per-card line graph — a highlighted AI next-step box on
+  top, the follower figure, a since-FY-start delta (`▲ +N (+x%) since <month> · on pace/below pace/flat`),
+  then "Growth per month" and "Engagement rate" each as a benchmark-marked meter (`.sp-meter` fill + a
+  `.mt-mark` tick at the benchmark). Figures compute LIVE (followers/engRate from `accountStats`; net +
+  growth-per-month from `monthlyFollowersByPlatform()`'s per-account points, mapped `seriesByKey` by
+  ALL_PLAT_META index); the **status pills (FIX REACH/GROW/HOLD/TEST) and benchmark targets (1%/mo growth;
+  3% eng LinkedIn, 2% eng FB+IG) are fixed constants** in `ACCT_SCORE_META`. **acc_list colours** are now the
+  single source: new const `ACC_COLORS` (JC's LinkedIn `#7c5cff` purple, MAG LinkedIn `#17a673` green,
+  Facebook `#f0a63b` yellow/amber, Instagram `#ec4899` pink) drives `ALL_PLAT_META` (new_graph lines), the
+  score-card accents (`--acct`), AND the per-platform toggle `.active` backgrounds (new
+  `#platformSeg button[data-platform="…"].active` CSS rules; the "All accounts" button keeps the default
+  accent gradient). **AI next-steps backend:** new `server/socialNextSteps.js` → `GET /api/marketing/
+  social-next-steps` (`LIVE.nextSteps`), a READ-ONLY per-account "next step" generator mirroring
+  `educationInsight.js`: ONE call produces all four steps, **OpenAI primary (`config.openai`,
+  gpt-4o-mini, `response_format:json_object`) → Google Gemini fallback (`config.gemini`, responseSchema)**.
+  Daily-gated + cached in **`public.social_ai_insight_cache`** (upsert-only, RLS on, one row
+  `cache_key='social-next-steps'`, `insight` jsonb keyed by account_key; mirrors `educ_ai_insight_cache`);
+  regenerated only when the row is missing/older than 24h, so tokens are spent at most once/day. The route
+  rides a 30-min in-process `cached()` on top; `?force=1` bypasses the 24h gate. **Server-side daily gate,
+  NOT an edge-fn/cron** — reuses the dashboard's existing OPENAI_API_KEY/GEMINI_API_KEY Cloud Run secrets
+  (no new Supabase edge secret needed). Inline script only (no app.js bump). **Needs a manual Cloud Run
+  redeploy** for the new route + page.

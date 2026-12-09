@@ -1,0 +1,120 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-09
+Session: Investigated whether social_platforms.html's Meta Graph data has a
+scheduled sync (it did not), then built TWO new daily follower-snapshot syncs:
+FB+IG (Meta Graph -> public.meta_follower_daily) and LinkedIn company+personal
+(Apify -> public.linkedin_follower_daily). Supabase-only; no dashboard code
+change, no Cloud Run redeploy needed. No git.
+================================================================================
+
+NOTE ON REDACTIONS: one tool result (a SELECT on cron.job) echoed the full
+command text of pre-existing pg_cron jobs, which embed Supabase service-role /
+anon JWTs, an sb_secret_ key and a renew-gmail-watch URL token. None of those
+values are reproduced here — they are omitted entirely ([REDACTED_BEARER_TOKENS]).
+Separately, META_PAGE_TOKEN was entered by the user directly in the Supabase
+dashboard via the secret prompt and never passed through the chat.
+
+--------------------------------------------------------------------------------
+USER:
+/q re social_platforms.html: do we have a scheduled sync for all data we are
+getting from meta graph api and displaying?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. Read context/marketing/social-platforms.txt, grepped the
+server for meta-* modules, read meta-fb-followers.js, and listed the Supabase
+edge functions. Answer: NO scheduled sync exists for Meta Graph data. Everything
+on the page is fetched LIVE server-side at request time (meta-fb-insights.js,
+meta-ig-demographics.js, meta-top-posts.js, etc.) or lives in caches that the
+dashboard server itself lazily self-refreshes on cache-miss (meta_ig_monthly,
+meta_fb_monthly via refreshRecentMonths/backfillOlderMonths; meta_ig_by_type via a
+>20h staleness gate). No pg_cron job, no meta-* edge function. The only scheduled
+social sync is apify-platforms-sync (weekly) feeding LinkedIn + weekly snapshots in
+social_platform_stats — that is Apify, not Meta Graph. Implication: nothing
+refreshes if nobody opens the tab; live cards depend on META_PAGE_TOKEN staying
+valid.
+
+--------------------------------------------------------------------------------
+USER:
+create daily sync for both fb and ig followers only for now
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the Graph call patterns in meta-fb-followers.js / meta-fb-insights.js, the
+config (META_PAGE_TOKEN, META_PAGE_ID=1421118044806726), the schemas/RLS of the
+existing meta tables, the apify-platforms-sync edge fn (to mirror its structure)
+and the pg_cron job list. Built:
+  1. Migration create_meta_follower_daily -> public.meta_follower_daily
+     (platform 'facebook'|'instagram', snapshot_date, followers, source,
+     captured_at; PK (platform, snapshot_date); RLS on; upsert-only).
+  2. Edge fn meta-followers-sync deployed verify_jwt=false: FB =
+     GET /{pageId}?fields=followers_count,fan_count; IG =
+     GET /{pageId}?fields=instagram_business_account{followers_count}. Each
+     platform upserts independently; both-fail throws + Gmail alert; supports
+     ?sync=1 / ?dry=1 / background.
+  3. META_PAGE_TOKEN added as a Supabase edge secret (first confirmation timed
+     out after 2 min; re-issued; user entered the value in the dashboard).
+  4. pg_cron jobid 57 meta-followers-sync-daily, '20 22 * * *', no auth header.
+Verified by triggering one run: FB 1438, IG 1900 written for 2026-12-09; cron
+active. Chose a dedicated table (not social_platform_stats) so it cannot clobber
+the weekly Apify engagement rows. Updated context/marketing/social-platforms.txt
+and memory (meta-followers-daily-sync.md + MEMORY.md index). Flagged: not wired to
+the frontend; depends on token validity; offered to check GMAIL_* edge secrets.
+
+--------------------------------------------------------------------------------
+USER:
+/q do we have sync for linkedin followers for both company and personal linkedin?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Queried social_platform_stats (network='linkedin'): YES, both are synced WEEKLY
+by apify-platforms-sync (pg_cron jobid 30, '0 20 * * 0', Sundays 20:00 UTC) —
+mag_linkedin (company page, harvestapi/linkedin-company, 460 followers at
+2026-12-06) and james_linkedin (personal profile, harvestapi/linkedin-profile-
+scraper, 6,939 at 2026-12-06). Snapshots on Nov 6/8/22/29 and Dec 6 prove it is
+running. Contrasted with the new daily FB/IG job; LinkedIn has no official
+follower API so it relies on Apify scraping and cannot be backfilled.
+
+--------------------------------------------------------------------------------
+USER:
+change it to daily pls
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read reload_social_platform_stats (its ON CONFLICT overwrites engagement columns)
+and every reader of social_platform_stats (social-audience.js sums followers per
+snapshot_date and assumes every date carries all 4 accounts). Concluded that
+LinkedIn-only daily rows in that table would break the Total-audience card and null
+engagement, and that simply bumping the weekly job to daily would run ~7 Apify
+actors/day. Asked the user (AskUserQuestion); the user chose "Lean daily
+LinkedIn-only job". Built:
+  1. Migration create_linkedin_follower_daily -> public.linkedin_follower_daily
+     (account_key 'mag_linkedin'|'james_linkedin', account_name, profile_url,
+     snapshot_date, followers, source, captured_at; PK (account_key,
+     snapshot_date); RLS on; upsert-only).
+  2. Edge fn linkedin-followers-sync deployed verify_jwt=false: scrapes ONLY the
+     two harvestapi follower actors (~2 Apify runs/day), reuses the existing
+     APIFY_API_TOKEN secret, per-account independent upsert, Gmail alert on total
+     failure, ?sync=1/?dry=1.
+  3. pg_cron jobid 58 linkedin-followers-sync-daily, '40 20 * * *'.
+Verified by one run: company 459, personal 6,943 written for 2026-12-09; cron
+active. The weekly apify-platforms-sync (jobid 30) is unchanged and still feeds the
+dashboard's engagement + chart data. Updated context/marketing/social-platforms.txt
+and the memory file/index. Noted the new tables are not yet wired to the frontend
+(would need a later wiring step + manual Cloud Run redeploy) and offered to do it.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history (0912261353_chat_history.txt) and updated as_built.txt
+(new tables, edge functions, cron jobs). CLAUDE.md left alone — no always-apply
+rule or new Context-map topic changed (detail lives in the social-platforms
+context file, already updated). .gitignore already covers env/secret/token
+patterns; left alone. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

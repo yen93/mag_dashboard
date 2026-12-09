@@ -1,0 +1,27 @@
+## main_task: update social_platforms.html > Platform: All accounts
+1. remove div_list
+2. create new_graph. place it below kpi cards section
+3. update toggle colors for the platforms. should be consistent with acc_list
+4. update "Followers per month, by platform" graph so there's 500 gap for each line in the y axis scale
+5. 2 remaining kpi cards should be vertically arranged/stacked on top of each other. place them on the right side.
+6. on the left side of the kpi cards, create and add four_graphs
+
+**four_graphs:**
+1. "C:\Users\Cloverly\Downloads\four_graphs.png"
+2. copy everything except for the line graphs for each. so just the followers figures, delta notes, horizontal bar graphs to be included.
+3. use our AI api tokens to generate the next step insights for each. and kindly highlight this so it pops and is the first thing that they see. use openAI as primary and gemini as fallback. create scheduled daily sync and caching so we only use the tokens once a day for this. 
+
+**new_graph:**
+1. y axis: followers, 
+2. x axis: months
+3. plot: 4 lines for the acc_list
+
+**acc_list:**
+1. JC's LinkedIn: purple
+2. MAG LinkedIn: green
+3. Facebook: yellow
+4. Instagram: pink
+
+**div_list:**
+1. "Followers over time" graph
+2. all cards except last 2

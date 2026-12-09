@@ -1,0 +1,60 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-09
+Session: Iterative updates to public/website_search.html (Marketing > Website & Search) driven by prompt files updates_3 .. updates_6
+================================================================================
+
+(Part of this session was context-compacted; earlier turns are summarised from the carried-over summary.)
+
+--------------------------------------------------------------------------------
+USER:
+Prompt updates_3: add an enquiries-per-month line to the "GA4 Website Traffic & AI Tool Visits" graph, add a bottom table of all enquiries, and make the Enquiries KPI card jump to it. Follow-ups: the table must list individual enquiries (name, email, other info), not a by-month aggregate; it must use the shared sortable/filterable table per DESIGN_GUIDE.md. Also asked (/q) which DB table feeds "All enquiries", and ran /cm for a commit line.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Built the enquiries line and per-enquiry table, then rebuilt it on renderSortableTable() (DESIGN_GUIDE section 7). Answered the /q question (ga4_ac_contact_source left-joined to activecampaign_contacts). Composed commit lines on request.
+
+--------------------------------------------------------------------------------
+USER:
+Prompts all_enq and updates_4: source the table only from the search/paid-attributed enq_query, add then remove Source/Medium columns, apply an exclude-test/internal filter, fix the double scroll (30 rows/page + next), merge the two right y-axes into one gray axis with a faded AI line, and make related KPI cards reflect the table. When asked, chose "Match the table".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added shared ENQ_WHERE / ENQ_EXCLUDE SQL constants in server/metrics/marketing-website-search.js so cards, chart line, deltas and table all use one definition (107 enquiries all-years; FY22 10 / FY23 8 / FY24 17 / FY25 34 / FY26 22 / FY27 16, 0 test/internal rows). Frontend: single shared gray right axis, faded AI line, 30-row pagination, horizontal-only scroll. Syntax-checked server and page.
+
+--------------------------------------------------------------------------------
+USER:
+Prompt updates_5: apply graph changes; add a "Google Ads (AC)" column to All enquiries; investigate why the Enquiries card shows a higher delta for FY27 vs last FY when it is 16 vs 22; graph: hover shows first 4 items + click modal for all details, rename "last-yr monthly avg" to Benchmark, and make the "AI sources breakdown" toggle show the monthly graph on the left instead of the redundant horizontal bar.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Delta investigation: not a bug. The delta is period-aligned: FY27-to-date (Jul-Dec 2026) = 16 vs the same months of FY26 = 9, i.e. about +78% "vs same period last year"; 22 is the full FY26 including months FY27 has not reached. Implemented: googleAdsAcField through SQL, payload and a pill column (a SELECT showed Yes 97 / No 5 / blank 5); Benchmark label rename; sources mode now shares the monthly chart branch; click-to-open detail modal (openTrafficModal, DESIGN_GUIDE section 10 pattern, close on x/backdrop/Esc). Syntax checks passed; context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+Add a delta button where we can view the figures being compared for the same periods in the 2 date ranges.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added a "Delta Compare" pill button (#wsCmpBtn) beside the compare-range label. It opens a modal (shared openWsModal shell) with This period vs Comparison vs Change for Enquiries, Paid-search, Website sessions, AI visits, Google rating and Phone enquiries, via kpiComparePair() which mirrors kpiDelta's windowing so the two cannot drift. Button is disabled when nothing is comparable (all-years, or custom range comparison not loaded); under a custom range only dated metrics show. Syntax check passed; context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+Prompt updates_6: the traffic graph hover should only show hover_list (enquiries, benchmark, visits from AI tools, website sessions); everything else goes in the modal.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Replaced the tooltip afterBody/footer with a per-dataset label callback (the four plotted series) plus a "Click for all details" footer in both monthly and FY modes; AI share, sessions-to-enquiries and AI-source lines now appear only in the modal. Deleted the dead trafficExtraLines/trafficMoreFooter helpers. Syntax check passed; context file updated.
+
+Reminder: all changes this session are server + frontend and need a MANUAL Cloud Run redeploy (Claude never deploys). Nothing was committed or pushed by Claude.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt, left CLAUDE.md and .gitignore alone (see report).
+
+================================================================================
+END OF EXPORT
+================================================================================

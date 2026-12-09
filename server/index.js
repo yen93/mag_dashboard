@@ -46,6 +46,7 @@ import { getLinkedInAnalytics, saveLinkedInImport } from './metrics/linkedin-ana
 import { getEdmReport } from './metrics/edm-report.js';
 import { getContentMetrics } from './metrics/content-metrics.js';
 import { getMarketingInsight } from './marketingInsight.js';
+import { getSocialNextSteps } from './socialNextSteps.js';
 import { getMarketingChannelSummary } from './metrics/marketing-channel-summary.js';
 import { getMarketingChannelResults } from './metrics/marketing-channel-results.js';
 import { getMarketingChannelItems } from './metrics/marketing-channel-items.js';
@@ -790,6 +791,22 @@ marketing.get('/meta-fb-followers', async (_req, res) => {
   } catch (err) {
     console.error('[marketing:meta-fb-followers]', err);
     res.status(502).json({ error: 'Failed to load Facebook follower reconstruction.', detail: err.message });
+  }
+});
+// All-accounts per-account AI "next step" insights (highlighted at the top of each account
+// score card on social_platforms.html). OpenAI primary → Gemini fallback, regenerated at most
+// once/day and persisted in public.social_ai_insight_cache; a short in-process cache rides on
+// top. ?force=1 bypasses the 24h gate. See server/socialNextSteps.js.
+marketing.get('/social-next-steps', async (req, res) => {
+  try {
+    const force = req.query && (req.query.force === '1' || req.query.force === 'true');
+    const payload = force
+      ? await getSocialNextSteps({ force: true })
+      : await cached('marketing:social-next-steps', getSocialNextSteps, 30 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[marketing:social-next-steps]', err);
+    res.status(502).json({ error: 'Could not load social next-steps right now.', detail: err.message });
   }
 });
 // Instagram follower demographics — a lifetime snapshot (age×gender + top cities) of the current
