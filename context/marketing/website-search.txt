@@ -80,3 +80,32 @@
   previous FY total sessions / 12 (last-yr monthly avg, relative to the last month shown, via
   `monthlySessionsBenchmark`); in **FY** view = total sessions / number of FYs in view with
   sessions>0 (via `fySessionsBenchmark`). No `app.js` change -> needs a **Cloud Run redeploy**.
+
+  **Enquiries line on the traffic graph + "All enquiries by month" table (2026-12-09c, frontend-only):**
+  (1) The **"GA4 Website Traffic & AI Tool Visits"** graph gained a **third series, "Enquiries"**
+  (green line, `enqLineColor` = `#0f9d6b` / dark `#34d399`), on its **own right-hand axis `yEnq`**
+  (separate from `yAi` so the small enquiry counts aren't squashed by AI visits). In **Monthly**
+  mode the per-month values come from `enqForMonth(m.month)` over `WS.enqByMonth`; in **FY** mode
+  from `metricForFy(r.fyKey,'total')` (FY points use the same `ptRadii` spotlight as the AI line).
+  Both the monthly and FY chart options now declare the `yEnq` scale. (2) New card at the bottom
+  of the page: **`#wsEnquiriesTableCard` "All enquiries"** -- a **PER-ENQUIRY DETAIL** table (NOT a
+  by-month rollup): one row per AC-matched enquiry showing **Name · Email (mailto) · Phone (tel) ·
+  Company · Channel · Campaign · Date**, newest-first, honouring the `#fySeg` FY toggle and any
+  custom date range. Source = a NEW server field **`enquiries`** on `/api/marketing/website-search`
+  (`ENQUIRY_LIST_SQL` in `marketing-website-search.js`): the SAME `ga4_ac_contact_source cs JOIN
+  activecampaign_contacts c` + `cs.fy IS NOT NULL` as `MATCHED_SQL`, so the row count RECONCILES
+  with the Enquiries card exactly (221 rows as of 2026-12-09; all distinct contacts, all fy+cdate
+  non-null). Each row carries firstName/lastName, email, phone, company (`orgname`||`organization`),
+  channel/source/medium/campaign, confidence, fy, fyEnd, date(`to_char(cdate,'YYYY-MM-DD')`). The
+  whole list ships in the payload (small) and is filtered CLIENT-SIDE: by `fyEnd` (FY toggle) or by
+  `date` string within a custom range (`enquiriesForView()`); server does NOT range-filter it.
+  Dedicated table style `.ws-enq-table` (left-aligned, sticky head, `.ws-enq-wrap` max-height 580
+  scroll); `enqName()` falls back to the email local part; `confidence` shown as a `.ws-enq-conf`
+  pill. Rendered by **`renderEnqTable()`** (wired into `renderAll`); header count caption
+  `#wsEnqTableCount`. The old by-month helpers were REPLACED. (3) The **"Enquiries" KPI card** is a
+  clickable anchor (`.ws-kpi.ws-kpi-jump`, href `#wsEnquiriesTableCard`, ↓ chevron instead of ↗)
+  that scrolls to the table (`scroll-margin-top:140px` clears the sticky bars; a `:target` flash
+  highlights the card on arrival), via a new `jump` prop on the card model + a `c.jump` branch in
+  `cardHtml`. **PII note:** the table lists MAG's own CRM contacts (names/emails/phones) -- fine on
+  this JWT-gated internal page (the `restricted` partner role is already 403'd off this route). No
+  `app.js` change; server (new `enquiries` field) + frontend -> needs a **Cloud Run redeploy**.

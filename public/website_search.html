@@ -114,6 +114,16 @@
       color: var(--text-muted);
       margin-left: auto;
     }
+    /* Enquiries card jumps DOWN to the all-enquiries table (not an external link),
+       so it gets a downward chevron instead of the ↗. */
+    a.ws-kpi.ws-kpi-jump .label::after { content: '↓'; }
+    /* Brief highlight when the enquiries table is scrolled to via the card. */
+    #wsEnquiriesTableCard { scroll-margin-top: 140px; }
+    @keyframes wsTargetFlash {
+      0%   { box-shadow: 0 0 0 3px color-mix(in srgb, var(--mkt-accent) 55%, transparent), var(--mkt-shadow-lift); }
+      100% { box-shadow: var(--mkt-shadow); }
+    }
+    #wsEnquiriesTableCard:target { animation: wsTargetFlash 1.8s ease; }
     /* The hover-lift transform makes each KPI its own stacking context; without a z-index
        lift its upward ⓘ tooltip would be clipped behind the sticky controls bar (z-index:9)
        when the tile sits near the top of the scroll (DESIGN_GUIDE §4 / §6 gotcha). */
@@ -598,6 +608,63 @@
       border-radius: 999px;
       background: linear-gradient(90deg, var(--mkt-accent), var(--mkt-accent-2));
     }
+
+    /* ============================================================
+       All enquiries — per-enquiry detail table (name / email / …)
+       ============================================================ */
+    .ws-enq-wrap {
+      max-block-size: 580px;
+      overflow: auto;
+    }
+    table.ws-enq-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13.5px;
+      min-width: 880px;
+    }
+    table.ws-enq-table th,
+    table.ws-enq-table td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    table.ws-enq-table thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+      border-bottom: 2px solid var(--border);
+    }
+    table.ws-enq-table tbody tr:hover td {
+      background: color-mix(in srgb, var(--mkt-accent) 6%, var(--surface));
+    }
+    table.ws-enq-table td.ws-enq-name { font-weight: 600; color: var(--text); }
+    table.ws-enq-table a { color: var(--mkt-accent); text-decoration: none; }
+    table.ws-enq-table a:hover { text-decoration: underline; }
+    .ws-enq-dim { color: var(--text-muted); }
+    .ws-enq-date { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+    .ws-enq-conf {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      vertical-align: middle;
+    }
   </style>
 </head>
 <body>
@@ -711,6 +778,35 @@
           </div>
         </section>
       </div>
+
+      <!-- Row 4: All enquiries (who they are) — the "Enquiries" KPI card jumps here. -->
+      <div class="ws-snapshots-grid">
+        <section class="card ws-section-card" id="wsEnquiriesTableCard">
+          <div class="ws-card-head">
+            <h3 id="wsEnqTableHeading">All enquiries</h3>
+            <span class="head-info" id="wsEnqTableInfo"></span>
+            <div class="spacer" style="flex:1"></div>
+            <span class="ws-sel-pill" id="wsEnqTableFyNote"></span>
+            <span class="ws-card-sub" id="wsEnqTableCount"></span>
+          </div>
+          <div class="ws-table-wrap ws-enq-wrap">
+            <table class="ws-enq-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Company</th>
+                  <th>Channel</th>
+                  <th>Campaign</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="wsEnqTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -812,7 +908,8 @@
         desc: 'Total website visits this period.',
         source: 'GA4 website analytics' },
       { label: 'Enquiries', kind: 'live', key: 'total', metric: 'total',
-        desc: 'Website/ad leads that matched a saved contact in ActiveCampaign (one match = one enquiry).',
+        jump: 'wsEnquiriesTableCard',
+        desc: 'Website/ad leads that matched a saved contact in ActiveCampaign (one match = one enquiry). Click to see them all by month.',
         source: 'Website/Ads leads matched to ActiveCampaign' },
       { label: 'Paid-search enquiries', kind: 'live', key: 'cpc', metric: 'cpc',
         desc: 'Enquiries that came from a paid Google or Bing ad.',
@@ -979,6 +1076,34 @@
         if (WS.enqByMonth[i].month === month) return Number(WS.enqByMonth[i].total) || 0;
       }
       return null;
+    }
+
+    // The per-enquiry detail rows (WS.enquiries) for the current view — the selected FY
+    // ('all' → every enquiry) or, under a custom date range, those whose cdate falls in it.
+    // Server already orders them newest-first; the fyEnd filter mirrors the Enquiries card.
+    function enquiriesForView() {
+      if (!WS || WS === true || !Array.isArray(WS.enquiries)) return [];
+      var rows = WS.enquiries;
+      if (CUSTOM) {
+        var r = getDateRange();
+        var from = r.from || null, to = r.to || null;
+        return rows.filter(function (e) {
+          if (!e.date) return false;
+          return (!from || e.date >= from) && (!to || e.date <= to);
+        });
+      }
+      var fyKey = selFyKey();
+      if (fyKey === 'all') return rows.slice();
+      var fe = fyEndOfKey(fyKey);
+      return rows.filter(function (e) { return e.fyEnd === fe; });
+    }
+
+    // "First Last" (or the email's local part, else '—') for an enquiry row.
+    function enqName(e) {
+      var nm = [e.firstName, e.lastName].filter(Boolean).join(' ').trim();
+      if (nm) return nm;
+      if (e.email && e.email.indexOf('@') > 0) return e.email.split('@')[0];
+      return '';
     }
 
     // Live per-month traffic rows whose month ('YYYY-MM') falls within a custom day range
@@ -1417,6 +1542,11 @@
         return '<a class="ws-kpi" href="https://maps.app.goo.gl/AZGraX6CuvnHASHq7" target="_blank" rel="noopener" ' +
           'title="View our Google reviews on Google Maps">' + head + body + delta + '</a>';
       }
+      // The Enquiries card jumps down to the "All enquiries by month" table.
+      if (c.jump) {
+        return '<a class="ws-kpi ws-kpi-jump" href="#' + esc(c.jump) + '" ' +
+          'title="View all enquiries by month">' + head + body + delta + '</a>';
+      }
       return '<article class="ws-kpi">' + head + body + delta + '</article>';
     }
 
@@ -1508,6 +1638,8 @@
       var dimmedBarBg = isDark ? 'rgba(91, 133, 255, 0.24)' : 'rgba(59, 110, 240, 0.22)';
       var aiLineColor = isDark ? '#f5b95f' : '#e08b1a';
       var aiPointIdle = isDark ? 'rgba(245, 185, 95, 0.35)' : 'rgba(224, 139, 26, 0.35)';
+      var enqLineColor = isDark ? '#34d399' : '#0f9d6b';
+      var enqPointIdle = isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(15, 157, 107, 0.35)';
 
       if (mode === 'sources') {
         var srcLabels = sourcesList.length ? sourcesList.map(function (s) { return s.source; }) : ['No AI visits in ' + sel.fy];
@@ -1603,6 +1735,22 @@
             tension: 0.28,
             yAxisID: 'yAi',
             order: 1
+          },
+          {
+            type: 'line',
+            label: 'Enquiries',
+            data: months.map(function (m) { var e = enqForMonth(m.month); return e == null ? 0 : e; }),
+            borderColor: enqLineColor,
+            backgroundColor: enqLineColor,
+            pointBackgroundColor: enqLineColor,
+            pointBorderColor: isDark ? '#141b2d' : '#ffffff',
+            pointBorderWidth: 1.5,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            borderWidth: 2.5,
+            tension: 0.28,
+            yAxisID: 'yEnq',
+            order: 0
           }
         ];
         if (mBench) mDatasets.push(benchmarkDataset(mLabels, mBench, benchColor));
@@ -1632,6 +1780,12 @@
                 grid: { drawOnChartArea: false },
                 ticks: { color: aiLineColor, font: { size: 11 }, precision: 0 },
                 title: { display: true, text: 'Visits from AI tools', color: aiLineColor, font: { size: 11, weight: '600' } }
+              },
+              yEnq: {
+                type: 'linear', position: 'right', beginAtZero: true,
+                grid: { drawOnChartArea: false },
+                ticks: { color: enqLineColor, font: { size: 11 }, precision: 0 },
+                title: { display: true, text: 'Enquiries', color: enqLineColor, font: { size: 11, weight: '600' } }
               }
             },
             plugins: {
@@ -1713,6 +1867,24 @@
           tension: 0.28,
           yAxisID: 'yAi',
           order: 1
+        },
+        {
+          type: 'line',
+          label: 'Enquiries',
+          data: rows.map(function (r) { var e = metricForFy(r.fyKey, 'total'); return e == null ? 0 : e; }),
+          borderColor: enqLineColor,
+          backgroundColor: enqLineColor,
+          pointBackgroundColor: rows.map(function (r) {
+            return (activeKey === 'all' || r.fyKey === activeKey) ? enqLineColor : enqPointIdle;
+          }),
+          pointBorderColor: isDark ? '#141b2d' : '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius: ptRadii,
+          pointHoverRadius: 8,
+          borderWidth: 2.5,
+          tension: 0.28,
+          yAxisID: 'yEnq',
+          order: 0
         }
       ];
       if (fyBench) fyDatasets.push(benchmarkDataset(fyLabels, fyBench, fyBenchColor));
@@ -1780,6 +1952,23 @@
                 display: true,
                 text: 'Visits from AI tools',
                 color: aiLineColor,
+                font: { size: 11, weight: '600' }
+              }
+            },
+            yEnq: {
+              type: 'linear',
+              position: 'right',
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              ticks: {
+                color: enqLineColor,
+                font: { size: 11 },
+                precision: 0
+              },
+              title: {
+                display: true,
+                text: 'Enquiries',
+                color: enqLineColor,
                 font: { size: 11, weight: '600' }
               }
             }
@@ -2090,12 +2279,82 @@
       tbody.innerHTML = html;
     }
 
+    /* ============================================================
+       All enquiries — per-enquiry detail (who they are). The "Enquiries"
+       KPI card jumps here. One row per AC-matched enquiry from WS.enquiries
+       (newest first), honouring the #fySeg FY toggle and any custom date
+       range. Each enquiry = a website/ad lead matched to a saved
+       ActiveCampaign contact — so this list reconciles with the Enquiries
+       card count. Shows name, email, phone, company + attribution.
+       ============================================================ */
+    function renderEnqTable() {
+      var infoEl = document.getElementById('wsEnqTableInfo');
+      if (infoEl && !infoEl.querySelector('.src-info')) {
+        infoEl.innerHTML = infoTip(
+          'Each enquiry is a website/ad lead matched to a saved ActiveCampaign contact (one contact = one enquiry), ' +
+          'with their name, email, phone and company plus where the visit came from (channel / campaign). ' +
+          'The count matches the Enquiries card for the selected period.',
+          'Website/Ads leads matched to ActiveCampaign'
+        );
+      }
+
+      var fyNoteEl = document.getElementById('wsEnqTableFyNote');
+      var countEl = document.getElementById('wsEnqTableCount');
+      var tbody = document.getElementById('wsEnqTableBody');
+      if (!tbody) return;
+
+      var fyKey = selFyKey();
+      var periodName = CUSTOM ? 'Custom range' : (fyKey === 'all' ? 'All years' : fyKey.toUpperCase());
+      if (fyNoteEl) fyNoteEl.textContent = periodName;
+
+      var COLS = 7;
+      if (WS === null) { if (countEl) countEl.textContent = ''; tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">Loading…</td></tr>'; return; }
+      if (WS === false) { if (countEl) countEl.textContent = ''; tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">—</td></tr>'; return; }
+
+      var rows = enquiriesForView();
+      if (countEl) countEl.textContent = 'Showing ' + fmtNum(rows.length) + (rows.length === 1 ? ' enquiry' : ' enquiries');
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="' + COLS + '" class="muted" style="text-align:center;padding:20px">No enquiries recorded in ' + esc(periodName) + '.</td></tr>';
+        return;
+      }
+
+      var dash = '<span class="ws-enq-dim">—</span>';
+      tbody.innerHTML = rows.map(function (e) {
+        var nm = enqName(e);
+        var conf = e.confidence ? '<span class="ws-enq-conf" title="Match confidence: ' + esc(e.confidence) + '">' + esc(e.confidence) + '</span>' : '';
+        var emailCell = e.email
+          ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>'
+          : dash;
+        var phoneCell = e.phone
+          ? '<a href="tel:' + esc(e.phone.replace(/\s+/g, '')) + '">' + esc(e.phone.trim()) + '</a>'
+          : dash;
+        // Channel already reads "source / medium"; campaign + source shown in the title tooltip.
+        var chanTitle = [e.source && ('Source: ' + e.source), e.medium && ('Medium: ' + e.medium)]
+          .filter(Boolean).join(' · ');
+        var chanCell = e.channel
+          ? '<span' + (chanTitle ? ' title="' + esc(chanTitle) + '"' : '') + '>' + esc(e.channel) + '</span>'
+          : dash;
+        var campCell = e.campaign ? esc(e.campaign) : dash;
+        return '<tr>' +
+          '<td class="ws-enq-name">' + (nm ? esc(nm) : dash) + conf + '</td>' +
+          '<td>' + emailCell + '</td>' +
+          '<td>' + phoneCell + '</td>' +
+          '<td>' + (e.company ? esc(e.company) : dash) + '</td>' +
+          '<td>' + chanCell + '</td>' +
+          '<td>' + campCell + '</td>' +
+          '<td class="ws-enq-date">' + (e.date ? esc(e.date) : dash) + '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
     function renderAll() {
       renderCmpRange();   // keep the Compare date label in step with the cards
       document.getElementById('wsTopKpis').innerHTML = TOP_CARDS.map(cardHtml).join('');
       renderTrafficGraph();
       renderC2cGraph();
       renderC2cTable();
+      renderEnqTable();
     }
 
     function wireSeg(id, onChange) {

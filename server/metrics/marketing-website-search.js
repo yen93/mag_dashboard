@@ -68,6 +68,31 @@ const MATCHED_SQL = `
   GROUP BY fy, fy_end
   ORDER BY fy_end`;
 
+// Per-enquiry DETAIL list = one row per AC-matched enquiry (same join + filter as
+// MATCHED_SQL, so the list length reconciles with the per-FY / all-years counts),
+// carrying the contact's identity + attribution for the "All enquiries" table.
+// One matched contact row = one enquiry; newest first.
+const ENQUIRY_LIST_SQL = `
+  SELECT
+    cs.contact_id                                 AS "contactId",
+    NULLIF(btrim(c."firstName"), '')              AS "firstName",
+    NULLIF(btrim(c."lastName"), '')               AS "lastName",
+    COALESCE(NULLIF(btrim(c.email), ''), NULLIF(btrim(cs.email), '')) AS email,
+    NULLIF(btrim(c.phone), '')                    AS phone,
+    COALESCE(NULLIF(btrim(c.orgname), ''), NULLIF(btrim(c.organization), '')) AS company,
+    NULLIF(btrim(cs.channel), '')                 AS channel,
+    NULLIF(btrim(cs.source), '')                  AS source,
+    NULLIF(btrim(cs.medium), '')                  AS medium,
+    NULLIF(btrim(cs.campaign), '')                AS campaign,
+    cs.confidence                                 AS confidence,
+    cs.fy                                          AS fy,
+    CASE WHEN cs.fy ~ '^FY[0-9]{2}$' THEN 2000 + right(cs.fy, 2)::int END AS "fyEnd",
+    to_char(cs.cdate, 'YYYY-MM-DD')               AS "date"
+  FROM public.ga4_ac_contact_source cs
+  JOIN public.activecampaign_contacts c ON c.id::text = cs.contact_id
+  WHERE cs.fy IS NOT NULL
+  ORDER BY cs.cdate DESC NULLS LAST`;
+
 // Organic enquiries INCL. unmatched = every organic-medium website form conversion
 // (matched to an AC contact or not), per FY, from the event-level matches table.
 const ORGANIC_ALL_SQL = `
@@ -288,13 +313,14 @@ export async function getWebsiteSearch(opts = {}) {
       },
       clickToCall: { channels: C2C_CHANNELS.slice(), byMonth: [], byFy: {}, total: { total: 0, channels: {} } },
       enqByMonth: [],
+      enquiries: [],
       reviewsByMonth: [],
       trafficByMonth: [],
       meta: { status: 'pending', source: SRC, note: 'Supabase not configured.' },
     };
   }
   const n = (v) => Number(v) || 0;
-  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows] = await Promise.all([
+  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows] = await Promise.all([
     q(MATCHED_SQL),
     q(ORGANIC_ALL_SQL),
     q(TRAFFIC_SNAPSHOT_SQL).catch(() => []), // graceful fallback if migration not yet applied
@@ -303,6 +329,7 @@ export async function getWebsiteSearch(opts = {}) {
     q(MATCHED_MONTH_SQL).catch(() => []),    // monthly enquiries for the Compare-toggle windowing
     q(REVIEWS_MONTH_SQL).catch(() => []),    // monthly reviews for the Compare-toggle windowing
     q(TRAFFIC_MONTHLY_SQL).catch(() => []),  // monthly website sessions + AI visits (traffic chart "Monthly" view)
+    q(ENQUIRY_LIST_SQL).catch(() => []),     // per-enquiry detail list (the "All enquiries" table)
   ]);
   const clickToCall = buildClickToCall(clickRows);
   const trafficByMonth = trafficMonthRows.map((r) => ({
@@ -313,6 +340,23 @@ export async function getWebsiteSearch(opts = {}) {
   const enqByMonth = matchedMonth.map((r) => ({
     month: r.month, fyEnd: n(r.fyEnd),
     total: n(r.total), organic: n(r.organic), cpc: n(r.cpc),
+  }));
+  // Per-enquiry detail rows (identity + attribution) for the "All enquiries" table.
+  const enquiries = (enquiryRows || []).map((r) => ({
+    contactId: r.contactId || null,
+    firstName: r.firstName || null,
+    lastName: r.lastName || null,
+    email: r.email || null,
+    phone: r.phone || null,
+    company: r.company || null,
+    channel: r.channel || null,
+    source: r.source || null,
+    medium: r.medium || null,
+    campaign: r.campaign || null,
+    confidence: r.confidence || null,
+    fy: r.fy || null,
+    fyEnd: n(r.fyEnd),
+    date: r.date || null,
   }));
   const reviewsByMonth = reviewMonth.map((r) => ({
     month: r.month, fyEnd: n(r.fyEnd),
@@ -378,5 +422,5 @@ export async function getWebsiteSearch(opts = {}) {
 
   const range = (from || to) ? await rangeRollup(from, to) : null;
 
-  return { byFy, total, clickToCall, enqByMonth, reviewsByMonth, trafficByMonth, range, meta: { status: 'live', source: SRC, note: null } };
+  return { byFy, total, clickToCall, enqByMonth, enquiries, reviewsByMonth, trafficByMonth, range, meta: { status: 'live', source: SRC, note: null } };
 }
