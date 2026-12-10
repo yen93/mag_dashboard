@@ -48,6 +48,7 @@ import { getContentMetrics } from './metrics/content-metrics.js';
 import { getMarketingInsight } from './marketingInsight.js';
 import { getSocialNextSteps } from './socialNextSteps.js';
 import { getSocialJcInsights } from './socialJcInsights.js';
+import { getGraphInsight } from './graphInsights.js';
 import { getMarketingChannelSummary } from './metrics/marketing-channel-summary.js';
 import { getMarketingChannelResults } from './metrics/marketing-channel-results.js';
 import { getMarketingChannelItems } from './metrics/marketing-channel-items.js';
@@ -824,6 +825,24 @@ marketing.get('/social-jc-insights', async (req, res) => {
   } catch (err) {
     console.error('[marketing:social-jc-insights]', err);
     res.status(502).json({ error: "Could not load JC's LinkedIn insights right now.", detail: err.message });
+  }
+});
+
+// Generic per-graph "AI insights" line for any Marketing chart. The browser POSTs the
+// chart's { key, title, context, benchmarks?, labels?, data } (the exact series it plots,
+// already loaded from the authenticated server APIs); this returns ONE grounded one-liner,
+// OpenAI primary → Gemini fallback, regenerated at most once/day and persisted in
+// public.graph_ai_insight_cache (cache_key='graph:<key>'). ?force=1 (or body.force)
+// bypasses the 24h gate. Read-only — see server/graphInsights.js.
+marketing.post('/graph-insight', async (req, res) => {
+  try {
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const force = (req.query && (req.query.force === '1' || req.query.force === 'true')) || body.force === true;
+    const payload = await getGraphInsight(body, { force });
+    res.json(payload);
+  } catch (err) {
+    console.error('[marketing:graph-insight]', err);
+    res.status(502).json({ error: 'Could not generate a chart insight right now.', detail: err.message });
   }
 });
 // Instagram follower demographics — a lifetime snapshot (age×gender + top cities) of the current

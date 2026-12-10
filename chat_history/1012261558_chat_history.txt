@@ -1,0 +1,113 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Social Platforms (JC's LinkedIn + All accounts) rework, newsletter history, monthly LinkedIn-import reminder edge fn, daily-sync fallback
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Prompt file 101226_marketing_soc_med_tab_updates_jc_linkedin.txt — six updates to JC's LinkedIn on
+social_platforms.html: delete the "Followers over time" card; pace chart hover "target (1%): N"; fix benchmark
+hover on Impressions/Engagement graphs ("Benchmark: N"); show engagement values on bars; make KPI delta notes
+match website_search.html and add its compare button; use LinkedIn's definitions in the impression/engagement
+tooltips. Chose "Full port + Compare button" when asked.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Implemented all six in public/social_platforms.html: card deleted (with its dead drawMonthlyFollowersLine),
+pace dataset relabelled "target (1%)", benchmark label shortened to "Benchmark", a barValueLabels plugin for the
+engagement bars, uniform deltaHtmlFromPair delta notes, a new "Δ Compare" button + dialog modal
+(openSpCompareModal) and LinkedIn definitions in the tooltips. Inline-JS syntax checks passed. Produced /cm commit
+lines on request.
+
+--------------------------------------------------------------------------------
+USER:
+/q questions: why Impressions / Members reached cards showed static dates instead of delta notes; whether
+importing LinkedIn/Meta data deletes the previous import; whether per-import history would allow delta chips on
+every KPI card. Then a task to show "No year-ago data yet / No prior period data yet" on those two cards.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Answered read-only: imports merge into ONE row per platform_key (daily series merge by date, impressions
+recomputed from the merged daily rows; membersReached/totalFollowers are last-write-wins), so single-window
+numbers have no history. Changed Impressions + Members reached to deltaHtmlFromPair(value, null) which renders the
+"No year-ago / prior-period data yet" text.
+
+--------------------------------------------------------------------------------
+USER:
+/q how often to import LinkedIn data; noted a newsletter-subscribers sync already exists (Apify-era) and asked if
+it can bridge the gap; then "go".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Confirmed newsletter subscribers are a cumulative level (clean delta). Built: migration
+20261210120000 creating upsert-only public.content_social_metrics_history (seeded 929 @ 2026-12-06);
+linkedin-newsletter-sync now also upserts history; server/metrics/content-metrics.js returns a history map; the
+JC LinkedIn Newsletter card gets a delta chip via contentMetricPair(). Migration applied.
+
+--------------------------------------------------------------------------------
+USER:
+Create a monthly edge function that emails the data owner a reminder to import LinkedIn data, with step-by-step
+instructions, the date range to pick, and an explanation of syncing/no-gap; send a test to the user and the
+owner marked as a test. Also redeploy linkedin-newsletter-sync with --no-verify-jwt.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+First deploy of linkedin-newsletter-sync was refused by the security/privacy plugins because the code held the
+account email as a default. Fixed by making ALERT_EMAIL env-only; redeploy succeeded (v8, verify_jwt=false).
+Wrote and deployed edge fn linkedin-import-reminder (verify_jwt=false; recipients from secrets only), verified
+with ?dry=1 (ranges: JC 2026-11-26 -> 2026-12-10, MAG 2026-11-24 -> 2026-12-10), applied migration
+20261210130000 scheduling cron linkedin-import-reminder-monthly '0 1 1 * *'. The user set the secrets REMINDER_TO
+and REMINDER_TEST_TO through the Supabase secret prompt; the [TEST] email was fired with ?test=1 and sent to both
+recipients. Context doc + memory notes (monthly-linkedin-import-reminder, edge-fn-email-recipient-secrets) saved.
+
+--------------------------------------------------------------------------------
+USER:
+All accounts: rename the left "Followers per platform" graph "Platform leader" showing only JC's LinkedIn over the
+actual FY months; right graph shows all other platforms from Nov onwards. Then rename "Video hours vs engagement"
+to "Video hours vs video output" and update the description.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added platformLeaderSeries / otherPlatformsSeries / clipSeriesToCommonStart; canvases renamed
+allPlatLeaderChart / allPlatOthersChart; footnote + tooltip updated. Renamed the Video card and reworded its
+tooltip/pending text. Syntax checks passed.
+
+--------------------------------------------------------------------------------
+USER:
+Prompt file 101226_marketing_soc_med_tab_jc_linkedin_2.txt — apply "Follower growth" to the pace chart with the
+target based on the previous month's ACTUAL followers; rename "So what:" to "AI insights:"; remove the "Showing
+JC's LinkedIn..." note; rename "Audience — who follows us" to "Audience profile".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Done: pace[i] = round(actual[i-1] * 1.01) (first month anchored to its actual); title "Follower growth"; label
+changed in soWhatHtml; context line removed on the JC tab only; LinkedIn audience card retitled (shared with MAG
+LinkedIn; FB/IG audience cards left unchanged and flagged).
+
+--------------------------------------------------------------------------------
+USER:
+/q why no MAG LinkedIn December data in the All-accounts toggle; then "dont we have daily sync for linkedin for
+both accs?".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation: the chart is built from the imported .xlsx (mag_linkedin date_end 2026-11-24; JC
+2026-11-26), so no December point. The daily Apify sync (linkedin-followers-sync, cron jobid 58, daily) does hold a
+2026-12-09 reading (MAG 459, JC 6,944) but nothing in server/ or public/ reads linkedin_follower_daily.
+
+--------------------------------------------------------------------------------
+USER:
+For "Followers per platform" only: keep the import as primary, and patch ONLY the current month from the daily sync
+as a fallback.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+getLinkedInAnalytics() now also reads the latest linkedin_follower_daily row per account and attaches
+latestFollowerDaily {date, followers}; linkedinMonthlySeries() appends a single current-month point only when the
+daily reading is in the current month, that month is in the FY in view, and the import hasn't covered it. Syntax
+checks passed; context file updated. Needs a manual Cloud Run redeploy (server + frontend). Commit lines were
+produced for each batch on /cm; no git commands were run by the assistant.
+
+================================================================================
+END OF EXPORT
+================================================================================

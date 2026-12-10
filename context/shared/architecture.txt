@@ -47,3 +47,41 @@
     `routines/sales-topline-sync.md`. Live: total_income, bureau, tailor;
     "needs setup" until their AC fields/tags are mirrored: direct/indirect split,
     speaking_enquiries, inbound/outbound.
+
+## Per-graph "AI insights" under Marketing charts (shared system, 2026-12-10)
+- Every chart on the VISIBLE Marketing sub-tabs (Overview, ROI, ROAS, Outreach Campaign,
+  Website & Search, EDM, Social Platforms — i.e. the ones NOT hidden under the "More"
+  dropdown) now carries a one-line **"AI insights:"** takeaway beneath it, matching
+  social_platforms.html's original `.sp-sowhat` "AI insights:" line.
+- **Backend:** `server/graphInsights.js` → `getGraphInsight({key,title,context,benchmarks?,labels?,data}, opts)`,
+  mounted at **POST `/api/marketing/graph-insight`** (auth-gated like all marketing routes).
+  GENERIC + client-fed: the browser posts the exact series a chart already plots; the module
+  turns it into ONE grounded line. **OpenAI primary (`config.openai`, json_object) → Gemini
+  fallback (`config.gemini`, responseSchema)**, read-only (no tools/DB beyond its cache),
+  keys never reach the client. **Daily-gated + cached** in new upsert-only table
+  **`public.graph_ai_insight_cache`** (`cache_key='graph:<key>'`, `insight` jsonb `{text}`,
+  `data_hash`, model/source/generated_at; RLS on, NO policies → only the server's pooled pg
+  reaches it; migration `create_graph_ai_insight_cache`). Regenerated at most once/24h/chart
+  (or `?force=1`); on any failure it serves the last cached row. Mirrors the socialJcInsights.js
+  / socialNextSteps.js pattern but is ONE endpoint for all charts.
+- **Frontend:** shared helpers in `public/app.js` — `aiGraphInsight(el, spec)` and
+  `aiInsightForChart(containerId, chartInstance, {key,title,context,benchmarks?})` which pulls
+  labels+datasets straight off a Chart.js instance. Resolved text is cached per key for the
+  page-load (`_aiInsightText`), so FY/toggle re-renders repaint instantly and never re-POST.
+  Shared CSS `.ai-insight` / `.ai-insight .ai-label` in `public/app.css`. Each chart gets a
+  `<div class="ai-insight" id="...Ins"></div>` under its canvas + one `aiInsightForChart(...)`
+  call after the chart is built.
+- **app.js bumped to `?v=38`** on the 7 in-scope pages. Charts covered: marketing.html (5),
+  roi.html (3 active — the 4th "Where the spend goes" is commented out), roas.html (2),
+  email_partners.html (2), website_search.html (2), edm.html (2), social_platforms.html
+  (9 headline graphs: All-accounts Platform-leader + Other-platforms, JC Impressions [pace +
+  engagement already had the `soWhatHtml` "AI insights:" line], MAG LinkedIn followers +
+  by-type, Facebook followers + by-type, Instagram followers + by-type). **Deliberately NOT
+  wired on Social Platforms:** inline sparklines (mlImpSpark/mlEngSpark/igReachSpark/
+  igInterSpark), the follows/unfollows mini-charts, and the static demographic breakdown
+  doughnuts (age/gender, locations, countries, seniority, industry, job) — audience
+  composition, not trends. Pages under "More" (content_social, spend_roi, leads_bookings,
+  nurture_events, etc.) are out of scope. The §8 page-level "Takeaway" callouts
+  (roas.html `#takeaway`, marketing.html `.mkt-take`) are left as client-computed summaries,
+  NOT converted. **Needs a manual Cloud Run redeploy** (new route + app.js + 7 pages). The
+  migration is already applied.

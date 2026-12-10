@@ -851,6 +851,7 @@
               <div class="ws-ai-bars" id="wsAiBars"></div>
             </div>
           </div>
+          <div class="ai-insight" id="wsTrafficIns"></div>
         </section>
       </div>
 
@@ -873,6 +874,7 @@
           <div class="ws-chart-box" style="height:300px">
             <canvas id="wsC2cCanvas"></canvas>
           </div>
+          <div class="ai-insight" id="wsC2cIns"></div>
         </section>
       </div>
 
@@ -909,7 +911,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     /* Website & Search — LIVE from /api/marketing/website-search.
        SIX KPI cards (one row at full width): Website sessions · Enquiries ·
@@ -1980,6 +1982,11 @@
             }
           }
         });
+        aiInsightForChart('wsTrafficIns', _trafficChart, {
+          key: 'ws-traffic-ai-visits',
+          title: 'GA4 website traffic, visits from AI tools, and enquiries',
+          context: 'Bars = website sessions; faded line = visits referred from AI tools (ChatGPT, Gemini, etc.); green line = enquiries; dashed = benchmark. This view is month-by-month.'
+        });
         return;
       }
 
@@ -2140,6 +2147,11 @@
             }
           }
         }
+      });
+      aiInsightForChart('wsTrafficIns', _trafficChart, {
+        key: 'ws-traffic-ai-visits',
+        title: 'GA4 website traffic, visits from AI tools, and enquiries',
+        context: 'Bars = website sessions; faded line = visits referred from AI tools (ChatGPT, Gemini, etc.); green line = enquiries; dashed = benchmark. This view is per financial year (FY22–FY27).'
       });
     }
 
@@ -2313,6 +2325,11 @@
             }
           }
         });
+        aiInsightForChart('wsC2cIns', _c2cChart, {
+          key: 'ws-click-to-call',
+          title: 'Phone enquiries (click-to-call) by channel',
+          context: 'Horizontal bars: click-to-call phone enquiries split by acquisition channel for the selected financial year.'
+        });
         return;
       }
 
@@ -2352,6 +2369,11 @@
             }
           }
         }
+      });
+      aiInsightForChart('wsC2cIns', _c2cChart, {
+        key: 'ws-click-to-call',
+        title: 'Phone enquiries (click-to-call) monthly trend',
+        context: 'Stacked bars: click-to-call phone enquiries per month, stacked by channel, across the selected financial year.'
       });
     }
 

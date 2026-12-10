@@ -264,6 +264,7 @@
       <div class="card col-12">
         <div class="card-head"><h3>Revenue vs spend by month</h3><span class="head-info" id="monthInfo" data-info="The payoff over time: green = marketing spend, blue line = marketing revenue. Grey dashed line = whole-company revenue (context). Amber dashed line = the monthly benchmark — last year's marketing revenue divided by 12, i.e. the monthly average you'd need to match last year."></span><span class="chips" id="monthChips"></span></div>
         <div class="chart-box" id="roi-month-chart"><canvas id="roiMonthCanvas"></canvas></div>
+        <div class="ai-insight" id="roiMonthIns"></div>
       </div>
 
       <div class="card col-12">
@@ -272,6 +273,7 @@
           <span class="chips" id="channelChips" style="margin-left:auto"></span>
         </div>
         <div class="chart-box" id="roi-channel-chart" style="height:380px"><canvas id="roiChannelCanvas"></canvas></div>
+        <div class="ai-insight" id="roiChannelIns"></div>
       </div>
 
       <div class="card col-12">
@@ -282,6 +284,7 @@
       <div class="card col-12">
         <div class="card-head"><h3>Marketing pipeline — Won / Open / Lost by month</h3><span class="head-info" id="pipeInfo" data-info="Deals won, still open, and lost each month — only the ones marketing brought in (paid ads, organic search, bureau and The Tailor), plus Executive X. Click a bar to see the split by source."></span><div class="segmented" id="pipeWonSeg" style="margin-left:10px"><button data-won="all" class="active">All</button><button data-won="won">Won only</button></div><span class="chips" id="pipeChips"></span></div>
         <div class="chart-box" id="roi-pipe-chart" style="height:380px"><canvas id="roiPipelineCanvas"></canvas></div>
+        <div class="ai-insight" id="roiPipeIns"></div>
       </div>
 
       <!-- <div class="card col-12">
@@ -353,7 +356,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     var ROI = null;    // full API payload
     var SEL = null;    // selected fy_end (number) or 'all'
@@ -1157,6 +1160,11 @@
       if (_monthChart) _monthChart.destroy();
       var el = document.getElementById('roiMonthCanvas');
       if (el) _monthChart = new Chart(el.getContext('2d'), cfg);
+      if (el) aiInsightForChart('roiMonthIns', _monthChart, {
+        key: 'roi-revenue-vs-spend-month',
+        title: 'Marketing revenue vs marketing spend by month',
+        context: 'Monthly AUD: green = marketing spend, blue line = marketing revenue, grey dashed = whole-company revenue (context), amber dashed = benchmark (last year’s marketing revenue ÷ 12).'
+      });
     }
 
     // AC pipeline chart — deal counts BY MONTH (x axis), vertical stacked bars of
@@ -1222,6 +1230,11 @@
       if (_pipeChart) _pipeChart.destroy();
       var el = document.getElementById('roiPipelineCanvas');
       if (el) _pipeChart = new Chart(el.getContext('2d'), cfg);
+      if (el) aiInsightForChart('roiPipeIns', _pipeChart, {
+        key: 'roi-pipeline-won-open-lost',
+        title: 'Marketing pipeline — Won / Open / Lost deals by month',
+        context: 'Monthly deal counts for marketing-sourced deals (paid ads, organic search, bureau, The Tailor + Executive X), split Won / Open / Lost. "Won only" toggle drops Open/Lost.'
+      });
     }
 
     // Click a pipeline bar → per-source breakdown of that month's Won / Open / Lost
@@ -1390,6 +1403,11 @@
       if (_channelChart) _channelChart.destroy();
       var el = document.getElementById('roiChannelCanvas');
       if (el) _channelChart = new Chart(el.getContext('2d'), cfg);
+      if (el) aiInsightForChart('roiChannelIns', _channelChart, {
+        key: 'roi-channel-summary',
+        title: 'Marketing spend per month, by channel',
+        context: 'Monthly marketing spend (AUD, from Xero) stacked by the selected dimension (type / platform / account). Unsorted vendors show as Uncategorized.'
+      });
     }
 
     // Click a Channel Summary bar (By type or By account) → per-bucket breakdown of Xero charges

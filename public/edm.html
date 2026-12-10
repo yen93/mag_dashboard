@@ -226,6 +226,7 @@
             </div>
           </div>
           <div class="edm-chart-box"><canvas id="clickMonthCanvas"></canvas></div>
+          <div class="ai-insight" id="clickMonthIns"></div>
         </div>
 
         <!-- Clicks by campaign -->
@@ -235,6 +236,7 @@
             <div class="chart-cap" id="clickCampCap"></div>
           </div>
           <div class="edm-chart-box"><canvas id="clickCampCanvas"></canvas></div>
+          <div class="ai-insight" id="clickCampIns"></div>
         </div>
 
         <!-- List health (own full-width row) -->
@@ -275,7 +277,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     /* EDM — LIVE, ONE page. Contact figures / list health / engagement segmentation /
        campaign report come from the daily snapshot (public.edm_report_metrics, filled by
@@ -642,6 +644,11 @@
           }
         }
       });
+      aiInsightForChart('clickMonthIns', _clickMonthChart, {
+        key: 'edm-click-rate-by-month',
+        title: 'EDM click rate by month (this financial year vs the one before)',
+        context: 'Send-weighted unique-click rate (%) per month Jul–Jun. Two lines: current FY vs prior FY. Nulls = no sends that month.'
+      });
     }
 
     /* ---- Clicks by campaign (Chart.js horizontal bar, top 5) ---- */
@@ -682,6 +689,11 @@
             y: { grid: { display: false }, ticks: { color: tc.text, font: { size: 12 } } }
           }
         }
+      });
+      aiInsightForChart('clickCampIns', _clickCampChart, {
+        key: 'edm-clicks-by-campaign',
+        title: 'EDM clicks by campaign (top 5 by unique clicks)',
+        context: 'Horizontal bars: the top campaigns by unique clicks for the selected campaign type and period.'
       });
     }
 

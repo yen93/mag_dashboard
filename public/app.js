@@ -1072,3 +1072,72 @@ function initPage(area, renderFn) {
   // renderFn — skip the /api/metrics/:area fetch for them.
   if (renderFn) load();
 }
+
+/* ---------- AI insights under charts (Marketing) ----------------------------
+   One short, daily-cached "AI insights:" line per chart, generated server-side by
+   POST /api/marketing/graph-insight (OpenAI primary -> Gemini fallback, cached 24h
+   in public.graph_ai_insight_cache). The browser only sends the series the chart
+   already plots; the API keys never reach the client. Resolved text is cached per
+   key for this page-load, so FY/toggle re-renders repaint instantly and never
+   re-POST. Mirrors social_platforms.html's `soWhatHtml` ("AI insights:") styling.  */
+var _aiInsightText = {};     // key -> resolved insight text (persists across re-renders)
+var _aiInsightPending = {};  // key -> true while a request is in flight
+
+function _aiInsightLabel(label) {
+  return '<span class="ai-label">' + esc(label || 'AI insights:') + '</span>';
+}
+
+/* Render/refresh an .ai-insight line into `target` (an element or its id).
+   spec = { key, title, context, benchmarks?, label?, labels?, data } */
+function aiGraphInsight(target, spec) {
+  var el = (typeof target === 'string') ? document.getElementById(target) : target;
+  if (!el || !spec || !spec.key) return;
+  el.classList.add('ai-insight');
+  var label = _aiInsightLabel(spec.label);
+
+  if (_aiInsightText[spec.key]) {           // already resolved -> paint instantly
+    el.classList.remove('pending');
+    el.innerHTML = label + '<span class="ai-text">' + esc(_aiInsightText[spec.key]) + '</span>';
+    return;
+  }
+  el.classList.add('pending');
+  el.innerHTML = label + '<span class="ai-text muted">Generating this read…</span>';
+  if (_aiInsightPending[spec.key]) return;   // a request is already running for this key
+  _aiInsightPending[spec.key] = true;
+
+  postJSON('/api/marketing/graph-insight', {
+    key: spec.key, title: spec.title || '', context: spec.context || '',
+    benchmarks: spec.benchmarks != null ? spec.benchmarks : undefined,
+    labels: spec.labels, data: spec.data
+  }).then(function (res) {
+    _aiInsightPending[spec.key] = false;
+    var txt = res && res.insight;
+    if (txt) {
+      _aiInsightText[spec.key] = txt;
+      el.classList.remove('pending');
+      el.innerHTML = label + '<span class="ai-text">' + esc(txt) + '</span>';
+    } else {
+      el.innerHTML = label + '<span class="ai-text muted">No read available yet.</span>';
+    }
+  }).catch(function () {
+    _aiInsightPending[spec.key] = false;
+    el.innerHTML = label + '<span class="ai-text muted">Insight unavailable right now.</span>';
+  });
+}
+
+/* Convenience: pull labels + named series straight off a Chart.js instance.
+   opts = { key, title, context, benchmarks?, label?, max? } */
+function aiInsightForChart(target, chart, opts) {
+  opts = opts || {};
+  var el = (typeof target === 'string') ? document.getElementById(target) : target;
+  if (!el || !chart || !chart.data) return;
+  var max = opts.max || 60;
+  var labels = (chart.data.labels || []).slice(0, max);
+  var series = (chart.data.datasets || []).map(function (d) {
+    return { name: d.label || '', values: (d.data || []).slice(0, max) };
+  });
+  aiGraphInsight(el, {
+    key: opts.key, title: opts.title || '', context: opts.context || '',
+    benchmarks: opts.benchmarks, label: opts.label, labels: labels, data: series
+  });
+}

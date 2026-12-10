@@ -289,3 +289,20 @@
   to each `byPlatform[key]` (guarded on 42P01). Frontend gate: daily reading must be in the current month, the
   current month must be in the FY in view, and the import must not already cover it. Scope: LinkedIn only (JC + MAG);
   FB/IG unaffected. No migration (table exists). **Server + frontend change → needs a dashboard redeploy.**
+  **AI insights on the headline graphs (2026-12-10h).** Beyond the two JC graphs that already
+  carried the `soWhatHtml` "AI insights:" line (Follower growth = `followers_pace`, Engagement
+  per month = `engagement`, from `socialJcInsights.js`), NINE more headline graphs now get a
+  one-line **"AI insights:"** takeaway via the SHARED generic system (`aiInsightForChart(...)` +
+  POST `/api/marketing/graph-insight`; see shared/architecture.txt "Per-graph AI insights"):
+  All-accounts Platform-leader (`allPlatLeaderChart`) + Other-platforms (`allPlatOthersChart`);
+  JC Impressions-per-month (`jlImpMonthlyChart`, key `sp-jc-linkedin-impressions`); MAG LinkedIn
+  followers (`mlFollowersChart`) + by-type (`mlByTypeChart`); Facebook followers (`fbFollowersChart`)
+  + by-type (`fbByTypeChart`); Instagram followers (`igFollowersChart`) + by-type (`igByTypeChart`).
+  Containers added in `followersOverTimeCard` (covers ml/fb/ig followers), the by-type card HTML,
+  the All-accounts leader/other subcards, and the JC impMonthlyCard; calls added right after each
+  draw site (`_charts[canvasId]` instance). **Deliberately NOT wired:** the inline sparklines
+  (mlImpSpark/mlEngSpark/igReachSpark/igInterSpark), the follows/unfollows mini-charts
+  (mlMonthlyFollowsChart/fbFollowsUnfollowsChart), and the static demographic doughnuts
+  (age/gender, locations, countries, seniority, industry, job) — audience composition, not trends.
+  The per-account score-card "★ Next step" boxes (socialNextSteps.js) are a separate feature,
+  left as-is. app.js->v38. Needs a Cloud Run redeploy.

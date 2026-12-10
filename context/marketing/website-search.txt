@@ -180,3 +180,5 @@
   tooltip -- those now live ONLY in the click modal (`openTrafficModal`). `trafficExtraLines()` /
   `trafficMoreFooter()` deleted (dead after this). Applies to both monthly + FY tooltips. Frontend-only
   -> needs a **Cloud Run redeploy**.
+
+- **AI insights under charts (2026-12-10).** Both charts (GA4 traffic & AI visits `wsTrafficCanvas`, Click-to-call `wsC2cCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` + POST `/api/marketing/graph-insight` (shared/architecture.txt). Each call is added at BOTH of the charts mode exit points (FY/monthly, channel/monthly). app.js->v38. Needs a Cloud Run redeploy.

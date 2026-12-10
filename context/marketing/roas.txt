@@ -185,3 +185,5 @@
     double-count the `campaign_id=0` Xero total, since `roas.js` sums all rows). Caveat: Xero
     figures are actual **billed** card/debit charges (threshold/arrears timing), so months differ
     from platform-reported spend — the right basis for All-in cost.
+
+- **AI insights under charts (2026-12-10).** Both charts (ROAS-by-FY `chartRoas`, Spend-vs-won `chartSpend`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(..., _roasCharts[id], ...)` + POST `/api/marketing/graph-insight` (shared/architecture.txt). The §8 `#takeaway` callout is UNCHANGED (still client-computed). app.js->v38. Needs a Cloud Run redeploy.

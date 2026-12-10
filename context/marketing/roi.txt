@@ -243,3 +243,5 @@
   roas+organic+bureauTailor+execX` per FY. The default view is the **current (partial) FY**, so the
   headline reads low vs an all-time figure — select "All" to see the full total. No `app.js?v=` bump
   (modal uses only already-loaded `fmt`/`esc`). Needs a Cloud Run redeploy.
+
+- **AI insights under charts (2026-12-10).** The 3 active charts (Revenue-vs-spend-by-month `roiMonthCanvas`, Channel Summary `roiChannelCanvas`, Pipeline Won/Open/Lost `roiPipelineCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` + POST `/api/marketing/graph-insight` (shared/architecture.txt). The commented-out "Where the spend goes" `roiCatCanvas` is left alone. app.js->v38. Needs a Cloud Run redeploy.

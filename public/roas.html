@@ -302,10 +302,12 @@
       <div class="card col-6">
         <div class="card-head"><h3>ROAS by FY (target 2.00×)</h3></div>
         <div class="chart-box"><canvas id="chartRoas"></canvas></div>
+        <div class="ai-insight" id="roasChartIns"></div>
       </div>
       <div class="card col-6">
         <div class="card-head"><h3>What we spent vs what we won</h3></div>
         <div class="chart-box"><canvas id="chartSpend"></canvas></div>
+        <div class="ai-insight" id="spendChartIns"></div>
       </div>
     </div>
 
@@ -387,7 +389,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     // ROAS-specific colours, matched to the source report's charts.
     var C_CYAN = '#17a6c9';   // Won revenue / ROAS
@@ -809,6 +811,12 @@
         },
         plugins: [targetLinePlugin(tc, target), barLabelPlugin(tc)],
       });
+      aiInsightForChart('roasChartIns', _roasCharts['chartRoas'], {
+        key: 'roas-by-fy',
+        title: 'ROAS by financial year',
+        context: 'Return on ad spend (revenue won ÷ ad spend), one bar per Australian FY. Target is ' + target + '.00×. Basis: ' + (SEL.basis === 'google' ? 'Google Ads only' : 'all ad channels') + '.',
+        benchmarks: { target_roas: target }
+      });
 
       // What we spent vs what we won (stacked cost by channel beside won revenue)
       // On the "Ads only" (google) basis, Simple Digital is excluded from the cost stack.
@@ -836,6 +844,11 @@
             y: { stacked: true, ticks: { color: tc.muted, callback: function (v) { return moneyShort(v); } }, grid: { color: tc.grid }, beginAtZero: true },
           },
         },
+      });
+      aiInsightForChart('spendChartIns', _roasCharts['chartSpend'], {
+        key: 'roas-spend-vs-won',
+        title: 'Ad spend vs revenue won, by financial year',
+        context: 'Per FY: a stacked cost bar (Google Ads, Bing Ads' + (SEL.basis === 'google' ? '' : ', Simple Digital') + ') beside won revenue. All AUD.'
       });
     }
 

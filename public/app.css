@@ -399,3 +399,19 @@ html[data-theme='dark'] .chip.partial { color: #f0a63b; }
 /* light accent-soft fallback token */
 :root { --accent-soft: #e8effe; }
 html[data-theme='dark'] { --accent-soft: #1d2947; }
+
+/* ---------- AI insights under charts (shared; see app.js aiGraphInsight) ----------
+   Mirrors social_platforms.html's `.sp-sowhat` "AI insights:" line so every Marketing
+   chart's takeaway reads the same. Drop a <div class="ai-insight" id="..."></div> under
+   a chart and call aiInsightForChart()/aiGraphInsight() from the page. */
+.ai-insight {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 12px 2px 2px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+.ai-insight .ai-label { color: var(--text); font-weight: 700; margin-right: 4px; }
+.ai-insight .ai-text.muted { opacity: .8; }
+.ai-insight.pending { font-style: italic; }

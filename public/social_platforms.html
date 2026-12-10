@@ -811,7 +811,7 @@
   </dialog>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     (function () {
       'use strict';
@@ -1874,7 +1874,7 @@
           ? '<span class="sp-live-pill"><span class="dot"></span>Live · weekly snapshots</span>'
           : PENDING_CHIP;
         var body = hasSeries
-          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div>'
+          ? '<div class="sp-chart-box h-md"><canvas id="' + canvasId + '"></canvas></div><div class="ai-insight" id="' + canvasId + 'Ins"></div>'
           : pendingBox('Weekly snapshot history building', 'Once at least two weekly follower snapshots are recorded for ' + accountLabel + ', this trend line will draw automatically.');
         return '<div class="sp-card">' +
           '<div class="sp-card-head">' +
@@ -2023,10 +2023,10 @@
         var body;
         if (leaderHasData || otherHasData) {
           var leaderHtml = leaderHasData
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLeaderChart"></canvas></div>'
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLeaderChart"></canvas></div><div class="ai-insight" id="allPlatLeaderChartIns"></div>'
             : pendingBox('', 'JC\'s LinkedIn follower history appears once an Analytics export is imported.');
           var otherHtml = otherHasData
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div>'
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div><div class="ai-insight" id="allPlatOthersChartIns"></div>'
             : pendingBox('', 'Other-platform follower history is still building.');
           body =
             '<div class="sp-aud-grid">' +
@@ -2333,7 +2333,17 @@
         });
 
         drawFollowersByPlatformMonthly('allPlatLeaderChart', leaderFollowerSeries);
+        aiInsightForChart('allPlatLeaderChartIns', _charts['allPlatLeaderChart'], {
+          key: 'sp-all-followers-leader',
+          title: 'Platform leader — followers per month',
+          context: 'End-of-month followers for the leading account (JC’s LinkedIn), full financial-year history from imported LinkedIn Analytics.'
+        });
         drawFollowersByPlatformMonthly('allPlatOthersChart', otherFollowerSeries);
+        aiInsightForChart('allPlatOthersChartIns', _charts['allPlatOthersChart'], {
+          key: 'sp-all-followers-others',
+          title: 'Other platforms — followers per month',
+          context: 'End-of-month followers for MAG LinkedIn, Facebook and Instagram (one line each), from weekly snapshots / reconstruction.'
+        });
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
 
@@ -2524,7 +2534,7 @@
               (hasImpMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasImpMonthly
-              ? '<div class="sp-chart-box h-md"><canvas id="jlImpMonthlyChart"></canvas></div>'
+              ? '<div class="sp-chart-box h-md"><canvas id="jlImpMonthlyChart"></canvas></div><div class="ai-insight" id="jlImpMonthlyChartIns"></div>'
               : pendingBox('Monthly impressions pending', 'Import LinkedIn Analytics (.xlsx) to chart post impressions by month.')) +
           '</div>';
 
@@ -2567,6 +2577,12 @@
         }
         if (hasImpMonthly) {
           drawMonthlyMetricLine('jlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark', label: 'Impressions', color: jcColor });
+          aiInsightForChart('jlImpMonthlyChartIns', _charts['jlImpMonthlyChart'], {
+            key: 'sp-jc-linkedin-impressions',
+            title: "JC's LinkedIn — impressions per month",
+            context: 'Monthly post impressions (times posts were shown) against a 1,500-a-month benchmark (the dashed line).',
+            benchmarks: { impressions_per_month: 1500 }
+          });
         }
         if (hasEngMonthly) {
           drawMonthlyMetricBar('jlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark', label: 'Engagements', color: jcColor, valueLabels: true });
@@ -2677,6 +2693,7 @@
               '</div>' +
               '<div class="cap">Average impressions per post by format</div>' +
               '<div class="sp-chart-box h-md"><canvas id="mlByTypeChart"></canvas></div>' +
+              '<div class="ai-insight" id="mlByTypeChartIns"></div>' +
             '</div>'
           : whatWorksBestCard('What works best, by type — MAG LinkedIn', 'MAG LinkedIn');
 
@@ -2778,6 +2795,11 @@
 
         wireInlineImportButtons(root);
         drawFollowersLine('mlFollowersChart', st.snaps);
+        aiInsightForChart('mlFollowersChartIns', _charts['mlFollowersChart'], {
+          key: 'sp-mag-linkedin-followers',
+          title: 'MAG LinkedIn — followers over time',
+          context: 'End-of-period follower count for the MAG company LinkedIn page, from weekly audience snapshots.'
+        });
         if (hasByType) {
           drawHbar(
             'mlByTypeChart',
@@ -2785,6 +2807,11 @@
             li.byType.map(function (b) { return b.avgImpressions; }),
             { color: PAL[0], pct: false }
           );
+          aiInsightForChart('mlByTypeChartIns', _charts['mlByTypeChart'], {
+            key: 'sp-mag-linkedin-by-type',
+            title: 'MAG LinkedIn — average impressions by post type',
+            context: 'Horizontal bars: average impressions per post, by post type (count in brackets). Which formats reach furthest.'
+          });
         }
         if (hasLi && li.monthlyEngagement.length >= 2) {
           var mLabels = li.monthlyEngagement.map(function (r) { return monthLbl(r.month); });
@@ -2868,6 +2895,7 @@
               '</div>' +
               '<div class="cap">Average ' + (fbByType[0].useViews ? 'views' : 'engagements') + ' per post by format</div>' +
               '<div class="sp-chart-box h-md"><canvas id="fbByTypeChart"></canvas></div>' +
+              '<div class="ai-insight" id="fbByTypeChartIns"></div>' +
             '</div>'
           : whatWorksBestCard('What works best, by type — Facebook', 'Facebook');
 
@@ -2987,6 +3015,11 @@
 
         wireFbAudImportButtons(root);
         drawFollowersLine('fbFollowersChart', fbSnaps);
+        aiInsightForChart('fbFollowersChartIns', _charts['fbFollowersChart'], {
+          key: 'sp-facebook-followers',
+          title: 'Facebook — followers over time',
+          context: 'End-of-period Facebook Page follower count, reconstructed from net follows/unfollows (monthly).'
+        });
         if (hasFbByType) {
           drawHbar(
             'fbByTypeChart',
@@ -2994,6 +3027,11 @@
             fbByType.map(function (b) { return b.metric; }),
             { color: PAL[0], pct: false }
           );
+          aiInsightForChart('fbByTypeChartIns', _charts['fbByTypeChart'], {
+            key: 'sp-facebook-by-type',
+            title: 'Facebook — what works best, by post type',
+            context: 'Horizontal bars: average reach/engagement per post by post type (count in brackets).'
+          });
         }
         if (hasFbAg) drawAgeGenderPyramid('fbAgeGenderChart', fbAud.ageGender);
         if (hasFbLoc) {
@@ -3038,6 +3076,7 @@
               '</div>' +
               '<div class="cap">Average reach per post by format</div>' +
               '<div class="sp-chart-box h-md"><canvas id="igByTypeChart"></canvas></div>' +
+              '<div class="ai-insight" id="igByTypeChartIns"></div>' +
             '</div>'
           : whatWorksBestCard('What works best, by type — Instagram', 'Instagram');
 
@@ -3153,6 +3192,11 @@
           '</div>';
 
         drawFollowersLine('igFollowersChart', st.snaps);
+        aiInsightForChart('igFollowersChartIns', _charts['igFollowersChart'], {
+          key: 'sp-instagram-followers',
+          title: 'Instagram — followers over time',
+          context: 'End-of-period Instagram follower count, from weekly audience snapshots.'
+        });
         if (hasIgByType) {
           drawHbar(
             'igByTypeChart',
@@ -3160,6 +3204,11 @@
             igByType.map(function (b) { return b.avgReach; }),
             { color: PAL[0], pct: false }
           );
+          aiInsightForChart('igByTypeChartIns', _charts['igByTypeChart'], {
+            key: 'sp-instagram-by-type',
+            title: 'Instagram — average reach by post type',
+            context: 'Horizontal bars: average reach per post by post type (count in brackets). Which formats reach furthest.'
+          });
         }
         if (igTrend.length >= 2) {
           var labels = igTrend.map(function (r) { return monthLbl(r.month); });

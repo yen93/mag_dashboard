@@ -35,3 +35,5 @@ DATA RULES
 - Tooltips follow DESIGN_GUIDE sec 6 plain-language rule (no technical terms).
 
 Deploy: needs manual Cloud Run redeploy (static file change).
+
+- **AI insights under charts (2026-12-10).** Both charts (Click-rate-by-month `clickMonthCanvas`, Clicks-by-campaign `clickCampCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` + POST `/api/marketing/graph-insight` (shared/architecture.txt). app.js->v38. Needs a Cloud Run redeploy.

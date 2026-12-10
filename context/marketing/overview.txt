@@ -117,3 +117,5 @@
   ("Apr '23"). Removed `WST_FYS` + the active/dim FY-spotlight bar styling. Tooltip keeps AI-share + top
   AI sources per month. Server already returns `trafficByMonth` (ships with the pending redeploy). Needs a
   Cloud Run redeploy to go live.
+
+- **AI insights under charts (2026-12-10).** All 5 Overview charts (ROAS-by-channel `roasChCanvas`, Revenue-vs-spend `spendRevCanvas`, EDM trend `edmTrendCanvas`, Website visits & AI `webAiCanvas`, Leads by source `leadSrcCanvas`) gained a one-line "AI insights:" takeaway via the shared `aiInsightForChart(...)` helper + POST `/api/marketing/graph-insight` (see shared/architecture.txt "Per-graph AI insights"). webAiCanvas call added at BOTH mode exit points (FY + monthly). app.js->v38. Needs a Cloud Run redeploy.

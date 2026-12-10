@@ -243,6 +243,7 @@
           </div>
           <div class="chart-box"><canvas id="roasChCanvas"></canvas></div>
           <p class="yrly-note">Annual data provided by other teams</p>
+          <div class="ai-insight" id="roasChIns"></div>
         </div>
 
         <!-- 3 · Revenue vs spend by month -->
@@ -253,6 +254,7 @@
               data-src="Xero (revenue and marketing spend)"></span></h3>
           </div>
           <div class="chart-box"><canvas id="spendRevCanvas"></canvas></div>
+          <div class="ai-insight" id="spendRevIns"></div>
         </div>
 
         <!-- 6 · EDM engagement trend (LIVE from the EDM campaign report) -->
@@ -263,6 +265,7 @@
               data-src="ActiveCampaign all-campaigns performance report"></span></h3>
           </div>
           <div class="chart-box"><canvas id="edmTrendCanvas"></canvas></div>
+          <div class="ai-insight" id="edmTrendIns"></div>
         </div>
 
         <!-- 8 · Website visits & AI (LIVE from the GA4 website-traffic tables) — copies the
@@ -290,6 +293,7 @@
               <div class="ws-ai-bars" id="webAiBars"></div>
             </div>
           </div>
+          <div class="ai-insight" id="webAiIns"></div>
         </div>
 
         <!-- 10 · Leads by source -->
@@ -300,6 +304,7 @@
               data-src="Leads &amp; Bookings (enquiries by source)"></span></h3>
           </div>
           <div class="chart-box"><canvas id="leadSrcCanvas"></canvas></div>
+          <div class="ai-insight" id="leadSrcIns"></div>
         </div>
 
       </div>
@@ -307,7 +312,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=38"></script>
   <script>
     /* Sample-data mockup — this Overview is "layout only" (see the head badge).
        The KPIs, charts and notes are illustrative placeholders, not live metrics. */
@@ -844,6 +849,11 @@
           },
         },
       });
+      aiInsightForChart('edmTrendIns', _edmTrendChart, {
+        key: 'mkt-edm-engagement-trend',
+        title: 'EDM engagement trend — open rate vs click rate by month',
+        context: 'Email open rate and click rate (%) per month. Apple Mail auto-opens inflate open rate, so click rate is the more reliable signal.'
+      });
     }
 
     // "Website visits & AI" — LIVE dual-axis combo MONTHLY chart (website-session bars on the
@@ -1063,6 +1073,11 @@
             },
           },
         });
+        aiInsightForChart('webAiIns', _webAiChart, {
+          key: 'mkt-web-visits-ai',
+          title: 'Website visits, visits from AI tools, and enquiries',
+          context: 'Bars = website sessions; faded line = visits referred from AI tools (ChatGPT, Gemini, etc.); green line = enquiries. This view is per financial year.'
+        });
         return;
       }
 
@@ -1128,6 +1143,11 @@
             } },
           },
         },
+      });
+      aiInsightForChart('webAiIns', _webAiChart, {
+        key: 'mkt-web-visits-ai',
+        title: 'Website visits, visits from AI tools, and enquiries',
+        context: 'Bars = website sessions; faded line = visits referred from AI tools (ChatGPT, Gemini, etc.); green line = enquiries; dashed = benchmark. This view is month-by-month.'
       });
 
       // "AI sources breakdown" mode: fill the side panel from the selected view's rolled-up
@@ -1273,6 +1293,11 @@
       };
       if (_monthChart) _monthChart.destroy();
       _monthChart = new Chart(el.getContext('2d'), cfg);
+      aiInsightForChart('spendRevIns', _monthChart, {
+        key: 'mkt-revenue-vs-spend-month',
+        title: 'Marketing revenue vs marketing spend by month',
+        context: 'Monthly AUD: green bars = marketing spend, blue line = marketing revenue, grey dashed = whole-company revenue (context), amber dashed = benchmark (last year’s marketing revenue ÷ 12).'
+      });
     }
 
     // ===== Additional live Overview charts (graph_order) =====
@@ -1326,6 +1351,11 @@
             tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + fmt(ctx.parsed.y, 'currency'); } } } },
         },
       });
+      aiInsightForChart('roasChIns', _roasChChart, {
+        key: 'mkt-spend-vs-revenue-by-channel',
+        title: 'Marketing spend vs revenue won, by channel',
+        context: 'For the selected financial year: spend vs revenue won per channel (AUD). Executive X, bureau and tailor revenue are annual figures from other teams.'
+      });
     }
 
     // 10 · Leads by source — enquiries by source (selected FY).
@@ -1357,6 +1387,11 @@
               var tot = ctx.dataset.data.reduce(function (a, v) { return a + v; }, 0);
               return ctx.label + ': ' + ctx.parsed + ' (' + (tot ? Math.round(ctx.parsed / tot * 100) : 0) + '%)'; } } } },
         },
+      });
+      aiInsightForChart('leadSrcIns', _leadSrcChart, {
+        key: 'mkt-leads-by-source',
+        title: 'Leads by source — share of enquiries',
+        context: 'Doughnut: share of enquiries by where they came from (paid ads, organic search, bureau/partners) for the selected financial year.'
       });
     }
 

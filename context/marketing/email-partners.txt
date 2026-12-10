@@ -65,3 +65,5 @@
   • DEPLOYED 2026-12-08 (Cloud Build ca9978c0). GOTCHA: the deploy command must include
     `--allow-unauthenticated`, otherwise gcloud blocks on a y/N prompt and no build is submitted.
     Weekly data refreshes need no redeploy (the server only SELECTs the cache).
+
+- **AI insights under charts (2026-12-10).** Both partner charts (The Tailor `tailorCanvas`, Speaker Bureaus `bureauCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` inside `renderPartnerChart()` + POST `/api/marketing/graph-insight` (shared/architecture.txt). app.js->v38. Needs a Cloud Run redeploy.
