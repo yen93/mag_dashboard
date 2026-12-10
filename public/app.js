@@ -424,7 +424,6 @@ function renderAiAutomationSidebar(active) {
   var main = [
     ['ai-overview', 'Overview',      'ai_overview.html'],
     ['mag-systems', 'MAG Systems',   'mag_systems.html'],
-    ['checkin',     'Team Check-in', 'checkin.html'],
     ['ticketing',   'Ticketing',     'ticketing.html'],
   ];
   var more = [

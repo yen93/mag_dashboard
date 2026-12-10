@@ -20,12 +20,20 @@
     }
     .header-desc { color: var(--text-muted); font-size: 13.5px; margin: 0; max-width: 760px; }
 
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .btn-primary {
       background: var(--accent); border: 1px solid var(--accent); color: #fff;
       padding: 9px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
       cursor: pointer; transition: filter .15s ease; white-space: nowrap;
     }
     .btn-primary:hover { filter: brightness(1.07); }
+    .btn-secondary {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 9px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; transition: border-color .15s ease, color .15s ease;
+      white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
 
     /* KPI tiles */
     .kpi-row {
@@ -200,7 +208,10 @@
       <div class="header-box">
         <div class="header-title-row">
           <h1>🎫 Ticketing</h1>
-          <button class="btn-primary" id="newTicketBtn">+ New ticket</button>
+          <div class="header-actions">
+            <button class="btn-primary" id="newTicketBtn">+ Request</button>
+            <a class="btn-secondary" id="teamCheckinBtn" href="checkin.html">+ Team Checkin</a>
+          </div>
         </div>
         <p class="header-desc">
           File a ticket to report an issue, share general feedback or a suggestion, give feedback about a
@@ -386,7 +397,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=40"></script>
+  <script src="app.js?v=41"></script>
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('ticketing');
@@ -499,7 +510,7 @@
       if (!rows.length) {
         tbody.innerHTML = '<tr><td colspan="7"><div class="empty-wrap"><h3>No tickets here</h3>' +
           '<p class="muted" style="margin:0">' +
-          (ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ New ticket”.') +
+          (ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ Request”.') +
           '</p></div></td></tr>';
         return;
       }
