@@ -262,3 +262,22 @@
   applied. ALSO: `linkedin-newsletter-sync` was redeployed `--no-verify-jwt` with the history-write code, and its
   `ALERT_EMAIL` is now an edge secret (no hard-coded address) — set it to keep cookie-expiry failure alerts.
   Supabase-only (edge fn + cron); no dashboard redeploy needed for the reminder itself.
+  **All-accounts "Followers per platform" re-split (2026-12-10e).** The card's two graphs changed from
+  LinkedIn (JC+MAG) / Meta (FB+IG) to **Platform leader** (left) and **Other platforms** (right). Left =
+  **JC's LinkedIn only**, full FY months (imported LinkedIn Analytics history) via new `platformLeaderSeries()`.
+  Right = **MAG LinkedIn + Facebook + Instagram**, clipped to their common start month (Nov 2026, where IG's
+  weekly snapshots begin) via new `otherPlatformsSeries()` + `clipSeriesToCommonStart()`. Canvas ids renamed
+  `allPlatLinkedinChart`/`allPlatMetaChart` → `allPlatLeaderChart`/`allPlatOthersChart`; subcard heads +
+  footnote + infoTip updated. `followersByPlatformCard(title, leaderSeries, othersSeries)` (was liSeries/
+  metaSeries). Frontend-only; needs a dashboard redeploy.
+  **JC's LinkedIn tab tweaks (2026-12-10f).** (1) Pace chart `drawFollowersPaceMonthly` target line now =
+  the PREVIOUS month's ACTUAL followers + 1% each month (was a compounding target-on-target off the first
+  month) — `pace[i] = round(rows[i-1].followers * 1.01)`, `pace[0] = actual`. (2) Chart renamed "Followers vs
+  the 1%-a-month pace" → **"Follower growth"** (infoTip reworded). (3) AI-insight note label "So what:" →
+  **"AI insights:"** (in `soWhatHtml`, both populated + generating states; CSS classes `.sp-sowhat`/`.sw-label`
+  unchanged). (4) Removed the "Showing JC's LinkedIn…" `sp-context-line` above the KPI cards (JC tab only; other
+  platforms keep theirs). (5) LinkedIn audience card `liAudienceCardHtml` title "Audience — who follows us" →
+  **"Audience profile"** (shared by JC + MAG LinkedIn). Facebook + Instagram audience cards still read "Audience
+  — who follows us" (left as-is; out of the JC scope). Also renamed All-accounts card "Video hours vs engagement"
+  → **"Video hours vs video output"** (reworded tooltip + pending text; still a pending placeholder). Frontend-only;
+  needs a dashboard redeploy.

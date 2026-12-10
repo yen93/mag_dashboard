@@ -1,0 +1,9 @@
+## main_task: social_platforms.html > Platform: "JC's LinkedIn"
+1. apply follower_graph to "Followers vs the 1%-a-month pace"
+2. rename all "So what:" notes to "AI insights:"
+3. remove "Showing JC's LinkedIn..." note above the kpi cards
+4. rename "Audience — who follows us" to "Audience profile"
+
+**follower_graph:**
+1. update target line so 1% target each month is based on prev month actual followers and not the target from prev month.
+2. rename to "Follower growth"

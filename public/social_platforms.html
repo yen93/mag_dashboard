@@ -1633,15 +1633,17 @@
         };
       }
 
-      // graph_1 — "Followers vs the 1%-a-month pace". Monthly end-of-month followers (purple) vs a
-      // green dashed pace line that compounds `benchGrowthPct`% per month off the first month's total.
-      // rows = [{ month:'YYYY-MM', followers:int }]
+      // graph_1 — "Follower growth". Monthly end-of-month followers (purple) vs a green dashed target
+      // line where each month = the PREVIOUS month's ACTUAL followers + `benchGrowthPct`% (not a
+      // compounding target-on-target). rows = [{ month:'YYYY-MM', followers:int }]
       function drawFollowersPaceMonthly(canvasId, rows, benchGrowthPct, color) {
         var el = document.getElementById(canvasId);
         if (!el || !rows || rows.length < 2) return;
         var tc = themeColors();
-        var anchor = rows[0].followers;
-        var pace = rows.map(function (_, i) { return Math.round(anchor * Math.pow(1 + benchGrowthPct / 100, i)); });
+        var pace = rows.map(function (r, i) {
+          // First month in view has no prior actual → anchor the target to the actual itself.
+          return i === 0 ? r.followers : Math.round(rows[i - 1].followers * (1 + benchGrowthPct / 100));
+        });
         _charts[canvasId] = new Chart(el.getContext('2d'), {
           type: 'line',
           data: {
@@ -1804,8 +1806,8 @@
       // Muted placeholder until the daily-cached insight loads.
       function soWhatHtml(key) {
         var ins = LIVE.jcInsights && LIVE.jcInsights.insights && LIVE.jcInsights.insights[key];
-        if (ins) return '<p class="sp-sowhat"><span class="sw-label">So what:</span>' + esc(ins) + '</p>';
-        return '<p class="sp-sowhat muted"><span class="sw-label">So what:</span>Generating this month’s read…</p>';
+        if (ins) return '<p class="sp-sowhat"><span class="sw-label">AI insights:</span>' + esc(ins) + '</p>';
+        return '<p class="sp-sowhat muted"><span class="sw-label">AI insights:</span>Generating this month’s read…</p>';
       }
 
       // End-of-month follower points for an account (FY-aware), from its weekly follower snapshots
@@ -1946,46 +1948,81 @@
         return [all[2], all[3]].filter(Boolean);
       }
 
-      // "Followers per platform" card (All accounts tab) — two graphs: LinkedIn (JC's + MAG
-      // LinkedIn, from the imported LinkedIn Analytics history) and Meta (Facebook + Instagram).
-      function followersByPlatformCard(title, liSeries, metaSeries) {
-        var liPts = (liSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
-        var metaPts = (metaSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
-        var chip = (liPts + metaPts) >= 2
+      // Clip a set of follower series to their common start month (the latest first-month
+      // across them), so the "Other platforms" graph begins where every line has data —
+      // i.e. Nov 2026, once Instagram's weekly snapshots began.
+      function clipSeriesToCommonStart(series) {
+        var starts = (series || []).map(function (s) {
+          return (s.points && s.points.length) ? s.points[0].month : null;
+        }).filter(Boolean);
+        if (!starts.length) return series || [];
+        var start = starts.sort()[starts.length - 1]; // latest first-month = common start
+        return series.map(function (s) {
+          return { label: s.label, color: s.color,
+            points: (s.points || []).filter(function (p) { return p.month >= start; }) };
+        });
+      }
+
+      // Left "Platform leader" graph — JC's LinkedIn only, across the full FY months (drawn
+      // from the imported LinkedIn Analytics follower history).
+      function platformLeaderSeries() {
+        return linkedinMonthlySeries().filter(function (s) { return s.label === "JC's LinkedIn"; });
+      }
+
+      // Right "Other platforms" graph — MAG LinkedIn + Facebook + Instagram, from the month
+      // they all have data (their common start, i.e. Nov 2026).
+      function otherPlatformsSeries() {
+        var mag = linkedinMonthlySeries().filter(function (s) { return s.label === 'MAG LinkedIn'; });
+        return clipSeriesToCommonStart(mag.concat(metaMonthlySeries()));
+      }
+
+      // "Followers per platform" card (All accounts tab) — two graphs: Platform leader
+      // (JC's LinkedIn only, full FY history) and Other platforms (MAG LinkedIn + Facebook +
+      // Instagram, from their common start month).
+      function followersByPlatformCard(title, leaderSeries, othersSeries) {
+        var leaderPts = (leaderSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
+        var otherPts = (othersSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
+        var chip = (leaderPts + otherPts) >= 2
           ? '<span class="sp-live-pill"><span class="dot"></span>Live · LinkedIn import + FB reconstruction + snapshots</span>'
           : PENDING_CHIP;
         // Facebook's earliest reconstructed month, for the footnote.
         var fbPts = fbReconstructedMonths();
         var fbFrom = (fbPts && fbPts.length) ? monthLbl(fbPts[0].month) : null;
+        // The common start month shown on the "Other platforms" graph.
+        var otherFrom = null;
+        (othersSeries || []).forEach(function (s) {
+          if (s.points && s.points.length && (otherFrom == null || s.points[0].month < otherFrom)) otherFrom = s.points[0].month;
+        });
         var note =
           '<p class="sp-why-note">' +
-            '<strong>Where each line comes from:</strong> LinkedIn (JC + MAG) is drawn from the imported ' +
-            'LinkedIn Analytics follower export, which reaches back far further than our own weekly snapshots. ' +
-            'Facebook is reconstructed from Meta\'s monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '. ' +
-            'Instagram only has the weekly snapshots we began recording in Nov 2026 — Meta\'s API exposes no ' +
-            'Instagram follower history (its follower metric covers the last 30 days only, with no unfollows) — ' +
-            'so its line will lengthen one month at a time from here.' +
+            '<strong>Where each line comes from:</strong> <em>Platform leader</em> is JC\'s LinkedIn, drawn from the ' +
+            'imported LinkedIn Analytics follower export, which reaches back across the whole financial year. ' +
+            '<em>Other platforms</em> groups MAG LinkedIn, Facebook and Instagram together' +
+            (otherFrom ? ' from ' + esc(monthLbl(otherFrom)) : '') + ' — the month they all have data. ' +
+            'Facebook is reconstructed from Meta\'s monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '; ' +
+            'Instagram only has the weekly snapshots we began recording in Nov 2026 (Meta exposes no Instagram ' +
+            'follower history), so its line lengthens one month at a time from here.' +
           '</p>';
 
-        var liHasData = (liSeries || []).some(function (s) { return s.points && s.points.length; });
-        var metaHasData = (metaSeries || []).some(function (s) { return s.points && s.points.length; });
+        var leaderHasData = (leaderSeries || []).some(function (s) { return s.points && s.points.length; });
+        var otherHasData = (othersSeries || []).some(function (s) { return s.points && s.points.length; });
         var body;
-        if (liHasData || metaHasData) {
-          var liHtml = liHasData
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLinkedinChart"></canvas></div>'
-            : pendingBox('', 'LinkedIn follower history appears once an Analytics export is imported.');
-          var metaHtml = metaHasData
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatMetaChart"></canvas></div>'
-            : pendingBox('', 'Meta follower history is still building.');
+        if (leaderHasData || otherHasData) {
+          var leaderHtml = leaderHasData
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLeaderChart"></canvas></div>'
+            : pendingBox('', 'JC\'s LinkedIn follower history appears once an Analytics export is imported.');
+          var otherHtml = otherHasData
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div>'
+            : pendingBox('', 'Other-platform follower history is still building.');
           body =
             '<div class="sp-aud-grid">' +
               '<div class="sp-subcard">' +
-                '<div class="sp-subcard-head">LinkedIn</div>' +
-                liHtml +
+                '<div class="sp-subcard-head">Platform leader</div>' +
+                leaderHtml +
               '</div>' +
               '<div class="sp-subcard">' +
-                '<div class="sp-subcard-head">Meta</div>' +
-                metaHtml +
+                '<div class="sp-subcard-head">Other platforms</div>' +
+                otherHtml +
               '</div>' +
             '</div>' + note;
         } else {
@@ -1993,7 +2030,7 @@
         }
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count, grouped into LinkedIn (JC\'s LinkedIn + MAG LinkedIn, from the imported LinkedIn Analytics history) and Meta (Facebook + Instagram). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots (from Nov 2026). Respects the Financial year toggle.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count. Platform leader is JC\'s LinkedIn only (from the imported LinkedIn Analytics history, across the full financial year). Other platforms groups MAG LinkedIn, Facebook and Instagram from the month they all have data (Nov 2026). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots. Respects the Financial year toggle.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
             chip +
           '</div>' +
           body +
@@ -2167,9 +2204,10 @@
         ALL_PLAT_META.forEach(function (pm, i) {
           seriesByKey[pm.key] = (platMonthlySeries[i] && platMonthlySeries[i].points) || [];
         });
-        // new_graph series: LinkedIn (imported Analytics history) + Meta (Facebook + Instagram).
-        var liFollowerSeries = linkedinMonthlySeries();
-        var metaFollowerSeries = metaMonthlySeries();
+        // new_graph series: Platform leader (JC's LinkedIn, full FY) + Other platforms
+        // (MAG LinkedIn + Facebook + Instagram, from their common start month).
+        var leaderFollowerSeries = platformLeaderSeries();
+        var otherFollowerSeries = otherPlatformsSeries();
 
         // ── "How each account is doing": four score cards (left) + 2 KPI tiles (right) ──
         var steps = (LIVE.nextSteps && LIVE.nextSteps.steps) || {};
@@ -2241,8 +2279,8 @@
           '<p class="sp-context-line">Showing <strong>all accounts</strong> — how each is doing against its goal, plus the metrics every account shares. Pick an account for its full, platform-specific set.</p>' +
           scoreLayoutHtml +
 
-          // new_graph — Followers per platform: LinkedIn (imported history) + Meta (FB + IG)
-          followersByPlatformCard('Followers per platform', liFollowerSeries, metaFollowerSeries) +
+          // new_graph — Followers per platform: Platform leader (JC's LinkedIn) + Other platforms
+          followersByPlatformCard('Followers per platform', leaderFollowerSeries, otherFollowerSeries) +
 
           '<div class="sp-grid">' +
             '<div class="sp-card wide">' +
@@ -2257,12 +2295,12 @@
 
             '<div class="sp-card">' +
               '<div class="sp-card-head">' +
-                '<h3>Video hours vs engagement ' + infoTip('Compares video production hours against total cross-platform engagement to assess whether video investment is earning growing attention.', 'Video production log (pending) + platform engagement') + '</h3>' +
+                '<h3>Video hours vs video output ' + infoTip('Compares video production hours against the number of videos produced each month, to see how much time each video is taking and whether output is keeping pace with the effort put in.', 'Video production log (pending)') + '</h3>' +
                 PENDING_CHIP +
               '</div>' +
               pendingBox(
                 'Pending · Video log',
-                'The decision read for James: are video hours earning more engagement, or flat? Needs a Video log — one row per video (title, date, platforms, hours, type) that the dashboard reads — before this can be drawn. Each video\'s engagement is summed across every account it was posted on.'
+                'The decision read for James: how many hours is each video taking, and is output rising or flat? Needs a Video log — one row per video (title, date, platforms, hours, type) that the dashboard reads — before this can be drawn. Hours and video counts are then rolled up per month.'
               ) +
             '</div>' +
 
@@ -2280,8 +2318,8 @@
           tr.addEventListener('click', function () { setPlatform(tr.getAttribute('data-jump')); });
         });
 
-        drawFollowersByPlatformMonthly('allPlatLinkedinChart', liFollowerSeries);
-        drawFollowersByPlatformMonthly('allPlatMetaChart', metaFollowerSeries);
+        drawFollowersByPlatformMonthly('allPlatLeaderChart', leaderFollowerSeries);
+        drawFollowersByPlatformMonthly('allPlatOthersChart', otherFollowerSeries);
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
 
@@ -2302,7 +2340,7 @@
         var hasAny = hasSen || hasInd || hasLoc || hasJob;
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>Audience — who follows us ' + infoTip('Demographic breakdown of ' + accountLabel + ' followers by seniority, industry, top locations and job titles.', hasAny ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn audience demographics (pending import)') + '</h3>' +
+            '<h3>Audience profile ' + infoTip('Demographic breakdown of ' + accountLabel + ' followers by seniority, industry, top locations and job titles.', hasAny ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn audience demographics (pending import)') + '</h3>' +
             '<span class="sp-tag-pill">Quarterly</span>' +
             (hasAny ? '<span class="sp-live-pill"><span class="dot"></span>Imported · LinkedIn</span>' : PENDING_CHIP) +
           '</div>' +
@@ -2452,11 +2490,11 @@
         var hasImpMonthly = monthlyEng.some(function (r) { return r.impressions != null; }) && monthlyEng.length >= 1;
         var hasEngMonthly = monthlyEng.some(function (r) { return r.engagements != null; }) && monthlyEng.length >= 1;
 
-        // graph_1 — Followers vs the 1%-a-month pace (purple followers line + green dashed pace).
+        // graph_1 — Follower growth (purple followers line + green dashed per-month 1% target).
         var paceCard =
           '<div class="sp-card wide">' +
             '<div class="sp-card-head">' +
-              '<h3>Followers vs the 1%-a-month pace ' + infoTip('End-of-month followers on JC\'s LinkedIn against a 1%-a-month growth pace. The green dashed line is the benchmark pace, compounded off the first month in view. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              '<h3>Follower growth ' + infoTip('End-of-month followers on JC\'s LinkedIn against a 1%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 1%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
               (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasFolMonthly
@@ -2498,13 +2536,12 @@
           '</div>';
 
         root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>JC\'s LinkedIn</strong> — its own metrics (LinkedIn Analytics). Shared metrics re-slice to this account; cross-account cards are hidden.</p>' +
           kpisHtml +
           '<div class="sp-grid">' +
             paceCard +
             impMonthlyCard +
             engMonthlyCard +
-            // Audience — who follows us is moved ABOVE Top posts.
+            // Audience profile is moved ABOVE Top posts.
             liAudienceCardHtml('jl', "JC's LinkedIn", li && li.demographics) +
             topPostsCard +
           '</div>';
