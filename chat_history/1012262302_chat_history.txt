@@ -1,0 +1,119 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Socials (public/social_platforms.html) — made All-accounts delta chips
+compare-driven; rebuilt the Facebook main KPI cards Meta-style; added a uniform
+28-day-window Facebook snapshot sync (meta_fb_metric_daily); Follows/Unfollows/Net
+and Watch time sub-figures; removed card sparklines. Several /cm commit lines and
+this /dcp. No git commands run by Claude (except read-only status); no deploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Fix the delta chips for the 4 cards (All-accounts score cards): they should update
+when switching "vs last year" / "vs previous period", or say "not enough data".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the page context file and social_platforms.html. The score-card chip was a
+fixed "since FY start" figure that ignored the Compare toggle. Rewrote
+accountScoreCard's delta to use snapPair + CURRENT_CMP + cmpLabel over the
+account's follower snapshots, with plain "Not enough data to compare yet" /
+"No year-ago|prior-period data yet" / "No change" states. Removed the dead pace
+text. JS syntax-checked. Noted vs-last-year will show "no year-ago data" until a
+year of snapshots exists. Frontend-only; needs manual redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit command. Then pointed at
+prompts/101226_marketing_soc_med_facebook_2.txt.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Gave the commit line. Read the prompt (restyle the 5 main Facebook KPI cards to
+look like a Meta Business Suite screenshot, move the other KPI cards below) and
+the screenshot. Added .sp-meta-grid/.sp-meta-card CSS and a metaKpiCard helper;
+renderFacebook now renders Followers, Views, Visits, Interactions, Video views as
+meta cards followed by Engagement rate, Link clicks, Posts delivered, Enquiries as
+a second tile grid. Sparklines were attached only where a real monthly series
+existed. Updated the context file.
+
+--------------------------------------------------------------------------------
+USER:
+Create a sync for FB "Views" and "Video views" so we capture them going forward;
+still show the months available and add a note if data is missing.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Applied migration adding media_views/video_views to meta_fb_monthly and extended
+meta-fb-trend.js (daily-sum per month, upsert with coalesce), plus a frontend
+coverage-note helper and sparklines. Flagged that period=day for page_media_view
+was unverified. (A safety classifier blocked one shell command that grepped .env
+files; it was skipped and Supabase was queried via MCP instead.)
+
+--------------------------------------------------------------------------------
+USER:
+/cm. Then /q: why are there no unfollows/net-follows on the Followers card, and no
+percentage beside the main figure on the cards?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only diagnosis: the Followers card is a level card with only a snapshot
+delta; 28-day unfollows are not fetched live (only monthly unfollows exist in
+meta_fb_monthly); the delta sits below the figure (layout) and four cards have a
+static label because no prior 28-day value is stored; Followers' % shows only
+under "vs previous period" because year-ago snapshots don't exist. No changes.
+
+--------------------------------------------------------------------------------
+USER:
+Build the same scheduled sync for the rest of the main FB cards, add unfollows,
+and use the already-tested 28-day window for everything including Views/Video views.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Applied migration creating public.meta_fb_metric_daily (snapshot_date PK; follows,
+unfollows, media_views, page_views, interactions, video_views; RLS on, no
+policies) and dropped the superseded empty meta_fb_monthly media/video columns.
+Reverted meta-fb-trend.js to monthly follows/unfollows/views/interactions. Added
+server/metrics/meta-fb-window.js (one period=days_28 call per metric, each
+isolated, upsert with coalesce on today's date) and route GET
+/api/marketing/meta-fb-window (LIVE.fbWindow). Frontend: card sparklines read the
+window series; Followers card shows Follows / Unfollows / Net follows. Noted the
+"scheduled" mechanism is self-refresh on page view (offered extending the daily
+meta-followers-sync edge fn for guaranteed daily capture).
+
+--------------------------------------------------------------------------------
+USER:
+/cm. Then: the Video views card should also show watch time, synced like the rest.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Applied migration adding video_watch_time_ms; meta-fb-window.js now also captures
+page_video_view_time (ms) and returns watchTimeMs; added fmtWatchTime and a Watch
+time sub-row on the Video views card. Caveat: metric name unverifiable against the
+token locally; row simply won't appear if unsupported.
+
+--------------------------------------------------------------------------------
+USER:
+/cm. Then: remove the line graphs in the Followers card and the rest of the main
+cards.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Removed all five sparklines (sparkId args, drawSparkline calls, per-metric window
+series, spark flags, trend-building notes, fbWindowNote). Kept the sync, route,
+Follows/Unfollows/Net and Watch time sub-figures. Context file updated. JS parses
+clean.
+
+--------------------------------------------------------------------------------
+USER:
+/cm, then /dcp.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Gave the commit lines; ran /dcp: saved this history, updated as_built.txt's
+latest-changes line; context/marketing/social-platforms.txt was already updated
+during the session; CLAUDE.md and .gitignore need no change.
+
+================================================================================
+END OF EXPORT
+================================================================================

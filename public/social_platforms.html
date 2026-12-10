@@ -3241,7 +3241,10 @@
         mountTopPostsTable('fbTopPostsHost', fbPosts, { seenLabel: 'Views' });
       }
 
-      // ── 5. INSTAGRAM VIEW (ig.pdf) ──────────────────────────────────────────
+      // ── 5. INSTAGRAM VIEW ───────────────────────────────────────────────────
+      // Mirrors the JC's LinkedIn / Facebook tabs: KPI cards in a fixed order, four headline
+      // monthly graphs (Follower growth · Views · Reach · Interactions), an Audience profile
+      // section and Top posts. Each graph carries a generic "AI insights:" line.
       function renderInstagram() {
         var root = document.getElementById('spViewRoot');
         var st = accountStats('mag_instagram');
@@ -3252,20 +3255,17 @@
         var demo = LIVE.igDemo;
         var hasAgeGender = !!(demo && demo.ageGender && demo.ageGender.length);
         var hasLocations = !!(demo && demo.locations && demo.locations.length);
-        var igByType = (isLiveWindowFy() && LIVE.igByType) ? LIVE.igByType : [];
-        var hasIgByType = !!(igByType && igByType.length);
-        var igByTypeCardHtml = hasIgByType
-          ? '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>What works best, by type — Instagram ' + infoTip('Average reach per post grouped by content format (Reel/Video, Carousel, Image) across recent Instagram posts. Refreshed once a day.', 'Instagram Business Insights (Meta)') + '</h3>' +
-                '<span class="sp-live-pill"><span class="dot"></span>Live · Meta · daily</span>' +
-              '</div>' +
-              '<div class="cap">Average reach per post by format</div>' +
-              '<div class="sp-chart-box h-md"><canvas id="igByTypeChart"></canvas></div>' +
-              '<div class="ai-insight" id="igByTypeChartIns"></div>' +
-            '</div>'
-          : whatWorksBestCard('What works best, by type — Instagram', 'Instagram');
+        var hasIgAud = hasAgeGender || hasLocations;
+        var igColor = ACC_COLORS.mag_instagram;
 
+        // Live 28-day Meta figures behind the KPI cards.
+        var igViewsVal = ig && ig.views28d != null ? ig.views28d : null;
+        var igVisitsVal = ig && ig.profileViews28d != null ? ig.profileViews28d : null;
+        var igReachVal = ig && ig.reach28d != null ? ig.reach28d : null;
+        var igInterVal = ig && ig.recentEngagement != null ? ig.recentEngagement : null;
+
+        // KPI cards follow kpi_cards_order: Followers, Views, Visits, Reach, Interactions,
+        // Engagement rate, Posts, Enquiries traced to social.
         var kpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Followers',
@@ -3275,17 +3275,33 @@
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
-            'Posts delivered',
-            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
-            (ig && ig.mediaCount != null) ? '<div class="delta">' + fmt(ig.mediaCount, 'count') + ' total lifetime posts</div>' : '',
-            'Recent Instagram posts captured in the current window.',
+            'Views',
+            igViewsVal != null ? fmt(igViewsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days · reels + posts + stories</div>',
+            'Total Instagram views across reels, posts and stories in the last 28 days.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
-            'Engagements',
-            st.engagements == null ? PENDING_CHIP : fmt(st.engagements, 'count'),
-            (ig && ig.recentPosts) ? '<div class="delta">Last ' + ig.recentPosts + ' posts (likes + comments)</div>' : '',
-            'Total likes and comments across recent Instagram posts.',
+            'Visits',
+            igVisitsVal != null ? fmt(igVisitsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days · profile visits</div>',
+            'Instagram profile visits in the last 28 days (profile_views).',
+            'Instagram Business Insights (Meta)'
+          ) +
+          kpiTile(
+            'Reach',
+            igReachVal != null ? fmt(igReachVal, 'count') : PENDING_CHIP,
+            (ig && ig.nonFollowerReachPct != null)
+              ? '<div class="delta">' + fmtPct(ig.nonFollowerReachPct, 1) + ' from non-followers (28d)</div>'
+              : '<div class="delta">Last 28 days · unique accounts</div>',
+            'Unique Instagram accounts reached in the last 28 days.',
+            'Instagram Business Insights (Meta)'
+          ) +
+          kpiTile(
+            'Interactions',
+            igInterVal != null ? fmt(igInterVal, 'count') : PENDING_CHIP,
+            (ig && ig.recentPosts) ? '<div class="delta">Last ' + ig.recentPosts + ' posts (likes + comments)</div>' : '<div class="delta">Recent posts</div>',
+            'Likes and comments across recent Instagram posts.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
@@ -3295,113 +3311,165 @@
             'Recent Instagram post engagement divided by 28-day account reach.',
             'Instagram Business Insights (Meta)'
           ) +
+          kpiTile(
+            'Posts delivered',
+            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
+            (ig && ig.mediaCount != null) ? '<div class="delta">' + fmt(ig.mediaCount, 'count') + ' total lifetime posts</div>' : deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
+            'Recent Instagram posts captured in the latest tracking window.',
+            'Instagram Business Insights (Meta)'
+          ) +
           enquiriesTile(
             ['instagram'],
             'People who reached us through Instagram and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
-          kpiTile(
-            'Reached beyond followers',
-            (ig && ig.nonFollowerReachPct != null) ? fmtPct(ig.nonFollowerReachPct, 1) : PENDING_CHIP,
-            (ig && ig.reachNonFollower28d != null)
-              ? '<div class="delta">' + fmt(ig.reachNonFollower28d, 'count') + ' of ' + fmt((ig.reachFollower28d || 0) + ig.reachNonFollower28d, 'count') + ' accounts reached were non-followers (28d)</div>'
-              : '<div class="delta">Instagram figure to be pulled</div>',
-            'Share of Instagram reach coming from non-followers (last 28 days).',
-            'Instagram Business Insights (Meta)'
-          ) +
         '</div>';
 
-        root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>Instagram</strong> — its own metrics (Meta Insights). Shared metrics re-slice to this account; cross-account cards are hidden.</p>' +
-          kpisHtml +
-          '<div class="sp-grid">' +
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Instagram — Meta Business Suite ' + infoTip('Live Instagram Business metrics from Meta Insights (28-day reach and recent content interactions with monthly trend sparklines). Metrics not yet connected are marked pending.', 'Instagram Business Insights (Meta)') + '</h3>' +
-                (ig ? '<span class="sp-live-pill"><span class="dot"></span>Live · last 28 days</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div class="sp-mini-grid cols-6">' +
-                '<div class="sp-mini-box"><div class="m-label">Views ' + infoTip('Total Instagram views across reels, posts and stories in the last 28 days.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.views28d != null ? fmtCompact(ig.views28d) : PENDING_CHIP) + '</div><div class="m-sub">Last 28 days</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Reach ' + infoTip('Unique Instagram accounts reached in the last 28 days, with monthly reach trend sparkline.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.reach28d != null ? fmtCompact(ig.reach28d) : PENDING_CHIP) + '</div>' +
-                  (igTrend.length >= 2 ? '<div class="sp-spark"><canvas id="igReachSpark"></canvas></div>' : '<div class="m-sub">Last 28 days</div>') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Content interactions ' + infoTip('Likes and comments on recent posts, with monthly total-interactions trend sparkline.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.recentEngagement != null ? fmt(ig.recentEngagement, 'count') : PENDING_CHIP) + '</div>' +
-                  (igTrend.length >= 2 ? '<div class="sp-spark"><canvas id="igInterSpark"></canvas></div>' : '<div class="m-sub">Recent posts</div>') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Link clicks ' + infoTip('Website link taps plus profile button taps (address, call, email, text) on Instagram, last 28 days.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.linkClicks28d != null ? fmt(ig.linkClicks28d, 'count') : PENDING_CHIP) + '</div><div class="m-sub">Last 28 days</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Visits ' + infoTip('Instagram profile visits in the last 28 days.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.profileViews28d != null ? fmt(ig.profileViews28d, 'count') : PENDING_CHIP) + '</div><div class="m-sub">Last 28 days</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Follows ' + infoTip('Net new Instagram follows (follows minus unfollows) over the last 28 days. Meta\'s API exposes only the net figure.', 'Instagram Business Insights (Meta)') + '</div><div class="m-val">' + (ig && ig.netFollows28d != null ? (ig.netFollows28d >= 0 ? '+' : '') + fmt(ig.netFollows28d, 'count') : PENDING_CHIP) + '</div><div class="m-sub">Net · last 28 days</div></div>' +
-              '</div>' +
+        // ── Monthly series for the four headline graphs (all FY-aware) ──
+        // Followers = end-of-month from weekly Apify snapshots (Meta exposes no IG follower
+        // history). Views / Reach / Interactions = per-month totals from public.meta_ig_monthly.
+        var igFollowersMonthly = monthlyFollowersFromSnaps(st.snaps);
+        var hasFolMonthly = igFollowersMonthly.length >= 2;
+        var igViewsMonthly = igTrend
+          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
+        var hasViewsMonthly = igViewsMonthly.length >= 1;
+        var igReachMonthly = igTrend
+          .filter(function (r) { return r.reach != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), reach: r.reach }; });
+        var hasReachMonthly = igReachMonthly.length >= 1;
+        var igInterMonthly = igTrend
+          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
+        var hasInterMonthly = igInterMonthly.length >= 1;
+
+        // graph_1 — Follower growth (followers line + green dashed per-month 0.5% target).
+        var followerGrowthCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Follower growth ' + infoTip('End-of-month Instagram followers against a 0.5%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 0.5%. Follower history comes from the weekly audience snapshots. Respects the Financial year toggle.', 'Weekly Instagram follower snapshots (end-of-month)') + '</h3>' +
+              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
+            (hasFolMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="igPaceChart"></canvas></div><div class="ai-insight" id="igPaceChartIns"></div>'
+              : pendingBox('Monthly follower history building', 'Once at least two months of Instagram follower snapshots are recorded, this pace comparison draws automatically.')) +
+          '</div>';
 
-            followersOverTimeCard('Followers over time — Instagram', 'igFollowersChart', st.snaps, 'Instagram') +
-            igByTypeCardHtml +
-
-            '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>Net follower growth — Instagram ' + infoTip('Net new follows (follows minus unfollows) over the last 28 days, with the current follower total. Instagram\'s API exposes only NET change — gross unfollows are not available.', 'Instagram Business Insights (Meta)') + '</h3>' +
-                (ig && ig.netFollows28d != null ? '<span class="sp-live-pill"><span class="dot"></span>Live · last 28 days</span>' : PENDING_CHIP) +
-              '</div>' +
-              (ig && ig.netFollows28d != null
-                ? '<div class="sp-mini-grid cols-2">' +
-                    '<div class="sp-mini-box"><div class="m-label">Net new follows</div><div class="m-val ' + (ig.netFollows28d >= 0 ? 'pos' : 'neg') + '">' + (ig.netFollows28d >= 0 ? '+' : '') + fmt(ig.netFollows28d, 'count') + '</div><div class="m-sub">Last 28 days</div></div>' +
-                    '<div class="sp-mini-box"><div class="m-label">Current followers</div><div class="m-val">' + (ig.followers != null ? fmt(ig.followers, 'count') : '—') + '</div><div class="m-sub">As of ' + (ig.asOf || 'today') + '</div></div>' +
-                  '</div>' +
-                  '<p class="sp-context-line">Meta\'s Instagram API reports net follower change only; gross unfollows aren\'t exposed, so a follows-vs-unfollows split isn\'t available.</p>'
-                : pendingBox('Instagram unfollows unavailable via API', 'Meta\'s Instagram Graph API does not expose gross unfollows, so only net follower snapshots can be tracked over time.')) +
+        // graph_2 — Views per month (line + green dashed benchmark that grows 5% on the prior month).
+        var viewsMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Views per month ' + infoTip('Total Instagram views (reels, posts and stories) each month, against a benchmark that grows 5% on the previous month\'s views (green dashed line). Respects the Financial year toggle.', 'Instagram Business Insights (Meta) · views') + '</h3>' +
+              (hasViewsMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
+            (hasViewsMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="igViewsChart"></canvas></div><div class="ai-insight" id="igViewsChartIns"></div>'
+              : pendingBox('Monthly views building', 'Instagram monthly views appear here as Meta history is collected — the current and recent months fill first.')) +
+          '</div>';
 
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Top posts ' + infoTip('Recent Instagram posts ranked by engagement (likes + comments), each with its live per-post reach and calculated engagement rate.', 'Instagram Business Insights (Meta)') + '</h3>' +
-                (LIVE.topPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div id="igTopPostsHost"></div>' +
+        // graph_3 — Reach per month (line + green dashed benchmark that grows 7% on the prior month).
+        var reachMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Reach per month ' + infoTip('Unique Instagram accounts reached each month, against a benchmark that grows 7% on the previous month\'s reach (green dashed line). Respects the Financial year toggle.', 'Instagram Business Insights (Meta) · reach') + '</h3>' +
+              (hasReachMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
+            (hasReachMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="igReachChart"></canvas></div><div class="ai-insight" id="igReachChartIns"></div>'
+              : pendingBox('Monthly reach building', 'Instagram monthly reach appears here as Meta history is collected — the current and recent months fill first.')) +
+          '</div>';
 
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Audience — who follows us ' + infoTip('Lifetime demographic snapshot of current Instagram followers by age, gender and top cities.', 'Instagram Business Insights (Meta)') + '</h3>' +
-                '<span class="sp-tag-pill">Quarterly</span>' +
-                ((hasAgeGender || hasLocations) ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
+        // graph_4 — Interactions per month (bar + flat green dashed 70/month benchmark).
+        var interactionsMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Interactions per month ' + infoTip('Total Instagram content interactions (likes, comments, saves, shares) each month, against a 70-interactions-a-month benchmark (green dashed line). Respects the Financial year toggle.', 'Instagram Business Insights (Meta) · total_interactions') + '</h3>' +
+              (hasInterMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasInterMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="igInterChart"></canvas></div><div class="ai-insight" id="igInterChartIns"></div>'
+              : pendingBox('Monthly interactions building', 'Instagram monthly interactions appear here as Meta history is collected — the current and recent months fill first.')) +
+          '</div>';
+
+        // Audience profile — Instagram follower age & gender + top cities (lifetime snapshot).
+        // Mirrors JC's LinkedIn "Audience profile" placement, above Top posts.
+        var audienceProfileCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Audience profile ' + infoTip('Lifetime demographic snapshot of current Instagram followers by age, gender and top cities.', 'Instagram Business Insights (Meta)') + '</h3>' +
+              '<span class="sp-tag-pill">Quarterly</span>' +
+              (hasIgAud ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
+            '</div>' +
+            '<div class="sp-aud-grid">' +
+              '<div class="sp-subcard">' +
+                '<div class="sp-subcard-head">Age &amp; gender ' + infoTip('Share of Instagram followers by age bracket and gender (women left, men right). Excludes undeclared gender.', 'Instagram Business Insights (Meta)') + '</div>' +
+                (hasAgeGender ? '<div class="sp-chart-box h-md"><canvas id="igAgeGenderChart"></canvas></div>' : pendingBox('', 'Instagram age & gender demographics not loaded yet.')) +
               '</div>' +
-              '<div class="sp-aud-grid">' +
-                '<div class="sp-subcard">' +
-                  '<div class="sp-subcard-head">Age &amp; gender ' + infoTip('Share of Instagram followers by age bracket and gender (women left, men right). Excludes undeclared gender.', 'Instagram Business Insights (Meta)') + '</div>' +
-                  (hasAgeGender ? '<div class="sp-chart-box h-md"><canvas id="igAgeGenderChart"></canvas></div>' : pendingBox('', 'Instagram age & gender demographics not loaded yet.')) +
-                '</div>' +
-                '<div class="sp-subcard">' +
-                  '<div class="sp-subcard-head">Top locations ' + infoTip('Top cities where Instagram followers are based, as a share of the located audience.', 'Instagram Business Insights (Meta)') + '</div>' +
-                  (hasLocations ? '<div class="sp-chart-box h-md"><canvas id="igLocationsChart"></canvas></div>' : pendingBox('', 'Instagram city demographics not loaded yet.')) +
-                '</div>' +
+              '<div class="sp-subcard">' +
+                '<div class="sp-subcard-head">Top locations ' + infoTip('Top cities where Instagram followers are based, as a share of the located audience.', 'Instagram Business Insights (Meta)') + '</div>' +
+                (hasLocations ? '<div class="sp-chart-box h-md"><canvas id="igLocationsChart"></canvas></div>' : pendingBox('', 'Instagram city demographics not loaded yet.')) +
               '</div>' +
             '</div>' +
           '</div>';
 
-        drawFollowersLine('igFollowersChart', st.snaps);
-        aiInsightForChart('igFollowersChartIns', _charts['igFollowersChart'], {
-          key: 'sp-instagram-followers',
-          title: 'Instagram — followers over time',
-          context: 'End-of-period Instagram follower count, from weekly audience snapshots.'
-        });
-        if (hasIgByType) {
-          drawHbar(
-            'igByTypeChart',
-            igByType.map(function (b) { return b.type + ' (' + b.count + ')'; }),
-            igByType.map(function (b) { return b.avgReach; }),
-            { color: PAL[0], pct: false }
-          );
-          aiInsightForChart('igByTypeChartIns', _charts['igByTypeChart'], {
-            key: 'sp-instagram-by-type',
-            title: 'Instagram — average reach by post type',
-            context: 'Horizontal bars: average reach per post by post type (count in brackets). Which formats reach furthest.'
+        // Top posts — recent Instagram posts ranked by engagement (mirrors JC's LinkedIn).
+        var igPosts = isLiveWindowFy() ? LIVE.topPosts : [];
+        var topPostsCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Top posts ' + infoTip('Recent Instagram posts ranked by engagement (likes + comments), each with its live per-post reach and calculated engagement rate.', 'Instagram Business Insights (Meta)') + '</h3>' +
+              (igPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
+            '</div>' +
+            '<div id="igTopPostsHost"></div>' +
+          '</div>';
+
+        root.innerHTML =
+          kpisHtml +
+          '<div class="sp-grid">' +
+            followerGrowthCard +
+            viewsMonthlyCard +
+            reachMonthlyCard +
+            interactionsMonthlyCard +
+            audienceProfileCard +
+            topPostsCard +
+          '</div>';
+
+        if (hasFolMonthly) {
+          drawFollowersPaceMonthly('igPaceChart', igFollowersMonthly, 0.5, igColor);
+          aiInsightForChart('igPaceChartIns', _charts['igPaceChart'], {
+            key: 'sp-instagram-follower-growth',
+            title: 'Instagram — follower growth vs 0.5%/mo target',
+            context: 'End-of-month Instagram followers (line) against each month\'s 0.5%-growth target (dashed). Whether the account is keeping pace.',
+            benchmarks: { monthly_growth_pct: 0.5 }
           });
         }
-        if (igTrend.length >= 2) {
-          var labels = igTrend.map(function (r) { return monthLbl(r.month); });
-          drawSparkline('igReachSpark', labels, igTrend.map(function (r) { return r.reach; }), PAL[0]);
-          drawSparkline('igInterSpark', labels, igTrend.map(function (r) { return r.interactions; }), PAL[2]);
+        if (hasViewsMonthly) {
+          drawMonthlyMetricPace('igViewsChart', igViewsMonthly, 'views', { growthPct: 5, label: 'Views', color: igColor });
+          aiInsightForChart('igViewsChartIns', _charts['igViewsChart'], {
+            key: 'sp-instagram-views',
+            title: 'Instagram — views per month',
+            context: 'Monthly Instagram views (line) against a benchmark that grows 5% on the previous month (dashed).',
+            benchmarks: { monthly_growth_pct: 5 }
+          });
         }
-        mountTopPostsTable('igTopPostsHost', isLiveWindowFy() ? LIVE.topPosts : []);
+        if (hasReachMonthly) {
+          drawMonthlyMetricPace('igReachChart', igReachMonthly, 'reach', { growthPct: 7, label: 'Reach', color: igColor });
+          aiInsightForChart('igReachChartIns', _charts['igReachChart'], {
+            key: 'sp-instagram-reach',
+            title: 'Instagram — reach per month',
+            context: 'Monthly unique accounts reached (line) against a benchmark that grows 7% on the previous month (dashed).',
+            benchmarks: { monthly_growth_pct: 7 }
+          });
+        }
+        if (hasInterMonthly) {
+          drawMonthlyMetricBar('igInterChart', igInterMonthly, 'interactions', { benchmark: 70, benchLabel: 'Benchmark', label: 'Interactions', color: igColor, valueLabels: true });
+          aiInsightForChart('igInterChartIns', _charts['igInterChart'], {
+            key: 'sp-instagram-interactions',
+            title: 'Instagram — interactions per month',
+            context: 'Monthly Instagram interactions (bars) against a flat 70-a-month benchmark (dashed).',
+            benchmarks: { interactions_per_month: 70 }
+          });
+        }
+        mountTopPostsTable('igTopPostsHost', igPosts);
         if (hasAgeGender) drawAgeGenderPyramid('igAgeGenderChart', demo.ageGender);
         if (hasLocations) {
           drawHbar(

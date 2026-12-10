@@ -486,3 +486,38 @@
   time (`fbWinLatest`). Cards now = big 28-day figure + "Last 28 days" note (+ the Followers/Video sub-rows). The
   `.mc-spark` CSS and `metaKpiCard`'s `sparkId` branch are left in place (generic/unused). `fbFollowersMonthly`/
   `hasFolMonthly` stay (still feed the big "Follower growth" `fbPaceChart`). Frontend-only; needs a redeploy.
+
+- **Instagram view rebuilt to MIRROR JC's LinkedIn / Facebook (2026-12-10o).** `renderInstagram()` was
+  restructured away from its bespoke layout (the "Instagram — Meta Business Suite" 6-col mini-grid, "Followers
+  over time" line, "What works best by type" Hbar, "Net follower growth" card + reach/inter sparklines) into the
+  same shape as the LinkedIn/Facebook tabs: a KPI grid in a FIXED order + **four headline monthly graphs** +
+  **Audience profile** + **Top posts**, each graph carrying a generic `aiInsightForChart` "AI insights:" line.
+  (1) The **"Showing Instagram —…" `sp-context-line`** above the KPI cards was REMOVED (matches JC/FB).
+  (2) **KPI cards follow kpi_cards_order**: Followers, Views, Visits, Reach, Interactions, Engagement rate,
+  Posts delivered, Enquiries traced to social — all plain `kpiTile`s (not FB's `metaKpiCard`). Views←`ig.views28d`,
+  Visits←`ig.profileViews28d`, Reach←`ig.reach28d` (+ non-follower % in its note), Interactions←`ig.recentEngagement`
+  (likes+comments on recent posts). DROPPED (not in the list): the old "Engagements" tile, "Reached beyond
+  followers", the Meta-Business-Suite mini-grid, and the "Net follower growth" card.
+  (3) **graph_1 Follower growth** (`igPaceChart`, `drawFollowersPaceMonthly(…, 0.5, ACC_COLORS.mag_instagram)`) —
+  pink followers line + green dashed **0.5%/mo** target; data = `monthlyFollowersFromSnaps(st.snaps)` (end-of-month
+  from weekly Apify snapshots; Meta exposes NO IG follower history). Needs ≥2 months → pending until the snapshot
+  history grows (only Nov+Dec 2026 today).
+  (4) **graph_2 Views per month** (`igViewsChart`, LINE) + (5) **graph_3 Reach per month** (`igReachChart`, LINE) —
+  both via `drawMonthlyMetricPace` with a COMPOUNDING pace benchmark (prev month's actual +N%): Views **5%/mo**,
+  Reach **7%/mo**. (6) **graph_4 Interactions per month** (`igInterChart`, BAR + value labels) via
+  `drawMonthlyMetricBar` with a FLAT **70/mo** benchmark. graphs 2–4 read `public.meta_ig_monthly` (`LIVE.igTrend`,
+  FY-filtered on `r.month`, label `r.month.slice(0,7)`). AI-insight keys: `sp-instagram-follower-growth` / `-views`
+  / `-reach` / `-interactions`.
+  (7) **Audience profile** = the existing IG age&gender + top-cities demographics card (`LIVE.igDemo`), retitled
+  "Audience — who follows us" → **"Audience profile"** and moved above Top posts (IG has no LinkedIn-style
+  seniority/industry, so it keeps the 2 subcards, NOT `liAudienceCardHtml`). (8) **Top posts** kept
+  (`igTopPostsHost`, `mountTopPostsTable`). Removed draw calls: `drawFollowersLine('igFollowersChart')`, the
+  by-type Hbar + its `drawSparkline('igReachSpark'/'igInterSpark')`. `LIVE.igByType` is still fetched but now
+  unused on this tab (harmless).
+  **Backend for graph_2 (monthly Views):** `public.meta_ig_monthly` gained a nullable **`views`** integer column
+  (migration `add_views_to_meta_ig_monthly`, applied). `server/metrics/meta-ig-trend.js` now ALSO fetches `views`
+  per calendar month (total_value, same as reach/interactions): `refreshRecentMonths` fills current+prev month
+  (coalesce-guarded), and a new **`backfillViews()`** fills null-views months newest-first (cap 13/call, idempotent).
+  `/meta-ig-trend` rows now carry `views`. Reach/interactions already had full 13-month history; views builds from
+  now (graph shows pending until the first post-deploy IG-trend read). **app.js NOT bumped. Server + frontend +
+  migration (applied); needs a manual Cloud Run redeploy** (page + the new monthly views column feed).

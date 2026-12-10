@@ -19,8 +19,8 @@ const MONTHS_RETURNED = 13;
 const REFRESH_MONTHS = 2;   // current + previous month, refreshed on each cache-miss
 
 const SRC =
-  'Live (Meta Graph API → public.meta_ig_monthly): Instagram monthly reach + content ' +
-  'interactions (total_value per calendar month, 30-day-capped). Current + previous month ' +
+  'Live (Meta Graph API → public.meta_ig_monthly): Instagram monthly reach, content ' +
+  'interactions + views (total_value per calendar month, 30-day-capped). Current + previous month ' +
   'refreshed on read; older months are the backfill. Instagram only — Facebook page reach ' +
   'is deprecated by Meta.';
 
@@ -62,16 +62,52 @@ async function refreshRecentMonths(igId, token) {
     try {
       const reach = await monthMetric(igId, token, 'reach', ms);
       const interactions = await monthMetric(igId, token, 'total_interactions', ms);
-      if (reach == null && interactions == null) continue;
+      // Views (reels + posts + stories) over the calendar month — isolated so a transient
+      // null never wipes a cached value (coalesce on conflict).
+      const views = await monthMetric(igId, token, 'views', ms).catch(() => null);
+      if (reach == null && interactions == null && views == null) continue;
       await q(
-        `insert into public.meta_ig_monthly (month_start, reach, interactions)
-         values ($1::date, $2, $3)
+        `insert into public.meta_ig_monthly (month_start, reach, interactions, views)
+         values ($1::date, $2, $3, $4)
          on conflict (month_start) do update
-           set reach = excluded.reach, interactions = excluded.interactions, captured_at = now()`,
-        [ymd(ms), reach, interactions],
+           set reach = excluded.reach,
+               interactions = excluded.interactions,
+               views = coalesce(excluded.views, public.meta_ig_monthly.views),
+               captured_at = now()`,
+        [ymd(ms), reach, interactions, views],
       );
     } catch (err) {
       console.error('[meta-ig-trend] refresh', ymd(ms), 'failed:', err.message);
+    }
+  }
+}
+
+// `views` was added after reach/interactions were first backfilled, so existing months have
+// null views. Fill them opportunistically (newest first, capped) until the column catches up;
+// `views` supports total_value/period=day the same way reach does. Idempotent — only touches
+// rows where views is still null, so the candidate set shrinks to empty in steady state.
+const VIEWS_BACKFILL_CAP = 13;
+async function backfillViews(igId, token) {
+  const rows = await q(
+    `select month_start from public.meta_ig_monthly
+      where views is null
+      order by month_start desc
+      limit $1`,
+    [VIEWS_BACKFILL_CAP],
+  );
+  for (const r of rows) {
+    const ms = new Date(`${String(r.month_start).slice(0, 10)}T00:00:00Z`);
+    try {
+      const views = await monthMetric(igId, token, 'views', ms);
+      if (views == null) continue;
+      await q(
+        `update public.meta_ig_monthly
+            set views = $2, captured_at = now()
+          where month_start = $1::date and views is null`,
+        [ymd(ms), views],
+      );
+    } catch (err) {
+      console.error('[meta-ig-trend] views backfill', ymd(ms), 'failed:', err.message);
     }
   }
 }
@@ -87,9 +123,14 @@ export async function getMetaIgTrend() {
     } catch (err) {
       console.error('[meta-ig-trend] refresh batch failed:', err.message);
     }
+    try {
+      await backfillViews(config.meta.igId, config.meta.pageToken);
+    } catch (err) {
+      console.error('[meta-ig-trend] views backfill batch failed:', err.message);
+    }
   }
   const rows = await q(
-    `select to_char(month_start, 'YYYY-MM-DD') as month, reach, interactions
+    `select to_char(month_start, 'YYYY-MM-DD') as month, reach, interactions, views
        from public.meta_ig_monthly
       order by month_start desc
       limit $1`,
@@ -100,6 +141,7 @@ export async function getMetaIgTrend() {
       month: r.month,
       reach: r.reach == null ? null : Number(r.reach),
       interactions: r.interactions == null ? null : Number(r.interactions),
+      views: r.views == null ? null : Number(r.views),
     }))
     .reverse();   // ascending, oldest → newest, for the chart
   return {
