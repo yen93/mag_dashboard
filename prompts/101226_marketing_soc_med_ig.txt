@@ -1,0 +1,42 @@
+## main_task: update social_platforms.html > Platform: "Instagram"
+1. remove "Showing Instagram —..." line above the kpi cards
+2. update kpi cards and follow kpi_cards_order. remove cards not listed.
+3. create follower_growth graph. 
+4. create views_graph
+5. create reach_graph
+6. create interactions_graph
+7. add an "Audience Profile" section similar to the one in "JC's LinkedIn"
+8. add "Top posts" section similar to the one in "JC's LinkedIn"
+9. there should also be AI insights for all graphs
+
+**reach_graph:**
+1. graph name: "Reach per month"
+2. line graph
+3. add a benchmark line that follows a 7% growth per month based on the last month's number.
+
+**interactions graph:**
+1. graph name: "Interactions per month"
+2. bar graph
+3. add a benchmark line of 70 per month
+
+**views_graph:**
+1. graph name: "Views per month"
+2. line graph
+3. add a benchmark line that follows a 5% growth per month based on the last month's number. 
+
+**follower_growth:**
+1. graph name: "Follower Growth"
+2. line graph
+3. add a benchmark line that follows the same 0.5% growth per month based on the last month's follower. 
+4. reference: social_platforms.html > Platform: "JC's LinkedIn"
+
+**kpi_cards_order:**
+Followers
+Views
+Visits
+Reach
+Interactions
+engagement rate
+posts
+Enquiries traced to social
+

@@ -477,3 +477,12 @@
   "Last 28 days" note and the trend-building note. Isolated `.catch`→null like the rest, so if the Page token
   doesn't serve `page_video_view_time` the row just doesn't appear. Server + frontend + migration (applied); needs
   the same manual Cloud Run redeploy.
+  **Main-card sparklines REMOVED (2026-12-10n).** Per request, all five FB main cards dropped their line graphs:
+  the `metaKpiCard` `sparkId` args, the five `drawSparkline` calls (`fbFollowersSpark`/`fbViewsSpark`/`fbVisitsSpark`/
+  `fbInterSpark`/`fbVideoSpark`), the per-metric window series (`fbWinSeries` + `winMediaViews`/`winPageViews`/
+  `winInteractions`/`winVideoViews`), the `*SparkOk` flags, and the now-dead `fbWindowNote()` "trend building"
+  notes were all deleted. **KEPT:** the `meta_fb_metric_daily` sync + `/meta-fb-window` route + `LIVE.fbWindow` —
+  the latest snapshot still feeds the Followers card's Follows/Unfollows/Net and the Video views card's Watch
+  time (`fbWinLatest`). Cards now = big 28-day figure + "Last 28 days" note (+ the Followers/Video sub-rows). The
+  `.mc-spark` CSS and `metaKpiCard`'s `sparkId` branch are left in place (generic/unused). `fbFollowersMonthly`/
+  `hasFolMonthly` stay (still feed the big "Follower growth" `fbPaceChart`). Frontend-only; needs a redeploy.
