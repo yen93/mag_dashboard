@@ -401,3 +401,21 @@
   rows now carry `views` + `interactions` (ascending). The two graphs show `pending` until the cache fills,
   which happens automatically on the first page view after redeploy. **app.js NOT bumped. Needs a manual
   Cloud Run redeploy** (server + page). The migration is already applied.
+
+- **Facebook main KPI cards → Meta-Business-Suite look + layout split (2026-12-10j).** On `renderFacebook()`
+  the **5 main KPI cards** (Followers, Views, Visits, Interactions, Video views) were redesigned to mirror
+  Meta Business Suite's "Performance" cards — a title, a big figure, a delta/sub line, and a **monthly trend
+  sparkline on the right**. New shared builder **`metaKpiCard({title,info,src,valHtml,deltaHtml,sparkId})`**
+  (next to `kpiTile`) + new CSS `.sp-meta-grid`/`.sp-meta-card` (big-figure card w/ `.mc-head`/`.mc-body`/
+  `.mc-val`/`.mc-spark`, reuses `.delta` pos/neg). Sparklines via the existing `drawSparkline()` and are
+  attached **only where a genuine ≥2-point monthly series exists**: Followers (`fbFollowersSpark` ←
+  `fbReconstructedMonths()`), Visits (`fbVisitsSpark` ← monthly `page_views_total`, i.e. `fbTrend.views`),
+  Interactions (`fbInterSpark` ← `fbTrend.interactions`). **Views** (`page_media_view`) and **Video views**
+  (`page_video_views`) have NO monthly history, so they keep the 28-day figure with a "Last 28 days" note and
+  NO sparkline (no fabricated trend). Followers keeps its compare-toggle delta (`deltaHtmlFromPair`); the
+  other four keep their 28-day window notes. The **remaining 4 KPI cards** (Engagement rate, Link clicks,
+  Posts delivered, Enquiries traced to social) were MOVED BELOW the main cards as a second `sp-kpi-grid`
+  (`restKpisHtml`). The monthly-series computation block was hoisted above the card HTML (so spark availability
+  is known first); the three headline graphs (`fbPaceChart`/`fbViewsChart`/`fbInterChart`) + Audience profile +
+  Top posts are unchanged. `root.innerHTML = mainCardsHtml + restKpisHtml + sp-grid`. Frontend-only, no app.js
+  bump, no server/route change; needs a manual Cloud Run redeploy.

@@ -123,6 +123,63 @@
     .sp-kpi .delta.pos { color: var(--pos); }
     .sp-kpi .delta.neg { color: var(--neg); }
 
+    /* Meta-Business-Suite-style main KPI cards: big figure + delta + a monthly trend spark. */
+    .sp-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .sp-meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px 15px;
+      box-shadow: var(--sp-shadow);
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .sp-meta-card:hover, .sp-meta-card:focus-within {
+      transform: translateY(-2px);
+      box-shadow: var(--sp-shadow-lift);
+      position: relative;
+      z-index: 40;
+    }
+    .sp-meta-card .mc-head {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.3;
+      margin-bottom: 10px;
+    }
+    .sp-meta-card .mc-body {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sp-meta-card .mc-left { min-width: 0; }
+    .sp-meta-card .mc-val {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1.12;
+    }
+    .sp-meta-card .delta { font-size: 12px; font-weight: 600; color: var(--text-muted); line-height: 1.35; margin-top: 5px; }
+    .sp-meta-card .delta.pos { color: var(--pos); }
+    .sp-meta-card .delta.neg { color: var(--neg); }
+    .sp-meta-card .mc-spark {
+      width: 44%;
+      max-width: 170px;
+      height: 46px;
+      position: relative;
+      flex: none;
+    }
+
     /* "Δ Compare" button in the controls bar + the figures table inside its modal. */
     .sp-cmp-btn {
       display: inline-flex;
@@ -1306,6 +1363,22 @@
           '<div class="label"><span>' + esc(label) + '</span>' + infoTip(info, src) + '</div>' +
           '<div class="value">' + valHtml + '</div>' +
           (subHtml || '') +
+        '</div>';
+      }
+
+      // Meta-Business-Suite-style KPI card: title, big figure, a delta/sub line, and an
+      // optional monthly trend sparkline on the right (pass sparkId only when ≥2 real
+      // monthly points exist — the canvas is drawn with drawSparkline after render).
+      function metaKpiCard(o) {
+        return '<div class="sp-meta-card">' +
+          '<div class="mc-head"><span>' + esc(o.title) + '</span>' + infoTip(o.info, o.src) + '</div>' +
+          '<div class="mc-body">' +
+            '<div class="mc-left">' +
+              '<div class="mc-val">' + o.valHtml + '</div>' +
+              (o.deltaHtml || '') +
+            '</div>' +
+            (o.sparkId ? '<div class="mc-spark"><canvas id="' + esc(o.sparkId) + '"></canvas></div>' : '') +
+          '</div>' +
         '</div>';
       }
 
@@ -2901,46 +2974,74 @@
           fbClicksVal = fbPosts.reduce(function (s, p) { return s + (p.linkClicks || 0); }, 0);
         }
 
-        // KPI cards in the fixed card order: Followers, Views, Visits, Interactions, Video views,
-        // Engagement rate, Link clicks, Posts, Enquiries traced to social. Cards not in that list
-        // (Engagements) are dropped; Views/Visits/Interactions/Video/Link clicks are promoted from
-        // the old 28-day mini-grid into first-class tiles.
-        var kpisHtml = '<div class="sp-kpi-grid">' +
-          kpiTile(
-            'Followers',
-            st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count'),
-            deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers),
-            'Current Facebook Page followers for MyAdventure Group.',
-            'Facebook Page Insights (Meta)'
-          ) +
-          kpiTile(
-            'Views',
-            fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
-            '<div class="delta">Last 28 days</div>',
-            'Total Facebook content / page views in the last 28 days.',
-            'Facebook Page Insights (Meta)'
-          ) +
-          kpiTile(
-            'Visits',
-            fbVisitsVal != null ? fmt(fbVisitsVal, 'count') : PENDING_CHIP,
-            '<div class="delta">Last 28 days · page visits</div>',
-            'Total Facebook Page visits (page_views_total) over the last 28 days.',
-            'Facebook Page Insights (Meta)'
-          ) +
-          kpiTile(
-            'Interactions',
-            fbInteractionsVal != null ? fmt(fbInteractionsVal, 'count') : PENDING_CHIP,
-            '<div class="delta">Last 28 days · post interactions</div>',
-            'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days.',
-            'Facebook Page Insights (Meta)'
-          ) +
-          kpiTile(
-            'Video views',
-            fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
-            '<div class="delta">Last 28 days</div>',
-            'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API.',
-            'Facebook Page Insights (Meta)'
-          ) +
+        // ── Monthly series for the sparklines + the three headline graphs (all FY-aware) ──
+        // graph_1 followers = Meta-reconstructed end-of-month history; graph_2 views +
+        // graph_3 interactions = per-month sums from public.meta_fb_monthly (fbTrend).
+        var fbFollowersMonthly = fbReconstructedMonths();
+        var hasFolMonthly = !!(fbFollowersMonthly && fbFollowersMonthly.length >= 2);
+        var fbViewsMonthly = fbTrend
+          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
+        var hasViewsMonthly = fbViewsMonthly.length >= 1;
+        var fbInterMonthly = fbTrend
+          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
+        var hasInterMonthly = fbInterMonthly.length >= 1;
+
+        // Sparkline availability — only draw a trend line where ≥2 real monthly points exist.
+        var folSparkOk = hasFolMonthly;
+        var visitSparkOk = fbViewsMonthly.length >= 2;   // monthly page_views_total = "Visits"
+        var interSparkOk = fbInterMonthly.length >= 2;
+
+        // ── Main KPI cards — Meta-Business-Suite style (big figure + monthly trend spark) ──
+        // Order: Followers, Views, Visits, Interactions, Video views. A sparkline is attached
+        // only where we have a genuine monthly series (Followers, Visits, Interactions); Views
+        // (page_media_view) and Video views have no monthly history, so they show the 28-day
+        // figure without a fabricated trend.
+        var mainCardsHtml = '<div class="sp-meta-grid">' +
+          metaKpiCard({
+            title: 'Followers',
+            info: 'Current Facebook Page followers for MyAdventure Group, with the reconstructed end-of-month follower trend.',
+            src: 'Facebook Page Insights (Meta)',
+            valHtml: st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count'),
+            deltaHtml: deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers),
+            sparkId: folSparkOk ? 'fbFollowersSpark' : null
+          }) +
+          metaKpiCard({
+            title: 'Views',
+            info: 'Total Facebook content / page views in the last 28 days (page_media_view, falling back to page_views_total).',
+            src: 'Facebook Page Insights (Meta)',
+            valHtml: fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
+            deltaHtml: '<div class="delta">Last 28 days</div>'
+          }) +
+          metaKpiCard({
+            title: 'Visits',
+            info: 'Total Facebook Page visits (page_views_total) over the last 28 days, with the monthly page-visits trend.',
+            src: 'Facebook Page Insights (Meta)',
+            valHtml: fbVisitsVal != null ? fmt(fbVisitsVal, 'count') : PENDING_CHIP,
+            deltaHtml: '<div class="delta">Last 28 days · page visits</div>',
+            sparkId: visitSparkOk ? 'fbVisitsSpark' : null
+          }) +
+          metaKpiCard({
+            title: 'Interactions',
+            info: 'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days, with the monthly interactions trend.',
+            src: 'Facebook Page Insights (Meta)',
+            valHtml: fbInteractionsVal != null ? fmt(fbInteractionsVal, 'count') : PENDING_CHIP,
+            deltaHtml: '<div class="delta">Last 28 days · post interactions</div>',
+            sparkId: interSparkOk ? 'fbInterSpark' : null
+          }) +
+          metaKpiCard({
+            title: 'Video views',
+            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API.',
+            src: 'Facebook Page Insights (Meta)',
+            valHtml: fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
+            deltaHtml: '<div class="delta">Last 28 days</div>'
+          }) +
+        '</div>';
+
+        // ── The remaining KPI cards, moved below the main cards ──
+        // Engagement rate, Link clicks, Posts delivered, Enquiries traced to social.
+        var restKpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Engagement rate',
             st.engRate == null ? PENDING_CHIP : fmtPct(st.engRate, 1),
@@ -2967,20 +3068,6 @@
             'People who reached us through Facebook and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
         '</div>';
-
-        // ── Monthly series for the three headline graphs (all FY-aware) ──
-        // graph_1 followers = Meta-reconstructed end-of-month history; graph_2 views +
-        // graph_3 interactions = per-month sums from public.meta_fb_monthly (fbTrend).
-        var fbFollowersMonthly = fbReconstructedMonths();
-        var hasFolMonthly = !!(fbFollowersMonthly && fbFollowersMonthly.length >= 2);
-        var fbViewsMonthly = fbTrend
-          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
-        var hasViewsMonthly = fbViewsMonthly.length >= 1;
-        var fbInterMonthly = fbTrend
-          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
-        var hasInterMonthly = fbInterMonthly.length >= 1;
 
         // graph_1 — Follower Growth (followers line + green dashed per-month 1% target). Mirrors
         // JC's / MAG's LinkedIn "Follower growth" pace graph.
@@ -3052,7 +3139,8 @@
           '</div>';
 
         root.innerHTML =
-          kpisHtml +
+          mainCardsHtml +
+          restKpisHtml +
           '<div class="sp-grid">' +
             followerGrowthCard +
             viewsMonthlyCard +
@@ -3062,6 +3150,17 @@
           '</div>';
 
         wireFbAudImportButtons(root);
+
+        // Main-card sparklines — the monthly trend behind each headline figure.
+        if (folSparkOk) drawSparkline('fbFollowersSpark',
+          fbFollowersMonthly.map(function (r) { return r.month; }),
+          fbFollowersMonthly.map(function (r) { return r.followers; }), fbColor);
+        if (visitSparkOk) drawSparkline('fbVisitsSpark',
+          fbViewsMonthly.map(function (r) { return r.month; }),
+          fbViewsMonthly.map(function (r) { return r.views; }), fbColor);
+        if (interSparkOk) drawSparkline('fbInterSpark',
+          fbInterMonthly.map(function (r) { return r.month; }),
+          fbInterMonthly.map(function (r) { return r.interactions; }), fbColor);
 
         if (hasFolMonthly) {
           drawFollowersPaceMonthly('fbPaceChart', fbFollowersMonthly, 1, fbColor);
