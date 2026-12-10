@@ -2375,14 +2375,14 @@
           kpiTile(
             'Impressions',
             (hasLi && li.impressions != null) ? fmt(li.impressions, 'count') : PENDING_CHIP,
-            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">' + (hasLi ? 'Post impressions in period' : 'Import LinkedIn Analytics') + '</div>',
+            (hasLi && li.impressions != null) ? deltaHtmlFromPair(li.impressions, null) : '<div class="delta">Import LinkedIn Analytics</div>',
             'The number of times your posts were shown on LinkedIn.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
           ) +
           kpiTile(
             'Members reached',
             (hasLi && li.membersReached != null) ? fmt(li.membersReached, 'count') : PENDING_CHIP,
-            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">Import LinkedIn Analytics</div>',
+            (hasLi && li.membersReached != null) ? deltaHtmlFromPair(li.membersReached, null) : '<div class="delta">Import LinkedIn Analytics</div>',
             'Unique LinkedIn members reached by James\'s posts across the imported analytics window.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
           ) +
