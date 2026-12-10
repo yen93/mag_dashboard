@@ -626,9 +626,11 @@
           labels: s.months.map(monthSpanLabel),
           datasets: [
             // barPercentage:1 makes the enquiries + bookings bars touch within each month (no gap
-            // between green and blue); categoryPercentage:0.8 keeps the gap BETWEEN months.
-            { label: 'Enquiries', data: s.enq, backgroundColor: C_ENQ, borderRadius: 3, maxBarThickness: 44, barPercentage: 1.0, categoryPercentage: 0.8 },
-            { label: 'Bookings',  data: s.book, backgroundColor: C_BOOK, borderRadius: 3, maxBarThickness: 44, barPercentage: 1.0, categoryPercentage: 0.8 },
+            // between green and blue); categoryPercentage:0.8 keeps the gap BETWEEN months. NO
+            // maxBarThickness: a thickness cap shrinks each bar below its slot and centres it, which
+            // reopens the green/blue gap when there are few months — so the bars must be free to fill.
+            { label: 'Enquiries', data: s.enq, backgroundColor: C_ENQ, borderRadius: 3, barPercentage: 1.0, categoryPercentage: 0.8 },
+            { label: 'Bookings',  data: s.book, backgroundColor: C_BOOK, borderRadius: 3, barPercentage: 1.0, categoryPercentage: 0.8 },
           ],
         },
         options: {

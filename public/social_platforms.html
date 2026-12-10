@@ -2754,7 +2754,9 @@
           '</div>';
 
         wireInlineImportButtons(root);
-        var magColor = ACC_COLORS.mag_linkedin;
+        // Mirror JC's LinkedIn graph styling: purple line/bars + green benchmark
+        // (these three graphs previously used MAG green, which blended into the green benchmark line).
+        var magColor = ACC_COLORS.james_linkedin;
         if (hasFolMonthly) {
           drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 1, magColor);
           aiInsightForChart('mlPaceChartIns', _charts['mlPaceChart'], {

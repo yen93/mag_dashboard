@@ -1,0 +1,7 @@
+## update email_partners.html
+- update "enquiries vs bookings" graphs for all tab_toggles so that the green and blue bars have no space or gap between them for each month. 
+
+**tab_toggles:**
+Speaker Bureau
+The Tailor
+All

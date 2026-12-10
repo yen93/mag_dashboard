@@ -344,3 +344,12 @@
   `mlByTypeChart`, `mlImpSpark`/`mlEngSpark`, `mlMonthlyFollowsChart`). Benchmarks (1500 imp, 30 eng,
   1% growth) copied from JC as-is — adjust if MAG needs its own. Frontend-only, no app.js bump; needs a
   Cloud Run redeploy. Old version recoverable from git if the removed MAG-only cards are wanted back.
+
+- **MAG LinkedIn graph colours matched to JC's LinkedIn (2026-12-10).** The three MAG LinkedIn graphs
+  (Follower growth `mlPaceChart`, Impressions per month `mlImpMonthlyChart`, Engagement per month
+  `mlEngMonthlyChart`) were drawing their line/bars in MAG green (`ACC_COLORS.mag_linkedin` `#17a673`) —
+  the SAME green as the dashed benchmark line (`BENCH_COLOR`), so line and benchmark were
+  indistinguishable. In `renderMagLinkedin()` the single `magColor` var (used by all three draw calls)
+  now = `ACC_COLORS.james_linkedin` (purple `#7c5cff`), mirroring JC's graphs: purple line/bars + green
+  benchmark. Benchmarks are unaffected (always `BENCH_COLOR`, independent of the `color` param).
+  Frontend-only, no app.js bump; needs a Cloud Run redeploy.

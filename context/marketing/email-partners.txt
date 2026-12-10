@@ -82,3 +82,11 @@
   `categoryPercentage: 0.8` (keeps the gap BETWEEN months). ONE function feeds both the Tailor and
   Bureau charts, so this covers all three partner-toggle states (All / Tailor / Bureau). Frontend-only,
   no app.js bump; needs a Cloud Run redeploy.
+
+- **Enquiries-vs-bookings: removed maxBarThickness so bars are truly flush (2026-12-10b).** The prior
+  `barPercentage:1.0`/`categoryPercentage:0.8` fix alone wasn't enough — the datasets still carried
+  `maxBarThickness: 44`, which caps each bar below its slot width and CENTRES it when there are few months,
+  reopening the green/blue gap. Both datasets in `renderPartnerChart` now DROP `maxBarThickness` entirely, so
+  each bar fills its full sub-slot and the enquiries (green) + bookings (blue) bars touch within every month
+  (the between-month gap is still held by `categoryPercentage:0.8`). ONE builder covers all three
+  partner-toggle states (All / Tailor / Bureau). Frontend-only, no app.js bump; needs a Cloud Run redeploy.
