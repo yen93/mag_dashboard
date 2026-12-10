@@ -1,0 +1,3 @@
+## main_task: update ai_overview.html
+1. when we click on a system under system toggle, we should be routed to the mag_systems.html link for that specific system.
+2. make sure to only edit ai_overview.html and never touch the other files in this project.

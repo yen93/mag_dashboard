@@ -570,6 +570,16 @@
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('builds');
+    // AI & Automation nav override (local to AI & Automation pages; app.js is shared & untouched):
+    // the "MAG Systems" tab is renamed "Library" and moved to the last slot before the More menu.
+    (function () {
+      var nav = document.getElementById('aiAutomationNav');
+      if (!nav) return;
+      var link = nav.querySelector('a.subtab[href="mag_systems.html"]');
+      var moreWrap = nav.querySelector('.more-wrap');
+      if (link) link.textContent = 'Library';
+      if (link && moreWrap) nav.insertBefore(link, moreWrap);
+    })();
 
     var currentData = [];
     var activeTypeFilter = 'all';

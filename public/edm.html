@@ -13,8 +13,11 @@
        snapshot cache edm_report_metrics + live new-contacts-by-month
        from the activecampaign_contacts mirror). A "by type" toggle
        (All / One-off / Automated / Split test) re-slices the campaign
-       KPIs, Clicks by campaign, Click rate by month and All campaigns
-       table. Follows DESIGN_GUIDE.md and the other Marketing pages.
+       KPIs, EDM engagement trend, type table and All campaigns table.
+       Order: KPIs → EDM engagement trend (open+click, rolling 12 months) →
+       Contact segmentation → List health (4-way bands per list, with a list
+       dropdown) → type comparison table → All campaigns table.
+       Follows DESIGN_GUIDE.md and the other Marketing pages.
        ============================================================ */
     :root {
       --mkt-accent: var(--accent);
@@ -116,20 +119,6 @@
     table.data td { color: var(--text); font-variant-numeric: tabular-nums; }
     table.data tbody tr:last-child td { border-bottom: 0; }
 
-    /* ---- List health — overall split + per-list bars ---- */
-    .lh-headline { font-size: 14px; font-weight: 600; color: var(--text); margin: 2px 0 12px; }
-    .edm-split { position: relative; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); display: flex; }
-    .edm-split i { display: block; height: 100%; background: var(--mkt-accent); }
-    .edm-split-legend { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text-muted); margin: 8px 0 4px; }
-    .edm-split-legend span:first-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--mkt-accent); margin-right: 6px; vertical-align: -1px; }
-    .edm-split-legend span:last-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); margin-right: 6px; vertical-align: -1px; }
-    .edm-row { margin-top: 14px; }
-    .edm-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 5px; }
-    .edm-row-head span { font-size: 13.5px; font-weight: 600; color: var(--text); }
-    .edm-row-head b { font-size: 12.5px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .edm-track { position: relative; height: 11px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
-    .edm-track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mkt-accent); transition: width .3s ease; }
-
     /* ---- Contact segmentation — single horizontal stacked bar (like Contact activity) ---- */
     .ca-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin: 6px 0 14px; }
     .ca-bar i { display: block; height: 100%; transition: width .3s ease; }
@@ -138,6 +127,27 @@
     .ca-legend i { flex: none; width: 11px; height: 11px; border-radius: 3px; position: relative; top: 2px; }
     .ca-legend b { color: var(--text); font-weight: 600; }
     .seg-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+
+    /* ---- List health — per-list engagement bands + dropdown filter ---- */
+    .lh-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 2px 0 12px; }
+    .lh-field { display: flex; align-items: center; gap: 8px; }
+    .lh-select { font: inherit; font-size: 13.5px; padding: 7px 30px 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; max-width: 340px; }
+    .lh-mode button { padding: 6px 12px; font-size: 12.5px; }
+    .lh-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; font-size: 12px; color: var(--text-muted); }
+    .lh-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+    .lh-legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+    .lh-legend b { color: var(--text); font-weight: 600; }
+    .lh2-row { display: grid; grid-template-columns: minmax(150px, 230px) 1fr 72px; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .lh2-row.all { border-bottom: 1px solid var(--text-muted); margin-bottom: 4px; }
+    .lh2-row:last-child { border-bottom: 0; }
+    .lh2-name span { display: block; font-size: 12.5px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lh2-row.all .lh2-name span { font-weight: 700; }
+    .lh2-name small { display: block; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lh2-track { height: 22px; background: var(--surface-2); border-radius: 5px; overflow: hidden; border: 1px solid var(--border); }
+    .lh2-bar { display: flex; height: 100%; }
+    .lh2-bar i { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 10px; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap; }
+    .lh2-total { text-align: right; font-size: 12.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .lh2-empty { padding: 16px; text-align: center; font-size: 12.5px; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 8px; }
 
     /* Campaigns table card */
     .edm-campaigns-card { padding: 22px 24px; }
@@ -203,7 +213,54 @@
 
       <!-- Charts + tables -->
       <div class="edm-grid">
-        <!-- One-off vs automated vs split -->
+        <!-- EDM engagement trend (open + click rate by month) -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+              <h3>EDM engagement trend: open &amp; click rate <span class="head-info" data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, over the last 12 months. Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Re-slices by the campaign type toggle — the default (All) view is dominated by newsletters and one-off broadcasts; automated sequences, which ActiveCampaign only reports as all-time totals, land by their last-send month." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
+              <span class="chart-cap" id="edmTrendCap"></span>
+            </div>
+          </div>
+          <div class="edm-chart-box tall"><canvas id="edmTrendCanvas"></canvas></div>
+          <div class="ai-insight" id="edmTrendIns"></div>
+        </div>
+
+        <!-- Contact segmentation (horizontal stacked bar) -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="A current snapshot of every contact by how recently they engaged. Engaged = opened or clicked in the last 90 days; Quiet = no open for 90–180 days; Dormant = no open for 180 days or more; Not tagged = everyone else — subscribed contacts with no recent open or click, plus people we can't email (unsubscribed, bounced or unconfirmed). The four add up to the total. It's a live snapshot, so it can't be scoped to a date range or a past financial year." data-src="New contacts (ActiveCampaign)"></span></h3>
+            <div class="chart-cap" id="segCap"></div>
+          </div>
+          <div id="segBody">
+            <div class="ca-bar" id="segBar"></div>
+            <div class="ca-legend" id="segLegend"></div>
+            <div class="seg-note" id="segNote"></div>
+          </div>
+        </div>
+
+        <!-- List health — per-list engagement bands + dropdown filter -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+              <h3 id="lhHeading">List health <span class="head-info" data-info="Each list split by how recently its subscribed contacts engaged — Engaged (opened or clicked in 90 days), Quiet (90–180 days), Dormant (180+ days) and Not tagged (no engagement tag yet). Bars cover subscribed contacts only (people we can email). A contact on several lists appears in each list's bar; the All-lists bar counts each person once. Filter to one list or view all." data-src="ActiveCampaign (lists + engagement tags)"></span></h3>
+              <span class="chart-cap" id="lhCap"></span>
+            </div>
+          </div>
+          <div id="lhControls" class="lh-controls">
+            <label class="lh-field"><span class="ctl-label">List</span>
+              <select id="lhList" class="lh-select"></select>
+            </label>
+            <div class="segmented lh-mode" id="lhModeSeg" aria-label="Bar scale">
+              <button class="active" data-mode="pct">% of each list</button>
+              <button data-mode="cnt">Number of contacts</button>
+            </div>
+          </div>
+          <div class="lh-legend" id="lhLegend"></div>
+          <div id="lhBody"></div>
+          <div class="seg-note" id="lhNote"></div>
+        </div>
+
+        <!-- One-off vs automated vs split (moved below the featured graphs) -->
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
             <h3>One-off EDMs vs automated sequences vs split tests <span class="head-info" data-info="Why the types are kept apart: automated sequences (gift opt-in, nurture, review) reach fewer people but earn higher open and click rates and lower churn than one-off broadcasts; split tests are small A/B sends used to pick the best version before a full broadcast. Send-weighted from the selected period's campaigns." data-src="ActiveCampaign all-campaigns report (by campaign type)"></span></h3>
@@ -214,53 +271,6 @@
               <thead><tr><th>Metric</th><th style="text-align:right">One-off EDMs</th><th style="text-align:right">Automated sequences</th><th style="text-align:right">Split tests</th></tr></thead>
               <tbody id="typeTableBody"></tbody>
             </table>
-          </div>
-        </div>
-
-        <!-- Click rate by month (half — shares a row with Clicks by campaign) -->
-        <div class="card edm-chart-card">
-          <div class="card-head block-head">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-              <h3>Click rate by month <span class="head-info" data-info="Send-weighted click rate each month (Jul–Jun), the selected financial year vs the one before — whether engagement is climbing. Re-slices by the campaign type toggle. Derived from each campaign's last-send month." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
-              <span class="chart-cap" id="clickMonthCap"></span>
-            </div>
-          </div>
-          <div class="edm-chart-box"><canvas id="clickMonthCanvas"></canvas></div>
-          <div class="ai-insight" id="clickMonthIns"></div>
-        </div>
-
-        <!-- Clicks by campaign -->
-        <div class="card edm-chart-card">
-          <div class="card-head block-head">
-            <h3>Clicks by campaign <span class="head-info" data-info="Top campaigns by unique clicks for the selected type and period. One-off broadcasts and automated sequences earn clicks very differently." data-src="ActiveCampaign all-campaigns report"></span></h3>
-            <div class="chart-cap" id="clickCampCap"></div>
-          </div>
-          <div class="edm-chart-box"><canvas id="clickCampCanvas"></canvas></div>
-          <div class="ai-insight" id="clickCampIns"></div>
-        </div>
-
-        <!-- List health (own full-width row) -->
-        <div class="card wide edm-chart-card">
-          <div class="card-head block-head">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-              <h3 id="lhHeading">List health <span class="head-info" data-info="Our biggest lists and how much of each is still active (subscribed) vs the full size. Real figures from ActiveCampaign." data-src="ActiveCampaign (lists)"></span></h3>
-              <span class="chart-cap" id="lhCap"></span>
-            </div>
-            <div class="lh-headline" id="lhHeadline">Loading…</div>
-          </div>
-          <div id="lhBody"></div>
-        </div>
-
-        <!-- Contact segmentation (horizontal stacked bar) -->
-        <div class="card wide edm-chart-card">
-          <div class="card-head block-head">
-            <h3 id="segHeading">Contact segmentation <span class="head-info" data-info="A current snapshot of every contact by how recently they engaged. Active = opened or clicked in the last 90 days; Quiet = no open for 91–180 days; Dormant = no open for 180 days or more; Not tagged = everyone else — subscribed contacts with no recent open or click, plus people we can't email (unsubscribed, bounced or unconfirmed). The four add up to the total. It's a live snapshot, so it can't be scoped to a date range or a past financial year." data-src="New contacts (ActiveCampaign)"></span></h3>
-            <div class="chart-cap" id="segCap"></div>
-          </div>
-          <div id="segBody">
-            <div class="ca-bar" id="segBar"></div>
-            <div class="ca-legend" id="segLegend"></div>
-            <div class="seg-note" id="segNote"></div>
           </div>
         </div>
 
@@ -590,145 +600,183 @@
       ].join('');
     }
 
-    /* ---- Click rate by month (Chart.js line, this FY vs last) ---- */
-    var _clickMonthChart = null;
-    var FY_MON = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-    function fyMonthlyClickRate(rows, end) {
-      var slots = []; for (var i = 0; i < 12; i++) slots.push({ s: 0, c: 0 });
+    /* ---- EDM engagement trend (Chart.js dual-axis line, rolling 12 months) ---- */
+    var _edmTrendChart = null;
+    var TREND_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var TREND_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function rolling12Months() {
+      var now = new Date(), arr = [];
+      for (var i = 11; i >= 0; i--) arr.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
+      return arr;   // 12 first-of-month dates, oldest → newest
+    }
+    function monthlyOpenClick(rows, months) {
+      var idx = {}; months.forEach(function (m, i) { idx[m.getFullYear() + '-' + (m.getMonth() + 1)] = i; });
+      var slots = months.map(function () { return { s: 0, o: 0, c: 0, n: 0 }; });
       rows.forEach(function (r) {
         var d = r.lastSent; if (!d || d.length < 7) return;
-        var Y = +d.slice(0, 4), M = +d.slice(5, 7), pos = -1;
-        if (Y === end - 1 && M >= 7) pos = M - 7;
-        else if (Y === end && M <= 6) pos = M + 5;
-        if (pos < 0) return;
-        slots[pos].s += r.sends || 0; slots[pos].c += r.uClicks || 0;
+        var i = idx[(+d.slice(0, 4)) + '-' + (+d.slice(5, 7))]; if (i == null) return;
+        slots[i].s += r.sends || 0; slots[i].o += r.uOpens || 0; slots[i].c += r.uClicks || 0; slots[i].n++;
       });
-      return slots.map(function (x) { return x.s ? Math.round(x.c / x.s * 10000) / 100 : null; });
+      return slots;
     }
-    function renderClickMonth() {
-      var el = document.getElementById('clickMonthCanvas');
-      var cap = document.getElementById('clickMonthCap');
-      if (_clickMonthChart) { _clickMonthChart.destroy(); _clickMonthChart = null; }
+    function renderEngagementTrend() {
+      var el = document.getElementById('edmTrendCanvas');
+      var cap = document.getElementById('edmTrendCap');
+      if (_edmTrendChart) { _edmTrendChart.destroy(); _edmTrendChart = null; }
       if (!el) return;
       var all = (EDM && EDM.campaigns && EDM.campaigns.rows) || [];
       var ct = selCt();
       var rows = ct === 'all' ? all : all.filter(function (r) { return typeGroup(r.type) === ct; });
-      var end = fyEndOf(selFyKey()) || fyEndOf(CUR_FY);
-      var cur = fyMonthlyClickRate(rows, end);
-      var prev = fyMonthlyClickRate(rows, end - 1);
-      if (cap) cap.textContent = 'FY' + String(end).slice(-2) + ' vs FY' + String(end - 1).slice(-2) + ' · click %';
+      var months = rolling12Months();
+      var slots = monthlyOpenClick(rows, months);
+      var openArr = slots.map(function (x) { return x.s ? Math.round(x.o / x.s * 10000) / 100 : null; });
+      var clickArr = slots.map(function (x) { return x.s ? Math.round(x.c / x.s * 10000) / 100 : null; });
+      var labels = months.map(function (m) { return TREND_MON[m.getMonth()] + ' ’' + String(m.getFullYear()).slice(-2); });
+      var longLbl = months.map(function (m) { return TREND_LONG[m.getMonth()] + ' ' + m.getFullYear(); });
+      if (cap) cap.textContent = 'Rolling 12 months · ' + ctLabel();
       var tc = themeColors();
-      _clickMonthChart = new Chart(el.getContext('2d'), {
+      var OPEN = tc.accent || '#3b6ef0', CLICK = '#15b8a6';
+      _edmTrendChart = new Chart(el.getContext('2d'), {
         type: 'line',
         data: {
-          labels: FY_MON,
+          labels: labels,
           datasets: [
-            { label: 'FY' + String(end).slice(-2), data: cur, borderColor: tc.accent || '#3b6ef0',
-              backgroundColor: 'transparent', borderWidth: 2.5, tension: .3, spanGaps: false,
-              pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: tc.accent || '#3b6ef0' },
-            { label: 'FY' + String(end - 1).slice(-2), data: prev, borderColor: tc.muted || '#9aa',
-              backgroundColor: 'transparent', borderWidth: 2, borderDash: [5, 4], tension: .3, spanGaps: false,
-              pointRadius: 2, pointHoverRadius: 4, pointBackgroundColor: tc.muted || '#9aa' }
+            { label: 'Open rate', data: openArr, yAxisID: 'yOpen', borderColor: OPEN, backgroundColor: 'transparent',
+              borderWidth: 2.5, tension: .3, spanGaps: false, pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: OPEN },
+            { label: 'Click rate', data: clickArr, yAxisID: 'yClick', borderColor: CLICK, backgroundColor: 'transparent',
+              borderWidth: 2.5, tension: .3, spanGaps: false, pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: CLICK },
+            { label: 'Open benchmark 35%', data: months.map(function () { return 35; }), yAxisID: 'yOpen',
+              borderColor: OPEN, borderWidth: 1.2, borderDash: [6, 4], pointRadius: 0, tension: 0, fill: false },
+            { label: 'Click benchmark 1.5%', data: months.map(function () { return 1.5; }), yAxisID: 'yClick',
+              borderColor: CLICK, borderWidth: 1.2, borderDash: [6, 4], pointRadius: 0, tension: 0, fill: false }
           ]
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { display: true, position: 'top', align: 'end', labels: { color: tc.muted, usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
-            tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + (c.parsed.y == null ? '—' : c.parsed.y + '%'); } } }
+            legend: { display: true, position: 'top', align: 'end',
+              labels: { color: tc.muted, usePointStyle: true, boxWidth: 8, font: { size: 12 },
+                filter: function (it) { return String(it.text).indexOf('benchmark') < 0; } } },
+            tooltip: {
+              filter: function (it) { return String(it.dataset.label).indexOf('benchmark') < 0; },
+              callbacks: {
+                title: function (its) { return longLbl[its[0].dataIndex]; },
+                label: function (c) { return c.dataset.label + ': ' + (c.parsed.y == null ? '—' : c.parsed.y + '%'); },
+                afterBody: function (its) {
+                  var s = slots[its[0].dataIndex];
+                  return s.s ? (fmt(s.s, 'count') + ' sends · ' + s.n + ' email' + (s.n === 1 ? '' : 's')) : 'No newsletter this month';
+                }
+              }
+            }
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 12 } } },
-            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 12 }, callback: function (v) { return v + '%'; } } }
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+            yOpen: { position: 'left', beginAtZero: true, suggestedMax: 45, grid: { color: tc.grid },
+              title: { display: true, text: 'Open rate', color: tc.muted, font: { size: 11 } },
+              ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return v + '%'; } } },
+            yClick: { position: 'right', beginAtZero: true, suggestedMax: 2, grid: { drawOnChartArea: false },
+              title: { display: true, text: 'Click rate', color: CLICK, font: { size: 11 } },
+              ticks: { color: CLICK, font: { size: 11 }, callback: function (v) { return v + '%'; } } }
           }
         }
       });
-      aiInsightForChart('clickMonthIns', _clickMonthChart, {
-        key: 'edm-click-rate-by-month',
-        title: 'EDM click rate by month (this financial year vs the one before)',
-        context: 'Send-weighted unique-click rate (%) per month Jul–Jun. Two lines: current FY vs prior FY. Nulls = no sends that month.'
+      aiInsightForChart('edmTrendIns', _edmTrendChart, {
+        key: 'edm-engagement-trend',
+        title: 'EDM engagement trend — open and click rate by month (rolling 12 months)',
+        context: 'Two lines over the last 12 months: send-weighted open rate (left axis, benchmark 35%) and click rate (right axis, benchmark 1.5%). Gaps = months with no newsletter. Automated sequences are excluded (AC reports only their all-time totals).'
       });
     }
 
-    /* ---- Clicks by campaign (Chart.js horizontal bar, top 5) ---- */
-    var _clickCampChart = null;
-    function shorten(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
-    function renderClicksByCampaign() {
-      var el = document.getElementById('clickCampCanvas');
-      var cap = document.getElementById('clickCampCap');
-      if (_clickCampChart) { _clickCampChart.destroy(); _clickCampChart = null; }
-      var d = resolvedCampaignData();
-      if (!d.windowed && dateRangeActive()) {
-        if (cap) cap.textContent = '';
-        if (el) el.parentNode.innerHTML = '<div class="range-na">Not available for this custom range.</div>';
-        return;
-      }
-      if (!el) return;
-      var top = (d.rows || []).slice().sort(function (a, b) { return (b.uClicks || 0) - (a.uClicks || 0); }).slice(0, 5);
-      if (cap) cap.textContent = 'Top ' + top.length + ' by clicks · ' + ctLabel();
-      var tc = themeColors();
-      _clickCampChart = new Chart(el.getContext('2d'), {
-        type: 'bar',
-        data: {
-          labels: top.map(function (c) { return shorten(c.name, 34); }),
-          datasets: [{ data: top.map(function (c) { return c.uClicks || 0; }),
-            backgroundColor: tc.accent || '#3b6ef0', borderRadius: 5, barThickness: 'flex', maxBarThickness: 26 }]
-        },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: {
-              title: function (its) { return (top[its[0].dataIndex] || {}).name || its[0].label; },
-              label: function (c) { return fmt(c.parsed.x, 'count') + ' unique clicks'; }
-            } }
-          },
-          scales: {
-            x: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 12 } } },
-            y: { grid: { display: false }, ticks: { color: tc.text, font: { size: 12 } } }
-          }
-        }
-      });
-      aiInsightForChart('clickCampIns', _clickCampChart, {
-        key: 'edm-clicks-by-campaign',
-        title: 'EDM clicks by campaign (top 5 by unique clicks)',
-        context: 'Horizontal bars: the top campaigns by unique clicks for the selected campaign type and period.'
-      });
-    }
-
-    /* ---- List health — overall split + per-list bars ---- */
-    function renderListHealth() {
+    /* ---- List health — per-list engagement bands (Engaged/Quiet/Dormant/Not tagged) ---- */
+    var LH_MODE = 'pct';          // 'pct' | 'cnt'
+    var _lhDropFilled = false;
+    var LH_COLS = [
+      ['engaged',   'Engaged',    'var(--edm-ok)',   'opened or clicked in 90 days'],
+      ['quiet',     'Quiet',      'var(--edm-warn)', 'no open in 90–180 days'],
+      ['dormant',   'Dormant',    'var(--edm-dorm)', 'no open in 180+ days'],
+      ['notTagged', 'Not tagged', 'var(--edm-rest)', 'no engagement tag yet']
+    ];
+    // Build the per-list rows plus an account-wide "All lists" row from the live snapshot.
+    function lhData() {
       var c = (EDM && EDM.contact) || {};
-      var lists = c.lists || [];
-      var head = document.getElementById('lhHeadline');
+      var lists = (c.lists || []).map(function (l) {
+        var base = Number(l.active) || 0;   // subscribed (can be emailed)
+        var e = Number(l.engaged) || 0, q = Number(l.quiet) || 0, dd = Number(l.dormant) || 0;
+        var hasBands = l.engaged != null || l.quiet != null || l.dormant != null;
+        var nt = l.notTagged != null ? Number(l.notTagged) : Math.max(base - e - q - dd, 0);
+        return { name: l.name, sub: num(l.active) + ' subscribed · ' + num(l.total) + ' total',
+          base: base, total: Number(l.total) || 0, hasBands: hasBands,
+          engaged: e, quiet: q, dormant: dd, notTagged: nt };
+      });
+      var seg = {}; ((c.segmentation) || []).forEach(function (s) { seg[s.key] = Number(s.count) || 0; });
+      var base = Number(c.active) || 0, e = seg.active || 0, q = seg.quiet || 0, dd = seg.dormant || 0;
+      var all = { name: 'All lists', sub: 'Each person counted once · ' + num(c.total) + ' total', isAll: true,
+        base: base, total: Number(c.total) || 0, hasBands: true,
+        engaged: e, quiet: q, dormant: dd, notTagged: Math.max(base - e - q - dd, 0) };
+      return { all: all, lists: lists };
+    }
+    function renderListHealth() {
       var cap = document.getElementById('lhCap');
       var body = document.getElementById('lhBody');
+      var legend = document.getElementById('lhLegend');
+      var note = document.getElementById('lhNote');
+      var controls = document.getElementById('lhControls');
       if (!contactLive()) {
         if (cap) cap.textContent = '';
-        if (head) head.textContent = '—';
+        if (controls) controls.style.display = 'none';
+        if (legend) legend.innerHTML = '';
+        if (note) note.textContent = '';
         if (body) body.innerHTML = '<div class="range-na">' + esc(contactNaMsg()) + '</div>';
         return;
       }
-      if (cap) cap.textContent = 'Real figures from ActiveCampaign';
-      var actPct = pctOfInt(c.active, c.total);
-      if (head) {
-        head.innerHTML = (c.active == null) ? '—'
-          : '<strong>' + num(c.active) + '</strong> active of ' + num(c.total) + ' contacts (' + actPct + '%)';
+      if (controls) controls.style.display = '';
+      var D = lhData();
+      var sel = document.getElementById('lhList');
+      if (sel && !_lhDropFilled) {
+        sel.innerHTML = '<option value="__all">All lists</option>' +
+          D.lists.map(function (l, i) { return '<option value="' + i + '">' + esc(l.name) + '</option>'; }).join('');
+        _lhDropFilled = true;
       }
+      var pick = sel ? sel.value : '__all';
+      if (cap) cap.textContent = 'Live · subscribed contacts';
+      if (legend) legend.innerHTML = LH_COLS.map(function (col) {
+        return '<span><i style="background:' + col[2] + '"></i><b>' + esc(col[1]) + '</b> · ' + esc(col[3]) + '</span>';
+      }).join('');
+      var rows = [];
+      if (pick === '__all') { rows.push(D.all); D.lists.forEach(function (l) { rows.push(l); }); }
+      else { var idx = parseInt(pick, 10); if (D.lists[idx]) rows.push(D.lists[idx]); }
       if (!body) return;
-      var split = '<div class="edm-split"><i style="width:' + actPct + '%"></i></div>' +
-        '<div class="edm-split-legend"><span>Active ' + num(c.active) + ' (' + actPct + '%)</span>' +
-        '<span>Non-active ' + num(c.nonactive) + ' (' + (100 - actPct) + '%)</span></div>';
-      if (!lists.length) { body.innerHTML = split + '<div class="muted" style="padding:10px 2px">No per-list data.</div>'; return; }
-      body.innerHTML = split + lists.map(function (l) {
-        var p = pctOfInt(l.active, l.total);
-        return '<div class="edm-row">' +
-          '<div class="edm-row-head"><span>' + esc(l.name) + '</span>' +
-          '<b>' + num(l.active) + ' / ' + num(l.total) + ' · ' + p + '%</b></div>' +
-          '<div class="edm-track"><i style="width:' + p + '%"></i></div>' +
+      if (!rows.length) { body.innerHTML = '<div class="lh2-empty">No list data in the latest snapshot.</div>'; if (note) note.textContent = ''; return; }
+      var maxBase = Math.max.apply(null, rows.map(function (r) { return r.base; }).concat([1]));
+      var pctMode = LH_MODE === 'pct';
+      body.innerHTML = rows.map(function (r) {
+        var inner;
+        if (r.hasBands) {
+          inner = LH_COLS.map(function (col) {
+            var v = r[col[0]] || 0, p = r.base ? v / r.base * 100 : 0;
+            var wide = pctMode ? p : p * r.base / maxBase;
+            var txt = wide >= 7 ? (pctMode ? Math.round(p) + '%' : num(v)) : '';
+            var tip = esc(r.name) + ' · ' + esc(col[1]) + ': ' + num(v) + ' (' + p.toFixed(1) + '%)';
+            return '<i title="' + tip + '" style="width:' + p.toFixed(2) + '%;background:' + col[2] + '">' + txt + '</i>';
+          }).join('');
+        } else {
+          var subP = r.total ? r.base / r.total * 100 : 0;
+          inner = '<i title="Subscribed ' + num(r.base) + '" style="width:' + subP.toFixed(2) + '%;background:var(--edm-ok)">' +
+                  (subP >= 12 ? Math.round(subP) + '%' : '') + '</i>' +
+                  '<i title="Not subscribed ' + num(r.total - r.base) + '" style="width:' + (100 - subP).toFixed(2) + '%;background:var(--surface-2)"></i>';
+        }
+        var barW = pctMode ? 100 : Math.max(r.base / maxBase * 100, 0.8);
+        return '<div class="lh2-row' + (r.isAll ? ' all' : '') + '">' +
+          '<div class="lh2-name"><span>' + esc(r.name) + '</span><small>' + esc(r.sub) + '</small></div>' +
+          '<div class="lh2-track"><div class="lh2-bar" style="width:' + barW.toFixed(2) + '%">' + inner + '</div></div>' +
+          '<div class="lh2-total">' + num(r.base) + '</div>' +
         '</div>';
       }).join('');
+      var anyMissing = D.lists.some(function (l) { return !l.hasBands; });
+      if (note) note.textContent = 'Subscribed contacts only (can be emailed); bars sum to each list’s subscribed count. ' +
+        'Hover a segment for exact numbers.' +
+        (anyMissing ? ' A list shown as a single green bar has no per-band engagement tags in the latest snapshot yet.' : '');
     }
 
     /* ---- Contact segmentation — single horizontal stacked bar ---- */
@@ -761,9 +809,9 @@
       var notTagged = Math.max(total - activeCard, 0) + subscribed;
 
       var SEG = [
-        { label: 'Active',      count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
-        { label: 'Quiet 90d',    count: quiet,      color: 'var(--edm-warn)', desc: 'No open for 90–180 days — the re-engagement audience' },
-        { label: 'Dormant 180d', count: dormant,    color: 'var(--edm-dorm)', desc: 'No open for 180+ days — re-engage or sunset' },
+        { label: 'Engaged',     count: engaged,    color: 'var(--edm-ok)',   desc: 'Subscribed and opened or clicked in the last 90 days — your reliable audience' },
+        { label: 'Quiet',       count: quiet,      color: 'var(--edm-warn)', desc: 'No open for 90–180 days — the re-engagement audience' },
+        { label: 'Dormant',     count: dormant,    color: 'var(--edm-dorm)', desc: 'No open for 180+ days — re-engage or sunset' },
         { label: 'Not tagged',   count: notTagged,  color: 'var(--edm-rest)', desc: 'No engagement tag — subscribed contacts with no recent open or click, plus non-active (unsubscribed, bounced or unconfirmed)' }
       ];
       var sum = SEG.reduce(function (a, s) { return a + s.count; }, 0) || 1;
@@ -782,7 +830,7 @@
         }).join('');
       }
       if (note) {
-        note.textContent = 'Active + Quiet + Dormant are the engagement-tagged contacts. ' +
+        note.textContent = 'Engaged + Quiet + Dormant are the engagement-tagged contacts. ' +
           'Not tagged = everyone else — subscribed contacts with no recent open/click, plus non-active ' +
           '(unsubscribed, bounced or unconfirmed).';
       }
@@ -837,9 +885,8 @@
     // Campaign-side renders (react to FY, date range, compare AND the type toggle).
     function renderCampaignSide() {
       renderKpis();
+      renderEngagementTrend();
       renderTypeTable();
-      renderClickMonth();
-      renderClicksByCampaign();
       renderCampTable();
     }
     // Contact-side renders (react to FY / date range gating only).
@@ -903,9 +950,11 @@
     wireCt();
     wireSeg('fySeg', applyControls);      // FY toggle re-renders both sides (gating + campaign windows)
     wireSeg('cmpSeg', function () { CMP = selCmp(); renderKpis(); });   // Compare basis drives KPI deltas
+    wireSeg('lhModeSeg', function () { var b = document.querySelector('#lhModeSeg button.active'); LH_MODE = b ? b.getAttribute('data-mode') : 'pct'; renderListHealth(); });
+    (function () { var s = document.getElementById('lhList'); if (s) s.addEventListener('change', renderListHealth); })();
     wireDateRange({ onChange: applyControls });   // custom range overrides the FY toggle
     load();
-    window.onThemeChange = function () { renderClickMonth(); renderClicksByCampaign(); };
+    window.onThemeChange = function () { renderEngagementTrend(); };
   </script>
 </body>
 </html>

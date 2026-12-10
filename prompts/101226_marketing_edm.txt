@@ -1,0 +1,14 @@
+## main_task: update edm.html
+1. create "EDM Engagement trend" graph from artifact_page. dont include "October incl. YELP follow-up." place this right below the kpi cards.
+2. below that graph, place the "Contact segmentation" that's already in the dashboard. change from "active" to "engaged." there's already "Quiet" and "Dormant" tagged on AC. make sure they reflect.
+3. below that, create the "List health" graph from artifact_page. turn the lists into a dropdown we can filter thru.
+4. remove unused_divs
+5. everything in current dashboard not mentioned, move below.
+
+**unused_divs:**
+Click rate by month 
+Clicks by campaign
+List health (old in dashboard)
+
+**artifact_page:**
+https://claude.ai/artifact/EDQzt2Nt2oXDSjBUC6nHTB?sk=bXuv6uUzzMYuZuCtEXAbiw#play-15dd8cd198dd > EDM

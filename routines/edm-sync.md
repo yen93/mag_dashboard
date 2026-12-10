@@ -20,8 +20,8 @@ only ever `SELECT`s the latest row.
 | `total_contacts` | `list_contacts { limit:1, status:-1 }` → `meta.total` (ANY status) |
 | `active_contacts` | `list_contacts { limit:1, status:1 }` → `meta.total` (ACTIVE) |
 | `nonactive_contacts` | `total_contacts − active_contacts` |
-| `top_lists` (List health) | `list_lists { limit:30 }`, sort by **`non_deleted_subscribers` (total) DESC**, take top 5 → `[{name, active, total}]` where `active`=`active_subscribers`, `total`=`non_deleted_subscribers` |
-| `segmentation` | `list_tags { limit:100 }` + `{ limit:100, offset:100 }`; pick the three engagement tags by exact name (below) and read each `subscriber_count` → `[{key,label,count,tag,desc}]` |
+| `top_lists` (List health) | `list_lists { limit:30 }`, sort by **`non_deleted_subscribers` (total) DESC**, take top 5 → `[{name, active, total, engaged, quiet, dormant, notTagged}]` where `active`=`active_subscribers`, `total`=`non_deleted_subscribers`, and the four bands are the per-list engagement split (see **Step 1c**) that sum to `active`. Omit the four band keys (leave them out) for a list you couldn't band-count this run — the page falls back to a subscribed-vs-total bar for it. |
+| `segmentation` | `list_tags { limit:100 }` + `{ limit:100, offset:100 }`; pick the three engagement tags by exact name (below) and read each `subscriber_count` → `[{key,label,count,tag,desc}]`. These are **account-wide** band totals (also the All-lists bar on List health). |
 | `camp_*` summary | `run_campaign_performance_report` → `summaryData` (see Step 1) |
 | `campaigns` | same report → `data[]`, one object per campaign (see shape) |
 
@@ -50,6 +50,40 @@ Build `segmentation` as exactly these three, in order, reading each tag's
 { "key":"dormant", "label":"Dormant", "tag":"[MARKETING] engagement: dormant 180d",
   "desc":"No open 180+ days (reduced cadence)" }
 ```
+
+### Step 1c — per-list engagement bands (List health 4-way)
+For **each** of the top-5 lists, split its **subscribed** contacts (status ACTIVE)
+into the three engagement bands plus "not tagged". Store the split on that list's
+object in `top_lists` as `engaged` / `quiet` / `dormant` / `notTagged`.
+
+Per list `L` (id `listid_L`) and each engagement tag `T` (id `tagid_T`), count the
+intersection with `list_contacts` filtered by **both** list and tag, ACTIVE only:
+```
+list_contacts { listid: <listid_L>, tagid: <tagid_T>, status: 1, limit: 1 } → meta.total
+```
+Then:
+- `engaged`   = count for tag `[MARKETING] engagement: active`
+- `quiet`     = count for tag `[MARKETING] engagement: quiet 90d`
+- `dormant`   = count for tag `[MARKETING] engagement: dormant 180d`
+- `notTagged` = `active` (the list's `active_subscribers`) − engaged − quiet − dormant (floor at 0)
+
+> **Call budget:** that's 3 `list_contacts` calls per list × 5 lists = 15, and
+> `list_contacts` is capped at **one call per turn**. Spread these across turns
+> (2 lists/turn ≈ 8 turns), the same way the windowed campaign calls are spread.
+> If you run out of turns, band-count the **largest lists first** and simply omit
+> the four band keys for any list you didn't reach — the page renders that list as a
+> subscribed-vs-total bar and notes the gap, so a partial run still ships.
+
+> **Finding the tag ids (once):** the `list_tags` MCP gotcha (below) means you may
+> not see the three engagement tags in the first 20. Resolve each id **once** and
+> record it here, then reuse it every run via `get_tag { id }` (which also gives the
+> account-wide `subscriber_count` for `segmentation`, fixing stale quiet/dormant):
+> **`active` (Engaged) tag id = `178`, `quiet 90d` = `179`, `dormant 180d` = `180`**
+> (resolved 2026-12-10; `list_tags { filters[search]:{contains:"engagement"} }` returns
+> exactly these three, so the "first-20" gotcha doesn't bite when you search by name).
+> `list_lists` already returns each list's `id` for `listid`. Top-5 list ids as of
+> 2026-12-10: POST KEYNOTE=`6`, C-Suite/Senior Leaders=`10`, CORPORATE (PRIMARY)=`14`,
+> MARKETING GENERAL=`1`, PREVIOUS MAG PARTICIPANT=`8` (re-derive each run — they can change).
 
 ## Step 1 — campaign report (ActiveCampaign MCP)
 

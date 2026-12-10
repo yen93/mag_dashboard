@@ -1,0 +1,58 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Rebuild the Instagram tab of social_platforms.html (Socials) from prompts/101226_marketing_soc_med_ig.txt
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_soc_med_ig.txt. Its spec for the Instagram platform tab:
+remove the "Showing Instagram —..." line; KPI cards in order Followers, Views, Visits, Reach,
+Interactions, Engagement rate, Posts, Enquiries traced to social (drop unlisted cards); four graphs —
+Follower Growth (line, 0.5%/mo benchmark off last month's followers, reference JC's LinkedIn),
+Views per month (line, 5%/mo benchmark), Reach per month (line, 7%/mo benchmark), Interactions per month
+(bar, flat 70/mo benchmark); an "Audience Profile" section and a "Top posts" section like JC's LinkedIn;
+AI insights on all graphs.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, context/marketing/social-platforms.txt, and the existing renderInstagram(),
+renderFacebook() (closest analog, rebuilt earlier the same day) and renderJamesLinkedin(), plus the
+draw helpers (drawFollowersPaceMonthly, drawMonthlyMetricPace, drawMonthlyMetricBar) and
+server/metrics/meta-ig-trend.js + meta-fb-insights.js. Finding: IG monthly cache
+public.meta_ig_monthly held only reach + interactions, no monthly views.
+
+Backend: applied additive migration add_views_to_meta_ig_monthly (nullable integer views column) to
+Supabase project aivitcomiywiysrfwqxt. Updated meta-ig-trend.js: refreshRecentMonths also fetches monthly
+'views' (coalesce-guarded upsert), new idempotent backfillViews() (newest first, cap 13) fills null-views
+months, and /meta-ig-trend rows now return views.
+
+Frontend: rewrote renderInstagram() — context line removed; 8 kpiTiles in the requested order; graphs
+igPaceChart (drawFollowersPaceMonthly, 0.5%), igViewsChart (drawMonthlyMetricPace 5%), igReachChart
+(drawMonthlyMetricPace 7%), igInterChart (drawMonthlyMetricBar, benchmark 70, value labels), each with a
+generic aiInsightForChart line (keys sp-instagram-follower-growth/-views/-reach/-interactions); Audience
+profile (age/gender + top locations, retitled and moved above Top posts); Top posts kept. Removed the
+mini-grid, followers-over-time, by-type, net-follower-growth card and sparklines. Verified with node --check
+on the server files and the extracted inline script. Documented in context/marketing/social-platforms.txt
+(entry 2026-12-10o). No app.js bump; needs a manual Cloud Run redeploy (not run, per project rules).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — asked for a one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff stat (4 modified files) and returned a single feat(marketing) commit command
+covering the Instagram tab rebuild and the monthly views column.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore (no git commands).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this chat-history file, updated as_built.txt, and checked CLAUDE.md (no change needed; the context file
+was already updated) and .gitignore (already covers secrets). No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================

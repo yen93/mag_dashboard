@@ -843,6 +843,16 @@
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('mag-systems');
+    // AI & Automation nav override (local to AI & Automation pages; app.js is shared & untouched):
+    // the "MAG Systems" tab is renamed "Library" and moved to the last slot before the More menu.
+    (function () {
+      var nav = document.getElementById('aiAutomationNav');
+      if (!nav) return;
+      var link = nav.querySelector('a.subtab[href="mag_systems.html"]');
+      var moreWrap = nav.querySelector('.more-wrap');
+      if (link) link.textContent = 'Library';
+      if (link && moreWrap) nav.insertBefore(link, moreWrap);
+    })();
 
     // =========================================================================
     // 1. MAJOR MAG SYSTEMS TAXONOMY & MAPPINGS -> mag_systems_data.js
@@ -859,6 +869,7 @@
     var searchQuery = '';
     // Tracks active section selection per parent node id (e.g. activeSectionByParent['dashboard'] = 'dash-sales')
     var activeSectionByParent = {};
+    var deepLinkApplied = false;   // only honour the #sys-card-<id> deep link once, on first load
 
     function esc(s) {
       if (s === null || s === undefined) return '';
@@ -1009,14 +1020,40 @@
           label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
 
+        applyDeepLink();   // honour #sys-card-<id> from ai_overview before first paint settles
         renderSystemToggles();
         renderSystems();
+        scrollToDeepLink();
       }).catch(function (err) {
         if (refreshBtn) refreshBtn.disabled = false;
         if (label) label.textContent = 'Sync error';
         document.getElementById('systemsContainer').innerHTML =
           '<div class="empty-state" style="color:var(--neg)">Failed to load automations: ' + esc(err.message || 'Unknown error') + '</div>';
       });
+    }
+
+    // Deep link from ai_overview.html's System view: mag_systems.html#sys-card-<systemId>.
+    // On first load only, focus that Major System (so the page opens on it, not the full overview).
+    var pendingScrollId = null;
+    function applyDeepLink() {
+      if (deepLinkApplied) return;
+      deepLinkApplied = true;
+      var hash = (window.location.hash || '').replace(/^#/, '');
+      var m = hash.match(/^sys-card-(.+)$/);
+      if (!m) return;
+      var sysId = decodeURIComponent(m[1]);
+      var known = SYSTEMS.some(function (s) { return s.id === sysId; });
+      if (!known) return;
+      activeSystem = sysId;
+      pendingScrollId = 'sys-card-' + sysId;
+    }
+    function scrollToDeepLink() {
+      if (!pendingScrollId) return;
+      var el = document.getElementById(pendingScrollId);
+      pendingScrollId = null;
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function updateKPIs(dbCount, claudeCount, n8nCount) {

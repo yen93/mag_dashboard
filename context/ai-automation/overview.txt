@@ -1,6 +1,17 @@
 # AI & AUTOMATION / Overview (ai_overview.html) + MAG Systems (mag_systems.html)
 # Single source of truth for the AI & Automation "Overview" tab. Update here, not CLAUDE.md.
 
+SUB-TAB LABEL/ORDER OVERRIDE (2026-12-10) — "MAG Systems" sub-tab is shown as "Library", LAST
+  before the More dropdown. In app.js renderAiAutomationSidebar the entry is still
+  `['mag-systems','MAG Systems','mag_systems.html']` in its original 2nd position — app.js is shared
+  across all 45 pages and MUST NOT be edited for an AI&Automation-only change (it would force an
+  `app.js?v=` bump on every page). Instead each of the 7 AI&Automation HTML pages (ai_overview,
+  mag_systems, checkin, ticketing, builds_monitoring, claude_routines, n8n_automations) runs a tiny
+  IIFE right AFTER its `renderAiAutomationSidebar(...)` call that renames the
+  `a.subtab[href="mag_systems.html"]` text to "Library" and `insertBefore`s it ahead of `.more-wrap`.
+  If the tab is ever renamed/reordered for real, do it in app.js + remove these 7 overrides. The
+  page's own in-body H1/title still reads "MAG Systems" (only the tab was renamed).
+
 WHAT IT IS
 - ai_overview.html is the AI & Automation sidebar's first tab ("Overview", key `ai-overview`,
   added to renderAiAutomationSidebar in app.js). A team-friendly roll-up of every live automation
@@ -37,7 +48,15 @@ GROUP-BY TOGGLE (.segmented, house period/filter control): Department | System.
   catalog `category` (Sales/Marketing/Operations/General) to the 4 depts; **General -> "AI &
   Automation"**. First department (Sales) opens by default; systems start collapsed.
 - System view: lists the Major MAG Systems as cards (icon, name, summary, count, health chip) with
-  NO per-system KPI cards — a compact "what depends on what" overview.
+  NO per-system KPI cards — a compact "what depends on what" overview. Each card is an `<a>` that
+  DEEP-LINKS to that system in mag_systems.html: `href="mag_systems.html#sys-card-<sys.id>"`
+  (sys.id = top-level SYSTEMS id, a plain slug; styled as a hover-lift link, not a plain div).
+  mag_systems.html honours this hash on first load — see its applyDeepLink()/scrollToDeepLink():
+  if `#sys-card-<id>` names a known top-level system it sets activeSystem=id (page opens focused on
+  that one system) and smooth-scrolls its `id="sys-card-<id>"` section into view. Guarded by a
+  `deepLinkApplied` flag so the 2-min auto-refresh never re-focuses after the user navigates. The
+  anchor id (`sys-card-<id>`) already existed on mag_systems.html's cards in both overview and
+  single-system render branches — the deep link reuses it, no id scheme change.
 - Guide/Page cell: dashboard-system rows link to the dashboard page (DASHBOARD_PAGES); others link
   to the iMAG guide (IMAG_LINKS). Both from the shared data file.
 

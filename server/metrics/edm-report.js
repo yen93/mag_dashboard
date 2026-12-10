@@ -97,11 +97,17 @@ export async function getEdmReport() {
       active: n(r.active_contacts),
       nonactive: n(r.nonactive_contacts),
       history,   // [{d,total,active,nonactive}] oldest → newest, one per day
-      // List health — top lists by total size, each as active / total (non_deleted).
+      // List health — top lists by total size: active / total (non_deleted) plus the
+      // per-list engagement bands (engaged/quiet/dormant/notTagged, summing to `active`)
+      // when the snapshot carries them; null when a list hasn't been band-counted yet.
       lists: (r.top_lists || []).map((l) => ({
         name: l.name,
         active: n(l.active != null ? l.active : l.active_subscribers),
         total: n(l.total != null ? l.total : l.total_subscribers),
+        engaged: n(l.engaged),
+        quiet: n(l.quiet),
+        dormant: n(l.dormant),
+        notTagged: n(l.notTagged != null ? l.notTagged : l.not_tagged),
       })),
       // Engagement segmentation — counts of the AC engagement tags.
       segmentation: (r.segmentation || []).map((s) => ({

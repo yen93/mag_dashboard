@@ -6,31 +6,53 @@ server/metrics/edm-report.js (SELECT latest row of public.edm_report_metrics, ap
 filled weekly by the `edm-sync` Claude routine via the ActiveCampaign MCP). Only edm.html changed
 in the redesign (no app.js/server/DB change, no app.js?v= bump).
 
-LAYOUT (top -> bottom)
+LAYOUT (top -> bottom) — REDESIGNED 2026-12-10 per prompts/101226_marketing_edm.txt
 - Controls card: #fySeg (All years + FY22-27, default FY27), #cmpSeg (vs last year / vs previous
   period), shared renderDateRange(), fresh-note.
 - "By type" toggle #ctBar: All / One-off / Automated / Split test. typeGroup(): single->oneoff;
   single_automated|recurring|responder|reminder|activerss->automated; split->split; else oneoff.
-  Re-slices the campaign side only (KPIs, charts, table). Per-type summary recomputed send-weighted
-  via campSummaryOf(); KPI deltas hidden when a type is selected (no per-type comparison).
+  Re-slices the campaign side only (KPIs, engagement trend, type table, campaigns table). Per-type
+  summary recomputed send-weighted via campSummaryOf(); KPI deltas hidden when a type is selected.
 - One KPI row #edmKpis (auto-fit): Campaigns sent, Emails sent, Open, Click, Bounce, Unsub rate,
   Enquiries from EDMs. Enquiries is LIVE (2026-12-01): server ENQ_SQL in edm-report.js counts
   public.ac_new_contacts_src where lower(src_lead_channel)='email', bucketed by FY of cdate, into
   payload enquiries:{total,byFy}; frontend enqCount() picks the selected FY (total for All/custom
   range; null -> "—" if query fails). i_query = ac_new_contacts_src where src_lead_channel='Email'.
-  (Data is sparse: 1 row FY27 at build time — channel tagging on the mirror is new.)
-- .edm-grid (2 cols, align stretch): One-off vs automated vs split table (wide) | Click rate by
-  month line (half; FY vs prior FY, fyMonthlyClickRate by last-send month) + Clicks by campaign
-  top-5 horizontal bar (half) share ONE row | List health (wide; active/non-active split bar +
-  per-list bars from top_lists) | Contact segmentation (wide; single horizontal stacked bar,
-  4 segments Active/Quiet/Dormant/Not tagged, sum to total contacts; Active = opened/clicked in last
-  90d (was "Engaged"); "Subscribed but not in an engagement band" is folded into Not tagged)
-  | All campaigns (wide; renderSortableTable, honours type toggle).
+- .edm-grid (all cards `wide`, stacked, in THIS order):
+  1. **EDM engagement trend** (NEW) — Chart.js DUAL-axis line (#edmTrendCanvas), ROLLING 12 months
+     ending the current month (ignores the FY toggle by design; honours the type toggle). Open rate
+     = ΣuOpens/Σsends (left axis yOpen, benchmark 35%), Click rate = ΣuClicks/Σsends (right axis
+     yClick, benchmark 1.5%), by each campaign's last-send month; nulls = no sends (gaps). Two flat
+     dashed benchmark datasets filtered out of legend/tooltip. aiInsightForChart key
+     'edm-engagement-trend'. Automated sequences fold in only via the type toggle; replaces the old
+     "Click rate by month" chart. (Artifact's YELP-inclusive orange annotation deliberately dropped.)
+  2. **Contact segmentation** (moved up) — single horizontal stacked bar, 4 segments
+     **Engaged** (renamed from "Active" 2026-12-10)/Quiet/Dormant/Not tagged, sum to total contacts.
+     Engaged=seg.active tag; Quiet=seg.quiet; Dormant=seg.dormant; "subscribed, no band" folds into
+     Not tagged.
+  3. **List health** (NEW 4-way) — per-list horizontal stacked bars Engaged/Quiet/Dormant/Not tagged
+     (colours edm-ok/warn/dorm/rest), bars sum to each list's SUBSCRIBED (active) count. A list
+     **dropdown** (#lhList: "All lists" + each top list) filters which rows show; a %/count segmented
+     toggle (#lhModeSeg, LH_MODE) switches between % of each list and contact counts. The "All lists"
+     row is built from the account segmentation (counts each person once). Per-list bands come from
+     the snapshot's top_lists {engaged,quiet,dormant,notTagged}; a list without bands falls back to a
+     subscribed-vs-total 2-colour bar + a note. Replaces the old active/non-active List health.
+  4. One-off vs automated vs split table (moved below).
+  5. All campaigns (renderSortableTable, honours type toggle).
+- REMOVED 2026-12-10: "Click rate by month", "Clicks by campaign", old active/non-active List health.
 
 DATA RULES
 - Campaign KPIs/tables use precomputed campaign_windows (fy22-27/30d/90d/12m/all) when present, else
   legacy lastSent filter + campSummaryOf. Custom range w/o matching window -> "not available".
 - Contact side (list health, segmentation) = current snapshot; greys out for past FY / custom range.
+- **Per-list engagement bands (List health 4-way) = data-pipeline change (2026-12-10).** top_lists
+  entries now carry {engaged,quiet,dormant,notTagged} (jsonb, no migration) summing to `active`.
+  edm-report.js maps them through (null when absent). The edm-sync routine computes them per list
+  via list_contacts {listid, tagid, status:1} meta.total for the 3 engagement tags (ids 178 Engaged /
+  179 Quiet / 180 Dormant), notTagged = active − engaged − quiet − dormant. Seeded manually
+  2026-12-10 (append-only INSERT carrying the campaign cols forward) so the page is live pre-redeploy;
+  the manual seed also refreshed the account quiet/dormant tag counts (598 / 2164), which the daily
+  list_tags gotcha had left at 0. Account-wide tags still feed `segmentation` + the All-lists bar.
 - KPI delta chips show "%" (not "pp"); they are really percentage-point differences.
 - Tooltips follow DESIGN_GUIDE sec 6 plain-language rule (no technical terms).
 
