@@ -828,6 +828,7 @@
         metaFb: null,        // { facebook, instagram }
         platforms: [],       // rows from /api/marketing/platforms
         content: {},         // map from /api/marketing/content-metrics
+        contentHistory: {},  // dated history per metric_key from /api/marketing/content-metrics
         audience: null,      // /api/marketing/social-audience
         igTrend: [],         // /api/marketing/meta-ig-trend
         fbTrend: [],         // /api/marketing/meta-fb-trend
@@ -1247,6 +1248,21 @@
         var pct = baseVal > 0 ? Math.abs((diff / baseVal) * 100).toFixed(1) + '%' : fmt(Math.abs(diff), 'count');
         return '<div class="delta ' + (diff > 0 ? 'pos' : 'neg') + '">' +
           (diff > 0 ? '▲ ' : '▼ ') + pct + ' ' + esc(cmpLabel()) + '</div>';
+      }
+
+      // A compare pair ({latest, base}) for a content-metrics key from its dated history
+      // (public.content_social_metrics_history). Like the follower snapshots, it uses the
+      // FULL series (not FY-filtered) so the Compare toggle's 'prev'/'yoy' basis works —
+      // e.g. LinkedIn newsletter subscribers, a cumulative level captured weekly.
+      function contentMetricPair(metricKey) {
+        var hist = (LIVE.contentHistory && LIVE.contentHistory[metricKey]) || [];
+        var snaps = hist
+          .filter(function (h) { return h && h.value != null && h.asOf; })
+          .map(function (h) { return { d: h.asOf, value: h.value }; });
+        if (!snaps.length) return { latest: null, base: null };
+        var latest = snaps[snaps.length - 1];
+        var prior = snaps.length >= 2 ? snaps[snaps.length - 2] : null;
+        return snapPair(snaps, latest, prior);
       }
 
       // ── "Δ Compare" modal (JC's LinkedIn) ───────────────────────────────────
@@ -2349,12 +2365,20 @@
         // the same pair feeds the Δ Compare modal rows below.
         var folDeltaHtml = deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
 
+        // Newsletter subscribers now carry a weekly history (content_social_metrics_history),
+        // so they get a compare-driven chip just like the follower-snapshot cards.
+        var nlPair = contentMetricPair('li_newsletter_subscribers_james');
+        var nlDelta = nlVal == null
+          ? '<div class="delta">Not available yet</div>'
+          : deltaHtmlFromPair(nlPair.latest ? nlPair.latest.value : nlVal, nlPair.base && nlPair.base.value);
+
         // Δ Compare modal rows — the comparable (snapshot-backed) metrics, taken from the
         // same latest-vs-base pair the chips above use. _spCmpSub mirrors the cmpRange caption.
         _spCmpRows = [
           { label: 'Followers', cur: pair.latest && pair.latest.followers != null ? pair.latest.followers : null, prev: pair.base && pair.base.followers != null ? pair.base.followers : null },
           { label: 'Engagements', cur: pair.latest && pair.latest.engagement != null ? pair.latest.engagement : null, prev: pair.base && pair.base.engagement != null ? pair.base.engagement : null },
-          { label: 'Posts delivered', cur: pair.latest && pair.latest.posts != null ? pair.latest.posts : null, prev: pair.base && pair.base.posts != null ? pair.base.posts : null }
+          { label: 'Posts delivered', cur: pair.latest && pair.latest.posts != null ? pair.latest.posts : null, prev: pair.base && pair.base.posts != null ? pair.base.posts : null },
+          { label: 'Newsletter subscribers', cur: nlPair.latest && nlPair.latest.value != null ? nlPair.latest.value : (nlVal != null ? nlVal : null), prev: nlPair.base && nlPair.base.value != null ? nlPair.base.value : null }
         ];
         _spCmpSub = !pair.latest
           ? 'No follower snapshots recorded yet for JC\'s LinkedIn.'
@@ -2403,9 +2427,9 @@
           kpiTile(
             'Newsletter subscribers',
             nlVal == null ? PENDING_CHIP : fmt(nlVal, 'count'),
-            nl && nl.asOf ? '<div class="delta">As of ' + esc(snapFmt(nl.asOf)) + '</div>' : '',
+            nlDelta,
             'Subscribers to James\'s LinkedIn newsletter (Cas Tips for High Performers).',
-            'LinkedIn newsletter count'
+            nl && nl.asOf ? 'LinkedIn newsletter count · as of ' + snapFmt(nl.asOf) : 'LinkedIn newsletter count'
           ) +
           kpiTile(
             'Posts delivered',
@@ -3498,7 +3522,10 @@
         safeFetch('/api/marketing/social-audience', function (res) { LIVE.audience = res; });
         safeFetch('/api/marketing/social-enquiries', function (res) { LIVE.socialEnq = res; });
         safeFetch('/api/marketing/platforms', function (res) { LIVE.platforms = (res && res.data) || []; });
-        safeFetch('/api/marketing/content-metrics', function (res) { LIVE.content = (res && res.data) || {}; });
+        safeFetch('/api/marketing/content-metrics', function (res) {
+          LIVE.content = (res && res.data) || {};
+          LIVE.contentHistory = (res && res.history) || {};
+        });
         safeFetch('/api/marketing/meta-fb', function (res) { LIVE.metaFb = res; });
         safeFetch('/api/marketing/meta-ig-trend', function (res) { LIVE.igTrend = (res && res.data) || []; });
         safeFetch('/api/marketing/meta-fb-trend', function (res) { LIVE.fbTrend = (res && res.data) || []; });

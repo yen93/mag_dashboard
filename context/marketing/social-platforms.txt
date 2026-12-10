@@ -227,3 +227,38 @@
   weekly snapshots only since Nov 2026, the `yoy` basis shows "No year-ago data yet"; `prev` compares the latest
   weekly snapshot vs the prior one. **FRONTEND-ONLY — inline script + CSS + one dialog, no server/route/app.js
   change.** Needs a manual Cloud Run redeploy.
+  **Impressions/Members reached notes → compare-driven (2026-12-10b).** On JC's LinkedIn the Impressions and
+  Members reached KPI cards no longer show the static import `dateRangeLabel`; they now call
+  `deltaHtmlFromPair(value, null)` so they render the toggle-aware "No year-ago data yet" / "No prior-period data
+  yet" note (those two metrics come from the single imported window and have no comparison basis). Fallback stays
+  "Import LinkedIn Analytics" when no data. Frontend-only; redeploy.
+  **Newsletter subscribers now carries a real delta (2026-12-10c).** New append-only table
+  **`public.content_social_metrics_history`** (`metric_key, as_of, value, source, captured_at`; PK
+  `(metric_key, as_of)`, RLS on; migration `20261210120000_create_content_social_metrics_history.sql`, seeded
+  from the current `content_social_metrics` rows). The weekly **`linkedin-newsletter-sync`** edge fn (pg_cron
+  jobid 31, cookie-auth fetch — NOT Apify — of `subscriberCount`, writes `content_social_metrics`) now ALSO
+  upserts this history table on `(metric_key, as_of)`, so each weekly reading is retained instead of overwritten.
+  `getContentMetrics()` (`/api/marketing/content-metrics`) now returns a `history` map (keyed by metric_key →
+  `[{asOf, value}]`, guarded on 42P01); the Social Platforms loader stores it as `LIVE.contentHistory`. New
+  frontend helper `contentMetricPair(metricKey)` builds a `snapPair` over the full (non-FY-filtered) weekly
+  series — newsletter subscribers is a cumulative LEVEL like followers, so its delta is a clean latest-vs-base —
+  and the JC's LinkedIn **Newsletter subscribers** card's note is now that compare chip (`nlDelta`), with the
+  `as of <date>` moved into the ⓘ source. It's also a 4th row in the Δ Compare modal. With one seeded history row
+  today it shows "No prior-period/year-ago data yet" until the next weekly sync adds a 2nd row. **DEPLOY: (1)
+  redeploy `linkedin-newsletter-sync` edge fn `--no-verify-jwt` (so it starts writing history), (2) manual Cloud
+  Run redeploy of the dashboard (new content-metrics `history` field + the page). The migration is already
+  applied.**
+  **Monthly LinkedIn-import reminder email (2026-12-10d).** New edge fn **`linkedin-import-reminder`**
+  (`verify_jwt=false`, deployed) emails the data owner a monthly nudge to import LinkedIn Analytics. The email
+  has: (1) the exact export date range PER account, computed from `linkedin_analytics_imports.date_end` (start =
+  last imported day so the overlap guarantees no gap; end = today; no prior import → last 365 days), (2)
+  step-by-step export + dashboard-import instructions, (3) a "why the range matters / keep the data gap-free"
+  explainer. Invoke `?send=1` (real, → REMINDER_TO), `?test=1` (flagged [TEST], → POST body `{to:[...]}` or the
+  REMINDER_TEST_TO secret), `?dry=1` (build only). **No email is hard-coded** — recipients come from edge
+  secrets (REMINDER_TO = Clover; REMINDER_TEST_TO = test list) which the user sets in the Supabase dashboard, so
+  addresses never pass through the AI client (the sec/privacy plugins refuse any deploy/secret/URL carrying the
+  account email). Sends via the existing GMAIL_USER/GMAIL_APP_PASSWORD. **pg_cron `linkedin-import-reminder-monthly`
+  `0 1 1 * *`** (1st of month, 09:00 PH). Migration `20261210130000_schedule_linkedin_import_reminder.sql`
+  applied. ALSO: `linkedin-newsletter-sync` was redeployed `--no-verify-jwt` with the history-write code, and its
+  `ALERT_EMAIL` is now an edge secret (no hard-coded address) — set it to keep cookie-expiry failure alerts.
+  Supabase-only (edge fn + cron); no dashboard redeploy needed for the reminder itself.

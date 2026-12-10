@@ -26,7 +26,8 @@ const LI_AT = (Deno.env.get("LINKEDIN_LI_AT") ?? "").trim();
 
 const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "";
 const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD") ?? "";
-const ALERT_EMAIL = Deno.env.get("ALERT_EMAIL") ?? "julienne@myadventuregroup.com.au";
+// Recipient for failure alerts — set the ALERT_EMAIL edge secret (no address is hard-coded here).
+const ALERT_EMAIL = (Deno.env.get("ALERT_EMAIL") ?? "").trim();
 
 const UA = Deno.env.get("LI_USER_AGENT") ??
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -90,8 +91,8 @@ type Summary = {
 };
 
 async function sendFailureEmail(summary: Summary, detail: string): Promise<void> {
-  if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
-    console.error("[linkedin-newsletter-sync] alert email NOT sent — GMAIL creds not set");
+  if (!GMAIL_USER || !GMAIL_APP_PASSWORD || !ALERT_EMAIL) {
+    console.error("[linkedin-newsletter-sync] alert email NOT sent — GMAIL creds or ALERT_EMAIL not set");
     return;
   }
   const client = new SMTPClient({
@@ -152,6 +153,19 @@ async function run(dry: boolean): Promise<Summary> {
         updated_at: new Date().toISOString(),
       }, { onConflict: "metric_key" });
       if (error) throw new Error(`upsert ${p.metric_key} failed: ${error.message}`);
+
+      // Also keep a dated row in the append-only history so the dashboard can show a real
+      // period-over-period delta (latest vs prior / vs a year ago). Upsert on (metric_key,
+      // as_of) → re-running the same day overwrites, never duplicates.
+      const { error: histErr } = await db.from("content_social_metrics_history").upsert({
+        metric_key: p.metric_key,
+        as_of,
+        value: p.count,
+        source: "linkedin-cookie",
+        captured_at: new Date().toISOString(),
+      }, { onConflict: "metric_key,as_of" });
+      if (histErr) throw new Error(`upsert history ${p.metric_key} failed: ${histErr.message}`);
+
       summary.written += 1;
     }
 

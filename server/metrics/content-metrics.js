@@ -30,5 +30,23 @@ export async function getContentMetrics() {
       asOf: r.as_of,
     };
   }
-  return { data, meta: { status: 'live', source: SRC, note: `${rows.length} metrics` } };
+
+  // Dated history per metric_key (append-only), so callers can show a period-over-period
+  // delta. Guarded: if the history table isn't created yet, just return an empty map.
+  const history = {};
+  try {
+    const hrows = await q(
+      `SELECT metric_key, to_char(as_of, 'YYYY-MM-DD') AS as_of, value::float8 AS value
+         FROM public.content_social_metrics_history
+        WHERE value IS NOT NULL
+        ORDER BY metric_key, as_of ASC`
+    );
+    for (const r of hrows) {
+      (history[r.metric_key] = history[r.metric_key] || []).push({ asOf: r.as_of, value: Number(r.value) });
+    }
+  } catch (err) {
+    if (!err || err.code !== '42P01') throw err; // 42P01 = table not created yet → empty history
+  }
+
+  return { data, history, meta: { status: 'live', source: SRC, note: `${rows.length} metrics` } };
 }
