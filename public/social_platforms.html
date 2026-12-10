@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Social Platforms — MAG Metrics</title>
+  <title>Socials — MAG Metrics</title>
   <link rel="stylesheet" href="app.css" />
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
   <style>
@@ -2256,11 +2256,23 @@
           '</div>';
 
         // By account table
+        // Benchmark = the monthly follower-growth target (1% of followers), the same
+        // benchGrowth the score-card meters mark. Shown as a reference beside New followers.
+        var BENCH_GROWTH_PCT = 1;
+        function benchNewFollowers(followers) {
+          return (followers == null) ? null : Math.round(followers * BENCH_GROWTH_PCT / 100);
+        }
+        function fmtBenchCell(followers) {
+          var b = benchNewFollowers(followers);
+          return (b == null) ? PENDING_CHIP
+            : fmt(b, 'count') + ' <span class="muted" style="font-size:11px">/mo</span>';
+        }
         var rowsHtml = accounts.map(function (a) {
           var s = a.st;
           return '<tr class="clickrow" data-jump="' + a.id + '">' +
             '<td>' + esc(a.label) + '</td>' +
             '<td>' + (s.followers == null ? PENDING_CHIP : fmt(s.followers, 'count')) + '</td>' +
+            '<td>' + fmtBenchCell(s.followers) + '</td>' +
             '<td>' + fmtNetNewCell(s.netNew, s.netNewRate) + '</td>' +
             '<td>' + (s.seen == null ? PENDING_CHIP : fmt(s.seen, 'count')) + '</td>' +
             '<td>' + (s.engagements == null ? PENDING_CHIP : fmt(s.engagements, 'count')) + '</td>' +
@@ -2271,6 +2283,7 @@
         rowsHtml += '<tr class="total">' +
           '<td>All accounts</td>' +
           '<td>' + (totFollowers == null ? PENDING_CHIP : fmt(totFollowers, 'count')) + '</td>' +
+          '<td>' + fmtBenchCell(totFollowers) + '</td>' +
           '<td>' + fmtNetNewCell(totNetNew, totNetRate) + '</td>' +
           '<td>—</td>' +
           '<td>' + (totEng == null ? PENDING_CHIP : fmt(totEng, 'count')) + '</td>' +
@@ -2299,10 +2312,10 @@
           '<div class="sp-grid">' +
             '<div class="sp-card wide">' +
               '<div class="sp-card-head">' +
-                '<h3>By account ' + infoTip('Side-by-side summary of audience size, net follower change, times seen, engagements and engagement rate across all four accounts. Click any account row to open its dedicated view.', 'Meta Insights (Facebook & Instagram) + LinkedIn Analytics') + '</h3>' +
+                '<h3>By account ' + infoTip('Side-by-side summary of audience size, the monthly growth benchmark (1% of followers), new followers, times seen, engagements and engagement rate across all four accounts. Click any account row to open its dedicated view.', 'Meta Insights (Facebook & Instagram) + LinkedIn Analytics') + '</h3>' +
               '</div>' +
               '<div class="sp-table-wrap"><table class="sp-table">' +
-                '<thead><tr><th>Account</th><th>Followers</th><th>Net new (rate)</th><th>Times seen</th><th>Engagements</th><th>Eng. rate</th></tr></thead>' +
+                '<thead><tr><th>Account</th><th>Followers</th><th title="Monthly follower-growth target: 1% of followers">Benchmark</th><th>New followers (rate)</th><th>Times seen</th><th>Engagements</th><th>Eng. rate</th></tr></thead>' +
                 '<tbody>' + rowsHtml + '</tbody>' +
               '</table></div>' +
             '</div>' +

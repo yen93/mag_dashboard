@@ -343,7 +343,7 @@ function renderMarketingSidebar(active) {
     ['roas',           'ROAS',              'roas.html'],
     ['email-partners', 'Outreach Campaign', 'email_partners.html'],
     ['website-search',  'Website & Search',  'website_search.html'],
-    ['social-platforms','Social Platforms',  'social_platforms.html'],
+    ['social-platforms','Socials',  'social_platforms.html'],
     ['edm',             'EDM',               'edm.html'],
   ];
   // "More" dropdown — the remaining Marketing tools.

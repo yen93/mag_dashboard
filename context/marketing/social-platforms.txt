@@ -306,3 +306,12 @@
   (age/gender, locations, countries, seniority, industry, job) — audience composition, not trends.
   The per-account score-card "★ Next step" boxes (socialNextSteps.js) are a separate feature,
   left as-is. app.js->v38. Needs a Cloud Run redeploy.
+  **By account table + tab rename (2026-12-10i).** (1) The Marketing sub-tab label
+  "Social Platforms" → **"Socials"** (single source: `renderMarketingSidebar` in app.js; also the
+  page `<title>`). Because the sidebar renders on every Marketing page, app.js was bumped to
+  **?v=38 on ALL 19 Marketing-sidebar pages** (not just the 7 AI-insight pages). (2) The "All
+  accounts" **By account** table gained a **Benchmark** column between Followers and New followers
+  (= the monthly 1%-of-followers growth target, `benchNewFollowers()`/`fmtBenchCell()`, shown as
+  "N /mo"; same `benchGrowth:1` the score-card meters mark; total row = 1% of total followers), and
+  the **"Net new (rate)"** header was renamed **"New followers (rate)"** (cell still `fmtNetNewCell`).
+  Frontend-only; needs a Cloud Run redeploy.
