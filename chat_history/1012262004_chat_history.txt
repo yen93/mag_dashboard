@@ -1,0 +1,68 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Marketing Overview AI-insight "no data" fix, chart/axis/label tweaks across Marketing + Socials, MAG LinkedIn view rebuilt to mirror JC's LinkedIn
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Opened prompts/101226_ai_overview_tab_ai_insights.txt: on marketing.html, fix the AI insights for "Revenue vs spend by month" and "Leads by source" — data is clearly available but the insights say there is no data to analyze.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/overview.txt, context/shared/architecture.txt, the two render functions in public/marketing.html, aiInsightForChart/aiGraphInsight in public/app.js and server/graphInsights.js. Root cause: drawCharts() runs on init BEFORE the async loaders (loadRoiCards / loadEnquiries) resolve, so renderMonthChart (MROI.byMonth empty) and renderLeadSrcChart (LBS_ROWS empty) posted EMPTY snapshots; the model truthfully said "no data". That line stuck both client-side (_aiInsightText[key] repaints instantly, never re-posts) and server-side (graph_ai_insight_cache, 24h, keyed only by graph:<key>). Verified in Supabase (MAGTestProject) that both cached rows held the dead "no data" text, generated that day.
+
+Fix, three parts: (1) marketing.html — guarded the two aiInsightForChart calls with if (months.length) / if (rows.length); (2) server/graphInsights.js — new snapshotHasData() + step 1b in getGraphInsight so an empty/all-zero snapshot never generates or caches (serves last good row or pending); node --check passed; (3) deleted just the two poisoned cache rows (graph:mkt-revenue-vs-spend-month, graph:mkt-leads-by-source). Updated context/marketing/overview.txt. Needs a manual Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+marketing.html "Revenue vs spend by month": make the left y-axis scale gray, but the word "spend" in the axis title green (same as the bars) and "revenue" blue (same as the revenue line).
+(Mid-turn follow-up) social_platforms.html > All accounts: remove the "Showing all accounts.." line above the 4 coloured cards.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+marketing.html renderMonthChart: ySpend tick colour -> tc.muted (gray); native scale title disabled and replaced by an inline Chart.js plugin (coloredYTitle) that draws the rotated title with per-word colours (gray "Marketing"/"&", green "spend" #17a673, blue "revenue" C_REV_LINE) into a reserved left padding strip (layout.padding.left 22).
+social_platforms.html: removed the sp-context-line "Showing all accounts…" paragraph from the All-accounts root.innerHTML (CSS kept; still used by the per-account views, verified by grep). Context notes added to overview.txt and social-platforms.txt.
+
+--------------------------------------------------------------------------------
+USER:
+email_partners.html: on the "enquiries vs bookings" graphs for each of the 3 toggles, remove the gap between the green and blue bars for each month.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+One function (renderPartnerChart) drives both the Tailor and Bureau charts, so all three partner toggle states are covered. Set barPercentage 1.0 and categoryPercentage 0.8 on both datasets (bars flush within a month, gap kept between months). Noted the maxBarThickness 44 cap could still leave a gap when there are very few months. Context note added to email-partners.txt.
+
+--------------------------------------------------------------------------------
+USER:
+social_platforms.html > All accounts: rename "Video hours vs video output" to "Editing hours vs no of outputs".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Renamed the card <h3> (still a pending placeholder; tooltip unchanged). Context note added.
+
+--------------------------------------------------------------------------------
+USER:
+social_platforms.html > "MAG LinkedIn" toggle: update the whole toggle so all cards, graphs and tables mirror the "JC's LinkedIn" toggle but for the MAG account.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read renderJamesLinkedin and the old renderMagLinkedin in full, checked that the MAG-only canvas IDs were not referenced elsewhere, and rewrote renderMagLinkedin as a mirror of JC's view: KPI grid (Followers, Impressions, Members reached, Engagements, Engagement rate, Posts delivered, Enquiries; JC's Newsletter tile dropped as MAG has none) plus five cards — Follower growth pace (mlPaceChart), Impressions per month (1,500 benchmark), Engagement per month (30 benchmark), Audience profile, Top posts. Per-chart "AI insights:" lines use the generic aiInsightForChart (keys sp-mag-linkedin-follower-growth / -impressions / -engagement) because JC's soWhatHtml reads JC-only insights. Enabled the Δ Compare button/modal on the MAG tab (router condition widened; _spCmpRows/_spCmpSub set). Removed the old Page-Analytics mega-card, device split, by-type Hbar, Follows-vs-unfollows, Competitor-analytics table, Followers-over-time line and MAG context line. IDE diagnostics clean; extracted inline script passed node --check. Flagged three judgment calls (newsletter dropped, MAG-only cards removed incl. competitor table, JC benchmarks copied as-is). Context note added to social-platforms.txt.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit message.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status (nothing staged; 9 modified files) and returned a single feat(marketing) commit command summarising all changes.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore without running git.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this transcript; updated as_built.txt; CLAUDE.md and .gitignore left alone. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

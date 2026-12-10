@@ -64,6 +64,13 @@
   reaches it; migration `create_graph_ai_insight_cache`). Regenerated at most once/24h/chart
   (or `?force=1`); on any failure it serves the last cached row. Mirrors the socialJcInsights.js
   / socialNextSteps.js pattern but is ONE endpoint for all charts.
+- **Empty-snapshot guard + self-heal (2026-12-10):** a chart that renders before its async data
+  loads posts an empty snapshot; `snapshotHasData()` makes the server NEVER generate/cache from
+  that (serves last good row or `pending`). Rows written by the generator carry
+  `insight.hadData:true`; a fresh row is served only if marked `hadData` OR the incoming request
+  has no data — so legacy/poisoned "no data" rows are regenerated once from the next real-data
+  POST (no manual cache deletion needed). Client pages should still guard their
+  `aiInsightForChart` calls (`if (rows.length)`) so the first post carries data.
 - **Frontend:** shared helpers in `public/app.js` — `aiGraphInsight(el, spec)` and
   `aiInsightForChart(containerId, chartInstance, {key,title,context,benchmarks?})` which pulls
   labels+datasets straight off a Chart.js instance. Resolved text is cached per key for the

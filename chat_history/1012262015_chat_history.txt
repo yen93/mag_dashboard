@@ -1,0 +1,49 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Marketing Overview — fix "no data" AI insights on "Revenue vs spend by month" and "Leads by source"
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Main task: update marketing.html. Fix the AI insights of "Revenue vs spend by month" and
+"Leads by source" — data is clearly available but the insights say there is no data to
+analyze. Never touch any other html file than marketing.html.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/overview.txt, which already documented an earlier 2026-12-10 fix for this
+exact symptom (frontend guards + a server snapshotHasData guard + manual deletion of two cache
+rows). Verified the working tree: marketing.html already guards both aiInsightForChart calls
+(`if (months.length)` / `if (rows.length)`), and the loaders (loadRoiCards ~line 715,
+loadEnquiries ~line 730) re-call the render functions after data arrives. server/graphInsights.js
+already had snapshotHasData() and a step-1b guard. Read app.js aiGraphInsight/aiInsightForChart.
+
+Queried public.graph_ai_insight_cache in Supabase (MAGTestProject): both target rows, plus
+graph:mkt-spend-vs-revenue-by-channel, held "no data" lines regenerated only ~24 minutes earlier
+by the still-deployed old code (the guards were uncommitted/undeployed).
+
+Found the deeper bug: getGraphInsight step 1 serves a FRESH (<24h) cache row BEFORE the
+snapshotHasData guard, so even after redeploy a real-data POST would be masked by a poisoned row
+for 24h, and manual deletion would just be re-poisoned before redeploy.
+
+Fix (server/graphInsights.js only; no HTML touched, marketing.html needed no change): compute
+incomingHasData once; stamp every row written at step 4 with insight.hadData:true; step 1 serves a
+fresh row only when the request has no data OR the row is marked hadData. Legacy/poisoned rows
+regenerate once from the next real-data POST — self-healing, independent of deploy order, no manual
+cache deletion. node --check passed. Updated context/marketing/overview.txt with a follow-up entry.
+Told the user a manual Cloud Run redeploy is required (assistant does not deploy).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt, CLAUDE.md/context, .gitignore (no git commands).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this chat-history file; updated as_built.txt (follow-up note in the latest-update line);
+added a self-heal paragraph to context/shared/architecture.txt ("Per-graph AI insights"); left
+CLAUDE.md and .gitignore alone (no always-apply rule changed, nothing sensitive introduced). No git
+commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

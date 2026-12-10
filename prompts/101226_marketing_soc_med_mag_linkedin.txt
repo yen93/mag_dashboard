@@ -1,0 +1,2 @@
+## social_platforms.html > Platform: "MAG LinkedIn"
+- update whole "MAG LinkedIn" toggle. update all cards, graphs, and tables so they all mirror "JC's LinkedIn" toggle but for the MAG account.

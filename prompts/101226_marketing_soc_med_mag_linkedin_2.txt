@@ -1,0 +1,7 @@
+## main_task: update social_platforms.html > Platform: "MAG LinkedIn"
+- fix graphs_to_fix so that their colors are same as the graphs in "JC's LinkedIn" where the lines and bars are purple and the benchmarks are green.
+
+**graphs_to_fix:**
+Follower growth
+Impressions per month
+Engagement per month

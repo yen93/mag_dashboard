@@ -1,5 +1,6 @@
 ## main_task: update marketing.html
 - fix AI insights of insights_to_fix. clearly there is data available but they are saying no available data to analyze.
+- make sure to never touch any of the other html files other than marketing.html
 
 **insights_to_fix:**
 "Revenue vs spend by month"

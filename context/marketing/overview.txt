@@ -137,6 +137,24 @@
   (MAGTestProject `aivitcomiywiysrfwqxt`) so they regenerate from the next real-data view. No app.js
   bump (local guards, not a helper change). Needs a Cloud Run redeploy to go live.
 
+- **"No data" insight follow-up — server self-heal (2026-12-10).** The parts (1)+(2) fix above did
+  NOT actually resolve it on the live site: because the pre-guard code was still deployed, the live
+  page kept posting the empty init snapshot and re-caching a "no data" line (the two rows, plus
+  `graph:mkt-spend-vs-revenue-by-channel`, were observed regenerated with "no data" text). Worse,
+  `getGraphInsight` step 1 serves a FRESH cache row (<24h) BEFORE the step-1b `snapshotHasData`
+  guard runs — so even after redeploy a real-data POST would be masked by the stale "no data" row
+  for a full 24h, and a one-off manual DELETE would just get re-poisoned by the old code before the
+  redeploy lands. **Durable fix (server/graphInsights.js only, no HTML change — marketing.html's
+  part-(1) frontend guards were already correct):** every cached row written at step 4 now carries
+  `insight.hadData:true` (step 4 is only reached after the step-1b data guard, so the row is known
+  to come from real data). Step 1 now serves a fresh row only when `trustworthy` = the CURRENT
+  request has no data (nothing better to do) OR the row is marked `hadData:true`. A legacy/poisoned
+  row (no marker) is skipped when real data is posted → regenerate ONCE → the replacement is marked
+  and trusted thereafter. This self-heals ALL poisoned charts on their first real-data view,
+  independent of deploy order, so **no manual `graph_ai_insight_cache` deletion is needed** (the
+  three stale rows auto-heal post-redeploy). `snapshotHasData(built.snap)` is now computed once into
+  `incomingHasData` and reused by both step 1 and step 1b. Needs a Cloud Run redeploy to go live.
+
 - **"Revenue vs spend by month" left-axis colours (2026-12-10, marketing.html only).** The left
   ySpend axis NUMBERS are now gray (`ticks.color: tc.muted`, was blue `C_REV_LINE`), and the axis
   TITLE is per-word coloured: gray "Marketing" / "&", green "spend" (= the `#17a673` spend bars),

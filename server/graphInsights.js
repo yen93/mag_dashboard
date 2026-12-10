@@ -217,16 +217,29 @@ export async function getGraphInsight(spec, opts = {}) {
   const cacheKey = 'graph:' + built.key;
   const force = !!opts.force;
 
-  // 1. Fresh cache hit → serve it, no model call.
+  // Does THIS request carry readable data? Used both to decide whether a cached row can be
+  // trusted and to gate generation (step 1b).
+  const incomingHasData = snapshotHasData(built.snap);
+
+  // 1. Fresh cache hit → serve it, no model call. BUT a row can be a poisoned "no data" line:
+  //    written either by pre-guard code, or during the init race where a chart posts before its
+  //    data loads. Such a row is served fresh for 24h and would keep masking real data, because
+  //    this early return happens BEFORE the step-1b data guard. So: only trust a fresh row when the
+  //    CURRENT request has no data of its own (nothing better to do), OR the row is explicitly
+  //    marked `hadData` (every row written below carries that marker, so it was generated from a
+  //    data-bearing snapshot). A legacy/poisoned row lacks the marker → fall through and regenerate
+  //    ONCE from this real data; the replacement is then marked and trusted. Self-healing and
+  //    independent of deploy order — no manual cache deletion needed.
   const row = await readCache(cacheKey);
-  if (!force && row && row.fresh) {
+  const trustworthy = !incomingHasData || !!(row && row.insight && row.insight.hadData === true);
+  if (!force && row && row.fresh && trustworthy) {
     const p = cachedPayload(row);
     if (p) return p;
   }
 
   // 1b. Nothing to read yet (chart posted before its data loaded) → never generate or cache a
   //     "no data" line off an empty snapshot; serve the last good row if we have one, else pending.
-  if (!snapshotHasData(built.snap)) {
+  if (!incomingHasData) {
     return cachedPayload(row) ||
       { insight: '', meta: { status: 'pending', note: 'Waiting for chart data.' } };
   }
@@ -250,7 +263,9 @@ export async function getGraphInsight(spec, opts = {}) {
   let generatedAt = new Date().toISOString();
   if (supabaseConfigured()) {
     try {
-      const out = await q(CACHE_UPSERT_SQL, [cacheKey, JSON.stringify({ text: fresh.insight }), built.hash, fresh.model, fresh.source]);
+      // Mark the row `hadData:true` — step 4 is only reached after the step-1b guard confirmed the
+      // snapshot carries real data, so this row is trustworthy and can be served fresh next time.
+      const out = await q(CACHE_UPSERT_SQL, [cacheKey, JSON.stringify({ text: fresh.insight, hadData: true }), built.hash, fresh.model, fresh.source]);
       if (out[0] && out[0].generated_at) generatedAt = out[0].generated_at;
     } catch (err) { console.error('[graph-insight] cache write failed', err.message); }
   }

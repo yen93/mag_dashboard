@@ -422,6 +422,7 @@ function renderAiAutomationSidebar(active) {
   var el = document.getElementById('aiAutomationNav');
   if (!el) return;
   var main = [
+    ['ai-overview', 'Overview',      'ai_overview.html'],
     ['mag-systems', 'MAG Systems',   'mag_systems.html'],
     ['checkin',     'Team Check-in', 'checkin.html'],
     ['ticketing',   'Ticketing',     'ticketing.html'],

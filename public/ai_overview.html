@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI &amp; Automation Overview — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css?v=2" />
+  <style>
+    .content { max-width: 1160px; }
+
+    :root {
+      --ov-shadow: 0 1px 2px rgba(20,30,60,.05), 0 10px 28px -14px rgba(20,30,60,.18);
+    }
+    html[data-theme='dark'] {
+      --ov-shadow: 0 1px 2px rgba(0,0,0,.4), 0 14px 36px -18px rgba(0,0,0,.55);
+    }
+
+    .header-box { margin-bottom: 20px; }
+    .header-title-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 6px;
+    }
+    .header-title-row h1 {
+      margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .live-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--pos); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos) 25%, transparent);
+      animation: pulse-dot 2s infinite ease-in-out;
+    }
+    @keyframes pulse-dot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.15); opacity: .75; } }
+    .header-desc { color: var(--text-muted); font-size: 13.5px; margin: 0; max-width: 820px; line-height: 1.5; }
+
+    /* KPI cards */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+      position: relative;
+    }
+    .kpi-card:hover, .kpi-card:focus-within { z-index: 3; }
+    .kpi-card .kpi-label {
+      font-size: 11.5px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: center; gap: 6px;
+    }
+    .kpi-card .kpi-val {
+      font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text);
+      display: flex; align-items: baseline; gap: 8px;
+    }
+    .kpi-card .kpi-val small { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+    .kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); }
+    .kpi-card.ov-active { border-top: 3px solid var(--accent); }
+    .kpi-card.ov-healthy { border-top: 3px solid var(--pos); }
+    .kpi-card.ov-attention { border-top: 3px solid #f0a63b; }
+
+    /* Group-by control bar */
+    .group-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+    }
+    .group-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .group-left .lbl { font-size: 13px; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .tz-note { font-size: 12.5px; color: var(--text-muted); }
+
+    /* Accordion (Department > System > automations) */
+    .ov-stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .dept-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: var(--ov-shadow); overflow: hidden; border-left: 3px solid var(--dept-color, var(--accent));
+    }
+    .dept-header {
+      padding: 15px 20px; display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; cursor: pointer; user-select: none; transition: background .15s ease;
+    }
+    .dept-header:hover { background: color-mix(in srgb, var(--dept-color, var(--accent)) 4%, var(--surface)); }
+    .dept-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .dept-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dept-color, var(--accent)); flex-shrink: 0; }
+    .dept-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.015em; color: var(--text); }
+    .dept-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    .count-chip {
+      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+      padding: 4px 10px; border-radius: 999px; background: var(--surface-2);
+      border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap;
+    }
+    .health-chip {
+      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+      padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+      background: color-mix(in srgb, var(--pos) 13%, transparent); color: var(--pos);
+    }
+    .health-chip.has-issues {
+      background: color-mix(in srgb, #f0a63b 16%, transparent); color: #b9791d;
+    }
+    html[data-theme='dark'] .health-chip.has-issues { color: #f0a63b; }
+
+    .chevron {
+      font-size: 11px; color: var(--text-muted); transition: transform .2s ease;
+      width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 6px; background: var(--surface-2);
+    }
+    .collapsed > .dept-header .chevron,
+    .sys-block.collapsed > .sys-header .chevron { transform: rotate(-90deg); }
+    .dept-card.collapsed .dept-body { display: none; }
+    .dept-body { border-top: 1px solid var(--border); }
+
+    .dept-empty { padding: 16px 20px; font-size: 13px; color: var(--text-muted); font-style: italic; }
+
+    /* System block inside a department */
+    .sys-block { border-bottom: 1px solid var(--border); }
+    .sys-block:last-child { border-bottom: none; }
+    .sys-header {
+      padding: 11px 20px; background: var(--surface-2); display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; cursor: pointer; user-select: none;
+      transition: background .15s ease;
+    }
+    .sys-header:hover { background: color-mix(in srgb, var(--sys-color, var(--accent)) 6%, var(--surface-2)); }
+    .sys-header-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .sys-icon {
+      width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center;
+      justify-content: center; font-size: 13px; flex-shrink: 0;
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent); color: var(--sys-color, var(--accent));
+    }
+    .sys-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .sys-block.collapsed .sys-body { display: none; }
+
+    /* Automations table */
+    .table-container { width: 100%; overflow-x: auto; }
+    table.ov-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    table.ov-table th {
+      background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); color: var(--text-muted);
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .45px;
+      padding: 8px 18px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    table.ov-table td { padding: 11px 18px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.ov-table tbody tr:last-child td { border-bottom: none; }
+    table.ov-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
+    .fn-name { font-weight: 700; color: var(--text); font-size: 13px; }
+    .fn-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+    .desc-cell { max-width: 360px; line-height: 1.4; color: var(--text); font-size: 12.5px; }
+    .sched-cell { min-width: 150px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .time-cell { white-space: nowrap; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+    .src-badge {
+      display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 5px; border: 1px solid transparent; white-space: nowrap;
+    }
+    .src-db { color: #0d9488; background: color-mix(in srgb, #0d9488 12%, transparent); border-color: color-mix(in srgb, #0d9488 28%, transparent); }
+    .src-claude { color: #7c3aed; background: color-mix(in srgb, #7c3aed 12%, transparent); border-color: color-mix(in srgb, #7c3aed 28%, transparent); }
+    html[data-theme='dark'] .src-claude { color: #a78bfa; }
+    .src-n8n { color: #d97706; background: color-mix(in srgb, #d97706 12%, transparent); border-color: color-mix(in srgb, #d97706 28%, transparent); }
+    html[data-theme='dark'] .src-n8n { color: #fbbf24; }
+    .src-app { color: #2563eb; background: color-mix(in srgb, #2563eb 12%, transparent); border-color: color-mix(in srgb, #2563eb 28%, transparent); }
+    html[data-theme='dark'] .src-app { color: #60a5fa; }
+
+    .link-chip {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+      color: var(--accent); text-decoration: none; padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent); white-space: nowrap; transition: all .15s ease;
+    }
+    .link-chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* System-grouping view: major-system cards */
+    .system-cards { display: flex; flex-direction: column; gap: 12px; }
+    .system-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      border-left: 3px solid var(--sys-color, var(--accent)); box-shadow: var(--ov-shadow);
+      padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    }
+    .system-card-left { display: flex; align-items: flex-start; gap: 12px; flex: 1 1 440px; min-width: 0; }
+    .system-card-icon {
+      width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center;
+      justify-content: center; font-size: 16px; flex-shrink: 0;
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent); color: var(--sys-color, var(--accent));
+    }
+    .system-card-name { font-weight: 800; font-size: 15px; color: var(--text); letter-spacing: -.01em; }
+    .system-card-sum { color: var(--text-muted); font-size: 13px; line-height: 1.45; margin-top: 2px; }
+    .system-card-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+    .empty-state {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 42px 24px; text-align: center; color: var(--text-muted); font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .dept-header, .sys-header { flex-wrap: wrap; }
+    }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab active" href="mag_systems.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="ai-automation-layout">
+    <aside class="subnav" id="aiAutomationNav"></aside>
+    <main class="content">
+      <!-- Page header -->
+      <div class="header-box">
+        <div class="header-title-row">
+          <h1>
+            <span class="live-dot" title="Live status connected"></span>
+            AI &amp; Automation Overview
+          </h1>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="muted" id="lastUpdatedLabel" style="font-size:12.5px;">Loading live status…</span>
+            <button class="icon-btn" id="refreshBtn" onclick="loadOverview(true)">🔄 Refresh</button>
+          </div>
+        </div>
+        <p class="header-desc">
+          The big-picture health of everything built for MAG. Group by
+          <strong>Department</strong> to see each team's workflows (expand a department, then a
+          system), or by <strong>System</strong> to see the Major MAG Systems and what depends on what.
+          <span class="head-info" data-info="A roll-up of every live Database Automation, Claude Code Routine and n8n Workflow across MAG, grouped by department or by major system." data-src="Live telemetry from /api/operations/db-automations, /api/operations/claude-routines and /api/operations/n8n-automations (same sources as the MAG Systems page)."></span>
+        </p>
+      </div>
+
+      <!-- KPI cards -->
+      <div class="kpi-row">
+        <div class="kpi-card ov-active">
+          <span class="kpi-label" id="kpiActiveLabel">Active &amp; Running</span>
+          <span class="kpi-val" id="kpiActive">—</span>
+          <span class="kpi-sub" id="kpiBreakdown">DB · Claude · n8n</span>
+        </div>
+        <div class="kpi-card ov-healthy">
+          <span class="kpi-label" id="kpiHealthyLabel">Healthy</span>
+          <span class="kpi-val" id="kpiHealthy" style="color:var(--pos)">—</span>
+          <span class="kpi-sub">Ran on schedule or listening for a trigger</span>
+        </div>
+        <div class="kpi-card ov-attention">
+          <span class="kpi-label" id="kpiIssuesLabel">Needs attention</span>
+          <span class="kpi-val" id="kpiIssues">—</span>
+          <span class="kpi-sub">Failed or flagged a warning on the last run</span>
+        </div>
+      </div>
+
+      <!-- Group-by control -->
+      <div class="group-bar">
+        <div class="group-left">
+          <span class="lbl">Group by:</span>
+          <div class="segmented" id="groupToggle" role="tablist" aria-label="Group by">
+            <button type="button" data-group="dept" class="active" role="tab" aria-selected="true" onclick="setGroup('dept')">Department</button>
+            <button type="button" data-group="system" role="tab" aria-selected="false" onclick="setGroup('system')">System</button>
+          </div>
+        </div>
+        <span class="tz-note">All times are Philippine time.</span>
+      </div>
+
+      <!-- Content -->
+      <div id="ovContainer">
+        <div class="empty-state">Loading all MAG automations across DB, Claude Code, and n8n…</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=40"></script>
+  <script src="mag_systems_data.js?v=1"></script>
+  <script>
+    initPage('ai-automation');
+    renderAiAutomationSidebar('ai-overview');
+
+    // =========================================================================
+    // Departments (the 4 MAG depts). `category` from the catalog maps here:
+    //   Sales / Marketing / Operations -> same; everything else (General) -> AI & Automation.
+    // =========================================================================
+    var DEPTS = [
+      { id: 'sales',      name: 'Sales',           color: '#2563eb' },
+      { id: 'marketing',  name: 'Marketing',       color: '#7c3aed' },
+      { id: 'operations', name: 'Operations',      color: '#0d9488' },
+      { id: 'ai',         name: 'AI & Automation', color: '#e11d48' }
+    ];
+    function deptOf(category) {
+      var c = String(category || '').toLowerCase();
+      if (c.indexOf('sale') === 0) return 'sales';
+      if (c === 'marketing') return 'marketing';
+      if (c === 'operations') return 'operations';
+      return 'ai'; // General + anything unmapped
+    }
+
+    // State
+    var allItems = [];
+    var activeGroup = 'dept';
+    var openDepts = { sales: true };   // first department open by default
+    var openSys = {};                   // keyed by "deptId::sysId"
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+    function esc(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function formatSchedulePH(it) {
+      var s = (it && (it.cronHuman || it.scheduleDesc)) || '';
+      s = s.replace(/\s*\(cron:[^)]*\)/gi, '');
+      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');
+      s = s.replace(/Monday through Friday/gi, 'Daily Mon–Fri');
+      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s || 'On-Demand';
+    }
+    function timeAgo(iso) {
+      if (!iso) return '—';
+      var d = new Date(iso);
+      var diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+      if (diffSec < 60) return 'Just now';
+      var m = Math.floor(diffSec / 60); if (m < 60) return m + 'm ago';
+      var h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
+      var dd = Math.floor(h / 24);
+      if (dd === 1) return 'Yesterday';
+      if (dd < 30) return dd + 'd ago';
+      return d.toLocaleDateString('en-AU', { month: 'short', day: 'numeric' });
+    }
+    function formatFullDate(iso) {
+      if (!iso) return 'No execution logged yet';
+      return new Date(iso).toLocaleString('en-AU', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short'
+      });
+    }
+    function isHealthy(it) { return it.status === 'succeeded' || it.status === 'active'; }
+    function isIssue(it)   { return it.status === 'failed' || it.status === 'warning'; }
+
+    function statusPill(it) {
+      if (it.active === false || it.status === 'inactive')
+        return '<span class="pill muted" style="opacity:.75">' + esc(it.statusLabel || 'Paused') + '</span>';
+      var cls = 'pill';
+      if (it.status === 'succeeded') cls += ' pos';
+      else if (it.status === 'warning' || it.status === 'pending') cls += ' partial';
+      else if (it.status === 'failed') cls += ' neg';
+      else cls += ' pos';
+      return '<span class="' + cls + '">' + esc(it.statusLabel || it.status || 'Active') + '</span>';
+    }
+    function sourceBadge(source) {
+      if (source === 'db') return '<span class="src-badge src-db">DB</span>';
+      if (source === 'claude') return '<span class="src-badge src-claude">Claude</span>';
+      if (source === 'n8n') return '<span class="src-badge src-n8n">n8n</span>';
+      return '<span class="src-badge src-app">App</span>';
+    }
+    function linkCell(it) {
+      if (it.sysId === 'dashboard' && typeof DASHBOARD_PAGES !== 'undefined' && DASHBOARD_PAGES[it.slug]) {
+        var pg = DASHBOARD_PAGES[it.slug];
+        return '<a class="link-chip" href="' + esc(pg.href) + '">' + esc(pg.label) + ' →</a>';
+      }
+      if (typeof IMAG_LINKS !== 'undefined' && IMAG_LINKS[it.slug]) {
+        return '<a class="link-chip" href="' + esc(IMAG_LINKS[it.slug]) + '" target="_blank" rel="noopener">Guide ↗</a>';
+      }
+      return '<span class="muted" style="font-size:12px">—</span>';
+    }
+
+    function resolvePlacement(source, item) {
+      var k1 = source + ':' + (item.slug || item.id);
+      if (PLACEMENT_MAP[k1]) return PLACEMENT_MAP[k1];
+      if (PLACEMENT_MAP[item.slug]) return PLACEMENT_MAP[item.slug];
+      if (PLACEMENT_MAP[item.id]) return PLACEMENT_MAP[item.id];
+      return { sys: 'others', group: 'others-internal' };
+    }
+    function normalizeItem(source, raw) {
+      var placement = resolvePlacement(source, raw);
+      var isActive = (raw.active === undefined) ? true : Boolean(raw.active);
+      return {
+        source: source,
+        id: raw.id,
+        slug: raw.slug || raw.id,
+        name: raw.name,
+        category: raw.category || 'General',
+        description: raw.description || '',
+        scheduleDesc: raw.scheduleDesc || '',
+        cronHuman: raw.cronHuman || '',
+        workflowName: raw.workflowName || '',
+        status: raw.status || 'active',
+        statusLabel: raw.statusLabel || (isActive ? 'Active' : 'Paused'),
+        active: isActive,
+        lastRunAt: raw.lastRunAt || null,
+        sysId: placement.sys
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // Data loading
+    // -------------------------------------------------------------------------
+    function loadOverview(isFresh) {
+      var label = document.getElementById('lastUpdatedLabel');
+      var refreshBtn = document.getElementById('refreshBtn');
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (label) label.textContent = 'Syncing all platforms…';
+      var qs = isFresh ? '?fresh=1' : '';
+
+      Promise.all([
+        fetchJSON('/api/operations/db-automations' + qs).catch(function () { return { automations: [] }; }),
+        fetchJSON('/api/operations/claude-routines' + qs).catch(function () { return { routines: [] }; }),
+        fetchJSON('/api/operations/n8n-automations' + qs).catch(function () { return { automations: [] }; })
+      ]).then(function (res) {
+        if (refreshBtn) refreshBtn.disabled = false;
+        var db = (res[0].automations || []).map(function (it) { return normalizeItem('db', it); }).filter(function (it) { return it.active; });
+        var cl = (res[1].routines || []).map(function (it) { return normalizeItem('claude', it); }).filter(function (it) { return it.active; });
+        var n8 = (res[2].automations || []).map(function (it) { return normalizeItem('n8n', it); }).filter(function (it) { return it.active; });
+        allItems = db.concat(cl, n8);
+
+        updateKPIs(db.length, cl.length, n8.length);
+        if (label) {
+          label.textContent = 'Last synced ' + new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        render();
+      }).catch(function (err) {
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (label) label.textContent = 'Sync error';
+        document.getElementById('ovContainer').innerHTML =
+          '<div class="empty-state" style="color:var(--neg)">Failed to load automations: ' + esc(err.message || 'Unknown error') + '</div>';
+      });
+    }
+
+    function updateKPIs(dbCount, claudeCount, n8nCount) {
+      var total = allItems.length;
+      var healthy = allItems.filter(isHealthy).length;
+      var issues = allItems.filter(isIssue).length;
+      var pct = total > 0 ? Math.round((healthy / total) * 100) : 100;
+
+      document.getElementById('kpiActive').textContent = total;
+      document.getElementById('kpiBreakdown').textContent = dbCount + ' DB · ' + claudeCount + ' Claude · ' + n8nCount + ' n8n';
+      document.getElementById('kpiHealthy').innerHTML = healthy + ' <small>(' + pct + '%)</small>';
+      var issuesEl = document.getElementById('kpiIssues');
+      issuesEl.textContent = issues;
+      issuesEl.style.color = issues > 0 ? '#f0a63b' : 'var(--text-muted)';
+    }
+
+    // -------------------------------------------------------------------------
+    // Toggles
+    // -------------------------------------------------------------------------
+    function setGroup(g) {
+      activeGroup = g;
+      document.querySelectorAll('#groupToggle button[data-group]').forEach(function (b) {
+        var on = b.getAttribute('data-group') === g;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      render();
+    }
+    function toggleDept(id) {
+      openDepts[id] = !openDepts[id];
+      render();
+    }
+    function toggleSys(key) {
+      openSys[key] = !openSys[key];
+      render();
+    }
+
+    // -------------------------------------------------------------------------
+    // Rendering
+    // -------------------------------------------------------------------------
+    function tableHtml(items) {
+      var rows = items.map(function (it) {
+        return '<tr>' +
+          '<td>' +
+            '<div class="fn-name">' + esc(it.name) + '</div>' +
+            '<div class="fn-meta-row">' + sourceBadge(it.source) +
+              (it.workflowName ? '<span class="muted" style="font-size:11px;">' + esc(it.workflowName) + '</span>' : '') +
+            '</div>' +
+          '</td>' +
+          '<td><div class="desc-cell">' + esc(it.description) + '</div></td>' +
+          '<td><div class="sched-cell">' + esc(formatSchedulePH(it)) + '</div></td>' +
+          '<td>' + statusPill(it) + '</td>' +
+          '<td><div class="time-cell" title="' + esc(formatFullDate(it.lastRunAt)) + '">' + esc(timeAgo(it.lastRunAt)) + '</div></td>' +
+          '<td>' + linkCell(it) + '</td>' +
+        '</tr>';
+      }).join('');
+      return '<div class="table-container"><table class="ov-table"><thead><tr>' +
+        '<th style="min-width:210px">Workflow</th>' +
+        '<th style="min-width:260px">What it does</th>' +
+        '<th style="min-width:150px">Schedule</th>' +
+        '<th style="min-width:105px">Status</th>' +
+        '<th style="min-width:100px">Last run</th>' +
+        '<th style="min-width:110px">Guide / Page</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
+    function renderDeptView() {
+      var html = '';
+      DEPTS.forEach(function (dept) {
+        var deptItems = allItems.filter(function (it) { return deptOf(it.category) === dept.id; });
+        var open = !!openDepts[dept.id];
+        var issues = deptItems.filter(isIssue).length;
+        var healthChip = issues > 0
+          ? '<span class="health-chip has-issues">' + issues + ' issue' + (issues > 1 ? 's' : '') + '</span>'
+          : '<span class="health-chip">All healthy</span>';
+
+        html += '<section class="dept-card' + (open ? '' : ' collapsed') + '" style="--dept-color:' + dept.color + '">' +
+          '<div class="dept-header" role="button" tabindex="0" onclick="toggleDept(\'' + dept.id + '\')" ' +
+            'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleDept(\'' + dept.id + '\');}">' +
+            '<div class="dept-title-wrap"><span class="dept-dot"></span><h2 class="dept-title">' + esc(dept.name) + '</h2></div>' +
+            '<div class="dept-right">' + (deptItems.length ? healthChip : '') +
+              '<span class="count-chip">' + deptItems.length + ' automation' + (deptItems.length === 1 ? '' : 's') + '</span>' +
+              '<span class="chevron">▼</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="dept-body">' + renderSystemsInDept(dept, deptItems) + '</div>' +
+        '</section>';
+      });
+      return html;
+    }
+
+    function renderSystemsInDept(dept, deptItems) {
+      if (deptItems.length === 0) {
+        return '<div class="dept-empty">No active automations in this department right now.</div>';
+      }
+      var html = '';
+      SYSTEMS.forEach(function (sys) {
+        var sysItems = deptItems.filter(function (it) { return it.sysId === sys.id; });
+        if (sysItems.length === 0) return;
+        var key = dept.id + '::' + sys.id;
+        var open = !!openSys[key];
+        var issues = sysItems.filter(isIssue).length;
+        var chip = issues > 0
+          ? '<span class="health-chip has-issues">' + issues + ' issue' + (issues > 1 ? 's' : '') + '</span>'
+          : '<span class="health-chip">All healthy</span>';
+
+        html += '<div class="sys-block' + (open ? '' : ' collapsed') + '" style="--sys-color:' + sys.color + '">' +
+          '<div class="sys-header" role="button" tabindex="0" onclick="toggleSys(\'' + esc(key) + '\')" ' +
+            'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSys(\'' + esc(key) + '\');}">' +
+            '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + sys.icon + '</span>' +
+              '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
+            '<div class="dept-right">' + chip +
+              '<span class="count-chip">' + sysItems.length + '</span>' +
+              '<span class="chevron">▼</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sys-body">' + tableHtml(sysItems) + '</div>' +
+        '</div>';
+      });
+      return html || '<div class="dept-empty">No systems to show.</div>';
+    }
+
+    function renderSystemView() {
+      var html = '<div class="system-cards">';
+      SYSTEMS.forEach(function (sys) {
+        var sysItems = allItems.filter(function (it) { return it.sysId === sys.id; });
+        var issues = sysItems.filter(isIssue).length;
+        var chip = issues > 0
+          ? '<span class="health-chip has-issues">' + issues + ' need' + (issues > 1 ? '' : 's') + ' attention</span>'
+          : '<span class="health-chip">All healthy</span>';
+
+        html += '<div class="system-card" style="--sys-color:' + sys.color + '">' +
+          '<div class="system-card-left">' +
+            '<span class="system-card-icon" aria-hidden="true">' + sys.icon + '</span>' +
+            '<div><div class="system-card-name">' + esc(sys.name) + '</div>' +
+              '<div class="system-card-sum">' + esc(sys.summary) + '</div></div>' +
+          '</div>' +
+          '<div class="system-card-right">' +
+            '<span class="count-chip">' + sysItems.length + ' automation' + (sysItems.length === 1 ? '' : 's') + '</span>' +
+            chip +
+          '</div>' +
+        '</div>';
+      });
+      return html + '</div>';
+    }
+
+    function render() {
+      var c = document.getElementById('ovContainer');
+      if (!c) return;
+      if (!allItems.length) {
+        c.innerHTML = '<div class="empty-state">No active automations found.</div>';
+        return;
+      }
+      if (activeGroup === 'dept') {
+        c.innerHTML = '<div class="ov-stack">' + renderDeptView() + '</div>';
+      } else {
+        c.innerHTML = renderSystemView();
+      }
+    }
+
+    // Fill the one static head-info ⓘ, then load.
+    if (typeof fillHeadInfo === 'function') fillHeadInfo();
+    loadOverview(false);
+    setInterval(function () { loadOverview(false); }, 120000);
+  </script>
+</body>
+</html>

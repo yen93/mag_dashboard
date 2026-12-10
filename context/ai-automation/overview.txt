@@ -1,0 +1,54 @@
+# AI & AUTOMATION / Overview (ai_overview.html) + MAG Systems (mag_systems.html)
+# Single source of truth for the AI & Automation "Overview" tab. Update here, not CLAUDE.md.
+
+WHAT IT IS
+- ai_overview.html is the AI & Automation sidebar's first tab ("Overview", key `ai-overview`,
+  added to renderAiAutomationSidebar in app.js). A team-friendly roll-up of every live automation
+  across the three platforms, grouped two ways. mag_systems.html ("MAG Systems") is the deeper,
+  per-system explorer; Overview is the lighter landing view. Design modelled on the client's
+  Overview mock (a design-canvas artifact), restyled to the dashboard's own tokens (not the mock's
+  hardcoded colours).
+
+DATA — reuses mag_systems.html's exact path, no new endpoints:
+- Fetches GET /api/operations/{db-automations,claude-routines,n8n-automations} in parallel
+  (same as mag_systems.html), filters to active, normalizes each to {source, slug, name, category,
+  description, schedule, status, lastRunAt, sysId}. sysId comes from resolvePlacement() over the
+  shared PLACEMENT_MAP. No server change needed — express.static serves public/*.
+
+SHARED TAXONOMY FILE (new): public/mag_systems_data.js
+- The Major MAG Systems taxonomy + mappings were EXTRACTED from mag_systems.html's inline script
+  into public/mag_systems_data.js so Overview and MAG Systems never drift. It defines the globals
+  IMAG_BASE, SYSTEMS, PLACEMENT_MAP, DASHBOARD_PAGES, IMAG_LINKS. BOTH pages load it with
+  `<script src="mag_systems_data.js?v=1">` placed AFTER app.js and BEFORE the page's inline script
+  (the inline script relies on those globals). When an automation is added/moved, edit the maps
+  HERE (one file), not per-page. Bump its ?v= only if a browser-cache refresh of the data is needed.
+
+THREE KPI CARDS (top, always shown) — same figures as mag_systems.html's updateKPIs:
+- Active & Running  = count of active items (+ "X DB · Y Claude · Z n8n" breakdown sub-line).
+- Healthy          = status succeeded|active, with %.
+- Needs attention  = status failed|warning.
+(These rename mag_systems' "Healthy / Nominal" -> "Healthy" and "Warnings & Issues" -> "Needs
+attention"; mag_systems.html keeps its own 4-card row incl. "Major MAG Systems".)
+
+GROUP-BY TOGGLE (.segmented, house period/filter control): Department | System.
+- Department view: 3-level accordion. Department (Sales / Marketing / Operations / AI & Automation)
+  -> expand to Systems present in that dept -> expand a system to the automations table
+  (Workflow | What it does | Schedule | Status | Last run | Guide/Page). deptOf(category) maps the
+  catalog `category` (Sales/Marketing/Operations/General) to the 4 depts; **General -> "AI &
+  Automation"**. First department (Sales) opens by default; systems start collapsed.
+- System view: lists the Major MAG Systems as cards (icon, name, summary, count, health chip) with
+  NO per-system KPI cards — a compact "what depends on what" overview.
+- Guide/Page cell: dashboard-system rows link to the dashboard page (DASHBOARD_PAGES); others link
+  to the iMAG guide (IMAG_LINKS). Both from the shared data file.
+
+INFO TOOL (§6): one `head-info` ⓘ on the page intro (filled by fillHeadInfo() at init). mag_systems
+  itself carries no info tools, so Overview stays light — one ⓘ, no per-card/per-table ⓘ.
+
+CACHE-BUST: adding the Overview tab required editing app.js (renderAiAutomationSidebar), so
+  `app.js?v=39` -> `app.js?v=40` was bumped across ALL 45 pages. 2-minute auto-refresh like
+  mag_systems.html.
+
+GOTCHAS
+- Needs a manual Cloud Run redeploy (frontend-only, but app.js changed). Claude never deploys.
+- deptOf: category is already dept-ish (Sales/Marketing/Operations/General). If a new category
+  string appears it falls into "AI & Automation" (the General bucket) by design.

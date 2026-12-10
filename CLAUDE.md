@@ -84,6 +84,7 @@ per-page `.txt` the single source of truth for that page.
 ### AI & Automation (`builds_monitoring.html`)
 | Page / tab | Context file |
 |---|---|
+| Overview (`ai_overview.html`) + MAG Systems (`mag_systems.html`) + shared taxonomy `mag_systems_data.js` | `context/ai-automation/overview.txt` |
 | DB Automations / Claude Routines / n8n (`builds_monitoring.html`, `claude_routines.html`, `n8n_automations.html`) | `context/ai-automation/monitoring-pages.txt` |
 | Ticketing (`ticketing.html`) | `context/ai-automation/ticketing.txt` |
 | Team Check-in (`checkin.html`) | `context/ai-automation/checkin.txt` |

@@ -1,0 +1,67 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Built the new "Overview" tab in the AI & Automation department
+(public/ai_overview.html) from a prompt file + a design-canvas mock, and
+extracted the shared MAG Systems taxonomy into public/mag_systems_data.js.
+Frontend-only (app.js sidebar edit => app.js?v=40 on all 45 pages). No DB, no
+git. Needs a manual Cloud Run redeploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_ai_overview_tab_draft.txt (opened mag_systems.html in
+the IDE). The prompt asks for a new "Overview" tab in AI & Automations: KPI cards
+on top (Active & Running, Healthy, Needs attention — from mag_systems.html, the
+last currently named "Warnings & Issues"); below them group_by toggles
+Department | System; under Department show the 4 depts (Sales, Marketing,
+Operations, AI & automation), each expandable to its systems, each system
+expandable; under System show the "Major MAG Systems" without the KPI cards.
+Structure guided by a claude.ai design artifact > "AI & Automation" > "Overview".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt file, all of public/mag_systems.html (CSS, SYSTEMS taxonomy,
+PLACEMENT_MAP, DASHBOARD_PAGES, IMAG_LINKS, loader, KPIs, renderers) and
+context/ai-automation/monitoring-pages.txt. The artifact was a type-based
+design-canvas; read its project/Main.dc.html via list_files/read_file (treated as
+data): KPI cards, Group-by Department/System toggle, department accordion table,
+system cards. Checked app.js renderAiAutomationSidebar, design-system.txt (the
+.segmented toggle is the house control; one ⓘ per widget via fillHeadInfo) and
+app.css.
+
+Refactor: extracted lines 846-1273 of mag_systems.html (IMAG_BASE, SYSTEMS,
+PLACEMENT_MAP, DASHBOARD_PAGES, IMAG_LINKS) via a throwaway node script into new
+public/mag_systems_data.js (428 lines, parses OK), and rewrote mag_systems.html
+to load it (<script src="mag_systems_data.js?v=1"> after app.js). Verified no
+duplicate definitions remain and both inline scripts pass node --check.
+
+app.js: added ['ai-overview','Overview','ai_overview.html'] as the first item of
+renderAiAutomationSidebar, then bumped app.js?v=39 -> v=40 across all 45 pages.
+
+Created public/ai_overview.html: 3 KPI cards (Active & Running with DB/Claude/n8n
+breakdown, Healthy with %, Needs attention); .segmented Group-by toggle;
+Department view = 3-level accordion (dept -> system -> automations table;
+deptOf() maps catalog category Sales/Marketing/Operations, General -> AI &
+Automation; Sales open by default); System view = Major MAG Systems cards with no
+KPI cards; one head-info ⓘ; reuses the existing /api/operations/{db-automations,
+claude-routines,n8n-automations} endpoints; 2-minute auto-refresh. Top tab links
+to mag_systems.html like sibling AI & Automation pages. Server serves public/
+statically so no route registration was needed.
+
+Docs: new context/ai-automation/overview.txt, Context-map row in CLAUDE.md, new
+memory ai-automation-overview-tab.md + MEMORY.md pointer. Not tested against live
+data. Reminded that a manual Cloud Run redeploy is needed (Claude never deploys).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp (save chat history, update as_built.txt, CLAUDE.md/context, .gitignore; no
+git).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt, checked CLAUDE.md/context and
+.gitignore. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================
