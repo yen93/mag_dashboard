@@ -290,19 +290,6 @@
         </div>
       </div>
 
-      <!-- "By type" toggle -->
-      <div class="ct-bar" id="ctBar" role="tablist" aria-label="Campaign type">
-        <button class="ct active" data-ct="all" role="tab">All campaigns</button>
-        <button class="ct" data-ct="oneoff" role="tab">One-off</button>
-        <button class="ct" data-ct="automated" role="tab">Automated</button>
-        <button class="ct" data-ct="split" role="tab">Split test</button>
-      </div>
-
-      <!-- Combined KPI cards -->
-      <div class="edm-kpi-grid" id="edmKpis"></div>
-      <!-- <p class="edm-enq-note" id="enqNote"><b>Enquiries from EDMs — how it’s tracked:</b> every EDM link is UTM-tagged with the UTM Link Builder (<code>utm_source=activecampaign</code>, <code>utm_medium=email</code>, campaign <code>edm-YYYY-MM-N</code>). An enquiry counts as EDM-sourced when its ActiveCampaign <b>Src UTM source = activecampaign</b>. The tile fills once the enquiry form’s Src UTM fields are joined into the dashboard.</p> -->
-      <div class="chart-cap" id="campPeriodCap" style="margin:4px 2px 0"></div>
-
       <!-- Charts + tables -->
       <div class="edm-grid">
         <!-- EDM engagement trend (open + click rate by month) -->
@@ -363,6 +350,18 @@
           <div class="lh-legend" id="lhLegend"></div>
           <div id="lhBody"></div>
           <div class="seg-note" id="lhNote"></div>
+        </div>
+
+        <!-- "By type" toggle + Combined KPI cards (above One-off vs automated vs split) -->
+        <div class="wide">
+          <div class="ct-bar" id="ctBar" role="tablist" aria-label="Campaign type">
+            <button class="ct active" data-ct="all" role="tab">All campaigns</button>
+            <button class="ct" data-ct="oneoff" role="tab">One-off</button>
+            <button class="ct" data-ct="automated" role="tab">Automated</button>
+            <button class="ct" data-ct="split" role="tab">Split test</button>
+          </div>
+          <div class="edm-kpi-grid" id="edmKpis"></div>
+          <div class="chart-cap" id="campPeriodCap" style="margin:4px 2px 0"></div>
         </div>
 
         <!-- One-off vs automated vs split (moved below the featured graphs) -->
