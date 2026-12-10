@@ -5,7 +5,7 @@
     `server/metrics/roas.js`) is a self-rendering page: Google Ads ROAS by **Australian
     FINANCIAL YEAR** (Jul–Jun, **END-year** convention: FY25 = Jul 2024–Jun 2025).
     **Rebuilt 2026-10-22 to mirror the standalone "MAG paid search ROAS" artifact**
-    (FY filter bar + All-in/Google-only cost-basis toggle, artifact KPI tiles, a
+    (FY filter bar + All-in/Ads-only cost-basis toggle, artifact KPI tiles, a
     "ROAS by FY" bar+target chart, a "What we spent vs what we won" stacked-cost-vs-won
     chart, a wide "ROAS by FY" table, and a per-FY **deals table**). LIVE, computed at
     request time from Supabase — NOT a cache, NOT the Google Sheet.
@@ -72,15 +72,27 @@
     clover's `fiscal_year` text is already END-year via `right(fiscal_year,2)+2000`). As of
     2026-10-23 `public.mag_fy_label` / GA4's generated `fy` are ALSO END-year (migration
     `20261023130000`), so they now MATCH this convention — the old START-year off-by-one is gone.
-    **Two cost bases per row** (`roasGoogle` = won$÷Google, `roasAllin` = won$÷(Google+Bing+SD));
-    the frontend toggles between them client-side. ROI $/% and the "cost" KPI follow the active
-    basis. Win rate = won ÷ (won+lost+open); Per-Lead Value = won$ ÷ (won+lost+open). Only FYs
+    **Two cost bases, toggled client-side** (`SEL.basis` `'allin'`|`'google'`). **As of
+    2026-12-10 the "Ads only" basis = Google Ads + Bing Ads** (the ad-platform spend, excluding
+    the Simple Digital agency fee) — it used to be Google-only. The basis is applied entirely in
+    `roas.html`'s own helpers, NOT in `roas.js`: `costOf(r)` = `googleSpend+bingSpend` on the
+    ads-only basis / `totalCost` (Google+Bing+SD) on all-in; `roasOf(r)` = won$÷(Google+Bing) on
+    ads-only (computed inline from the row, no longer the server's `roasGoogle`=won$÷Google) /
+    `r.roasAllin` on all-in. The server still returns `roasGoogle`/`roasAllin`, but `roasGoogle`
+    (won$÷Google-only) is now **unused by the page**. The **cost KPI card is titled "Ads spend"**
+    on the ads-only basis (was "Google Ads spend"), "Paid search cost (all-in)" on all-in, via
+    `costLabel()`; its subline shows the Google·Bing(·SD) split. The segmented button reads
+    **"Ads only (Google + Bing)"**. ROI $/% and the "cost" KPI follow the active basis via
+    `costOf`. Win rate = won ÷ (won+lost+open); Per-Lead Value = won$ ÷ (won+lost+open). Only FYs
     **with ad spend** are shown; `<12`-month-spend years (FY22 partial, FY27 current) are flagged.
     In the **"ROAS by FY" table** the two ROAS columns are **per-basis SYMMETRIC** (each basis
-    shows only its own): the ads-only column renders `roasGoogle` and is labelled **"ROAS Ads"**
-    (renamed from "ROAS Google" 2026-10-28); the **Ads-only** (google) basis hides *Simple Digital*
-    + *ROAS all-in*, and the **All-in** basis hides *ROAS Ads* — both via `renderTable()`'s column
-    filter, re-rendered on each basis click (`setBasis()` → `renderTable()`).
+    shows only its own): the ads-only column renders `roasOf(r)` (won$÷Google+Bing) and is
+    labelled **"ROAS Ads"** (renamed from "ROAS Google" 2026-10-28); the **Ads-only** (google)
+    basis hides *Simple Digital* + *ROAS all-in*, and the **All-in** basis hides *ROAS Ads* —
+    both via `renderTable()`'s column filter, re-rendered on each basis click
+    (`setBasis()` → `renderTable()`). **NB this is a deliberate divergence from marketing.html's
+    "Spend vs revenue by channel" Paid Ads bar, which is also Google+Bing — the two now MATCH on
+    the ads-only basis (all-in adds Simple Digital on top).**
     **Deals table** = `/api/operations/roas/deals` (`server/metrics/roas-deals.js`): a flat
     per-deal list — group `counted` = the `roas_counted_deals` view; `review` =
     `clover_audited_deals` `final_gads_tag='Uncertain'` not in the view; `actag` = clover

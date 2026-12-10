@@ -320,7 +320,7 @@
         <span class="ctl-label">Cost basis</span>
         <div class="segmented" id="basisSeg">
           <button data-basis="allin">All-in (Google + Bing + Simple Digital)</button>
-          <button data-basis="google">Ads only</button>
+          <button data-basis="google">Ads only (Google + Bing)</button>
         </div>
         <span class="ctl-label">Compare</span>
         <div class="segmented" id="cmpSeg" aria-label="Comparison basis">
@@ -475,9 +475,11 @@
     var DEAL_NUMKEYS = { value: 1, xeroEngagementFee: 1, xeroGst: 1, xeroOtherFees: 1, xeroTotal: 1 };
 
     // basis-aware helpers
-    function costOf(r) { return SEL.basis === 'google' ? (r.googleSpend || 0) : (r.totalCost || 0); }
-    function roasOf(r) { return SEL.basis === 'google' ? r.roasGoogle : r.roasAllin; }
-    function costLabel() { return SEL.basis === 'google' ? 'Google Ads spend' : 'Paid search cost (all-in)'; }
+    // "Ads only" (basis='google') = Google Ads + Bing Ads (the ad-platform spend, excluding
+    // the Simple Digital agency fee). "All-in" = Google + Bing + Simple Digital.
+    function costOf(r) { return SEL.basis === 'google' ? ((r.googleSpend || 0) + (r.bingSpend || 0)) : (r.totalCost || 0); }
+    function roasOf(r) { if (SEL.basis === 'google') { var c = (r.googleSpend || 0) + (r.bingSpend || 0); return c ? (r.wonRevenue || 0) / c : null; } return r.roasAllin; }
+    function costLabel() { return SEL.basis === 'google' ? 'Ads spend' : 'Paid search cost (all-in)'; }
     function selRow() {
       if (!ROAS_DATA) return null;
       if (CUSTOM) return rangeRow();
@@ -712,9 +714,11 @@
             '<span class="pill ' + (pass ? 'roas-pass' : 'roas-fail') + '">' + (pass ? 'clears' : 'below') + ' ' + roasFmt(target) + '</span>',
             '', 'Revenue won ÷ paid-search cost for the year. Target is ' + roasFmt(target) + ' ($' + target + ' won per $1 spent).\nSource: Calculated — won revenue ÷ paid-search cost', '', dRoas) +
         kpi(costLabel(), money(cost),
-            SEL.basis === 'google' ? 'Google Ads only' : ('Google ' + moneyShort(r.googleSpend) + ' · Bing ' + moneyShort(r.bingSpend) + ' · SD ' + moneyShort(r.sdFee)),
+            SEL.basis === 'google'
+              ? ('Google ' + moneyShort(r.googleSpend) + ' · Bing ' + moneyShort(r.bingSpend))
+              : ('Google ' + moneyShort(r.googleSpend) + ' · Bing ' + moneyShort(r.bingSpend) + ' · SD ' + moneyShort(r.sdFee)),
             '', (SEL.basis === 'google'
-              ? 'Paid-search cost for ' + r.fy + '. Google Ads = billed Xero charges (all FYs).\nSource: Xero (Google Ads charges)'
+              ? 'Ad spend for ' + r.fy + ': Google Ads + Bing Ads (billed Xero charges). Excludes the Simple Digital agency fee.\nSource: Xero (Google Ads + Bing charges)'
               : 'Total paid-search cost: Google Ads + Bing + Simple Digital (the SEO/ads agency).\nSource: Xero (Google Ads + Bing + Simple Digital charges)'), '', dCost) +
         kpi('Won revenue from ads', money(r.wonRevenue), (r.won || 0) + ' won deals', 'pos',
             'Revenue won from deals credited to Google Ads — the invoiced fee where billed, otherwise the contract value.\nSource: Audited Google-Ads-tagged deals (ActiveCampaign) — invoiced fee from Xero where billed', '', dWonRev) +
@@ -801,7 +805,7 @@
           plugins: {
             legend: { display: false },
             tooltip: { backgroundColor: tc.surface, titleColor: tc.text, bodyColor: tc.text, borderColor: tc.border, borderWidth: 1,
-              callbacks: { label: function (c) { return (SEL.basis === 'google' ? 'Google: ' : 'All-in: ') + Number(c.parsed.y).toFixed(2) + '×'; } } },
+              callbacks: { label: function (c) { return (SEL.basis === 'google' ? 'Ads: ' : 'All-in: ') + Number(c.parsed.y).toFixed(2) + '×'; } } },
           },
           onClick: function (e, els) { if (els && els.length) setFy(rows[els[0].index].fy); },
           scales: {
@@ -814,7 +818,7 @@
       aiInsightForChart('roasChartIns', _roasCharts['chartRoas'], {
         key: 'roas-by-fy',
         title: 'ROAS by financial year',
-        context: 'Return on ad spend (revenue won ÷ ad spend), one bar per Australian FY. Target is ' + target + '.00×. Basis: ' + (SEL.basis === 'google' ? 'Google Ads only' : 'all ad channels') + '.',
+        context: 'Return on ad spend (revenue won ÷ ad spend), one bar per Australian FY. Target is ' + target + '.00×. Basis: ' + (SEL.basis === 'google' ? 'Google + Bing ads' : 'all ad channels') + '.',
         benchmarks: { target_roas: target }
       });
 
@@ -876,7 +880,7 @@
         { label: 'Lost',           num: true, cell: function (r) { return r.lost == null ? '—' : r.lost; } },
         { label: 'Open',           num: true, cell: function (r) { return r.open == null ? '—' : r.open; } },
         { label: 'Won revenue',    num: true, cell: function (r) { return money(r.wonRevenue); } },
-        { label: 'ROAS Ads',       num: true, cell: function (r) { return pill(r.roasGoogle, target); } },
+        { label: 'ROAS Ads',       num: true, cell: function (r) { return pill(roasOf(r), target); } },
         { label: 'ROAS all-in',    num: true, cell: function (r) { return pill(r.roasAllin, target); } },
         { label: 'Win rate',       num: true, cell: function (r) { return pct(r.winRate); } },
         { label: 'ROI ($)',        num: true, title: 'Revenue won minus cost.\nSource: Calculated — won revenue − cost', cell: function (r) { return money((r.wonRevenue || 0) - costOf(r)); } },
@@ -1048,7 +1052,7 @@
       if (roas == null) { tk.innerHTML = '<b>' + esc(r.fy) + ':</b> no spend recorded.'; return; }
       var miss = (target * cost) - (r.wonRevenue || 0);
       tk.innerHTML = '<b>' + esc(r.fy === 'All' ? 'All years' : r.fy) + ': $' + Number(roas).toFixed(2) + ' back for every $1</b> of ' +
-        esc(SEL.basis === 'google' ? 'Google Ads spend' : 'paid search, all-in') + '. ' +
+        esc(SEL.basis === 'google' ? 'ad spend (Google + Bing)' : 'paid search, all-in') + '. ' +
         (roas >= target ? 'That clears the $2 target.' : 'That misses the $2 target by ' + money(miss) + ' of won revenue.');
     }
 
