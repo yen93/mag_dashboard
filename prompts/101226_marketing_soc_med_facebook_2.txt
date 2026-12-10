@@ -1,0 +1,13 @@
+## main_task: update social_platforms.html > Platform: "Facebook"
+- update main_kpi_cards so that they look like meta_graphs
+- move the rest of the kpi cards not listed below them
+
+**meta_graphs:**
+"C:\Users\Cloverly\Downloads\meta_graphs.webp"
+
+**main_kpi_cards:**
+Followers
+Views
+Visits
+Interactions
+Video views

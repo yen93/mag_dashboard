@@ -2173,41 +2173,46 @@
         var followers = stats && stats.followers != null ? stats.followers
           : (seriesPoints && seriesPoints.length ? seriesPoints[seriesPoints.length - 1].followers : null);
 
-        // Net change since the start of the selected period + growth per month.
-        var net = null, pct = null, growthPerMo = null, sinceLabel = null;
+        // Growth per month (for the pace read + meter) — FY-based, from the monthly series.
+        var growthPerMo = null;
         if (seriesPoints && seriesPoints.length >= 2) {
           var first = seriesPoints[0], last = seriesPoints[seriesPoints.length - 1];
-          net = last.followers - first.followers;
-          pct = first.followers > 0 ? (net / first.followers) * 100 : null;
+          var gNet = last.followers - first.followers;
           var months = Math.max(1, monthDiff(first.month, last.month));
-          growthPerMo = first.followers > 0 ? (net / first.followers * 100) / months : null;
-          sinceLabel = monthLbl(first.month);
+          growthPerMo = first.followers > 0 ? (gNet / first.followers * 100) / months : null;
         } else if (stats) {
-          net = stats.netNew;
-          pct = stats.netNewRate;
           growthPerMo = stats.netNewRate; // ~28-day net ≈ per-month
         }
 
-        // Pace read vs the 1%-a-month growth benchmark.
-        var pace = '';
-        if (growthPerMo != null) {
-          if (growthPerMo >= meta.benchGrowth) pace = 'on pace';
-          else if (growthPerMo > 0.05) pace = 'below pace';
-          else if (growthPerMo <= 0.05 && growthPerMo >= -0.05) pace = 'flat';
-          else pace = 'declining';
-        }
-
-        var deltaCls = net == null ? '' : (net > 0 ? 'pos' : (net < 0 ? 'neg' : ''));
-        var arrow = net == null ? '' : (net > 0 ? '▲ ' : (net < 0 ? '▼ ' : ''));
+        // Delta chip — compare-driven: it honours the "vs last year / vs previous period"
+        // toggle via the account's own follower snapshots (the same basis the other tabs'
+        // chips use), so it updates when the Compare toggle flips. When a comparison point
+        // is missing it says so plainly instead of showing a stale "since FY start" figure.
+        var snaps = (stats && stats.snaps) || [];
+        var cmpPair = snapPair(
+          snaps,
+          snaps.length ? snaps[snaps.length - 1] : null,
+          snaps.length >= 2 ? snaps[snaps.length - 2] : null
+        );
         var deltaHtml;
-        if (net == null) {
-          deltaHtml = '<div class="sp-acct-delta">Follower history still building</div>';
+        if (!cmpPair.latest || cmpPair.latest.followers == null) {
+          deltaHtml = '<div class="sp-acct-delta">Not enough data to compare yet</div>';
+        } else if (!cmpPair.base || cmpPair.base.followers == null) {
+          deltaHtml = '<div class="sp-acct-delta">No ' +
+            (CURRENT_CMP === 'prev' ? 'prior-period' : 'year-ago') + ' data yet</div>';
         } else {
-          var netStr = (net > 0 ? '+' : '') + fmt(net, 'count');
-          var pctStr = pct != null ? ' (' + (pct > 0 ? '+' : '') + pct.toFixed(1) + '%)' : '';
-          var sinceStr = sinceLabel ? ' since ' + esc(sinceLabel) : '';
-          deltaHtml = '<div class="sp-acct-delta ' + deltaCls + '">' + arrow + netStr + pctStr + sinceStr +
-            (pace ? ' · ' + pace : '') + '</div>';
+          var cNet = cmpPair.latest.followers - cmpPair.base.followers;
+          var cPct = cmpPair.base.followers > 0 ? (cNet / cmpPair.base.followers) * 100 : null;
+          if (cNet === 0) {
+            deltaHtml = '<div class="sp-acct-delta">No change ' + esc(cmpLabel()) + '</div>';
+          } else {
+            var dCls = cNet > 0 ? 'pos' : 'neg';
+            var dArrow = cNet > 0 ? '▲ ' : '▼ ';
+            var netStr = (cNet > 0 ? '+' : '') + fmt(cNet, 'count');
+            var pctStr = cPct != null ? ' (' + (cPct > 0 ? '+' : '') + cPct.toFixed(1) + '%)' : '';
+            deltaHtml = '<div class="sp-acct-delta ' + dCls + '">' + dArrow + netStr + pctStr +
+              ' ' + esc(cmpLabel()) + '</div>';
+          }
         }
 
         var engRate = stats ? stats.engRate : null;

@@ -1,0 +1,68 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Rebuilt the Facebook tab of public/social_platforms.html (Socials) per
+prompts/101226_marketing_soc_med_facebook.txt to mirror JC's / MAG LinkedIn, plus
+a backend + migration for monthly Facebook Views/Interactions. Then /cm (commit
+line) and /dcp. No git commands run by Claude; no deploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_soc_med_facebook.txt: update the Facebook
+platform view — remove the "Showing Facebook —..." line; reorder KPI cards
+(Followers, Views, Visits, Interactions, Video, Views, engagement rate, link
+clicks, Posts, Enquiries traced to social; drop unlisted); create Follower Growth
+(line, 1%/mo benchmark off last month), Views per month (line, 5%/mo) and
+Interactions per month (bar, 1%/mo) graphs; add Audience Profile and Top posts
+sections like JC's LinkedIn.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/social-platforms.txt, then renderFacebook /
+renderJamesLinkedin / renderMagLinkedin, the monthly chart helpers, FB
+reconstruction helpers, meta-fb-trend.js and meta-fb-insights.js. Found
+meta_fb_monthly only cached follows/unfollows, so no monthly views/interactions
+existed. Confirmed the table in the dashboard Supabase project (49 rows).
+
+Changes made:
+- Migration add_views_interactions_to_meta_fb_monthly APPLIED (nullable bigint
+  views + interactions columns; additive, upsert-only).
+- server/metrics/meta-fb-trend.js: monthMetrics() fetches follows, unfollows,
+  page_views_total, page_post_engagements per month; refresh upserts with
+  coalesce(excluded, existing); new backfillViewsInteractions() fills the
+  13-month window; endpoint rows now carry views + interactions.
+- public/social_platforms.html: new drawMonthlyMetricPace() helper (line or bar,
+  compounding benchmark = previous month's actual + growthPct%); renderFacebook()
+  rebuilt: context line removed, KPI cards in the requested order (Engagements
+  dropped), Follower growth (fbPaceChart, 1%), Views per month (line, 5%),
+  Interactions per month (bar, 1%, value labels), Audience profile (retitled,
+  above Top posts), Top posts kept, AI-insight lines on the 3 graphs; dead
+  by-type / follows-unfollows / followers-over-time code removed.
+- Verified: node --check on the server module, both inline page scripts parse,
+  no dangling references to removed variables/canvases.
+- context/marketing/social-platforms.txt updated with a full entry.
+Noted that Views/Interactions graphs stay pending until the cache fills on the
+first page view after redeploy; needs a manual Cloud Run redeploy (not done).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Checked git status and output a single feat(marketing) commit line describing the
+Facebook tab rebuild and monthly views/interactions cache.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built.txt / CLAUDE.md / .gitignore, no git.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this chat-history file, updated as_built.txt (Last-updated entry + the
+meta_fb_monthly and meta-fb-trend.js entries). CLAUDE.md and .gitignore left
+alone (no always-apply rule or new topic changed; no sensitive files added).
+
+================================================================================
+END OF EXPORT
+================================================================================

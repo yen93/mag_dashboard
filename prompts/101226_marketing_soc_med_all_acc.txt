@@ -1,0 +1,2 @@
+## main_task: update social_platforms.html > Platform: "All accounts"
+- fix delta chips for the 4 cards. they should update whenever we switch between "vs last year" and "vs previous period." or say "no sufficient data or something" if data is not enough.
