@@ -1831,75 +1831,68 @@
         });
       }
 
-      // Split the per-platform series into the follower LEADER (the account with the most
-      // current followers — it dominates a shared y-scale) and everyone else, so each group
-      // gets its own readable chart.
-      function splitPlatformLeader(series) {
-        var withPts = (series || []).filter(function (s) { return s.points && s.points.length; });
-        if (!withPts.length) return { leader: null, others: [] };
-        var lastF = function (s) { return s.points[s.points.length - 1].followers; };
-        var leader = withPts[0];
-        withPts.forEach(function (s) { if (lastF(s) > lastF(leader)) leader = s; });
-        var others = (series || []).filter(function (s) { return s !== leader; });
-        return { leader: leader, others: others };
-      }
-
-      // Clip a set of series to a common start month (the latest first-month across them) so every
-      // line begins together — e.g. Facebook's reconstructed history is trimmed back to the Nov 2026
-      // start the snapshot-only accounts (MAG LinkedIn, Instagram) share, keeping "Other Platforms"
-      // consistent. 'YYYY-MM' compares lexically, so string max === latest month.
-      function clipSeriesToCommonStart(series) {
-        var starts = (series || [])
-          .filter(function (s) { return s.points && s.points.length; })
-          .map(function (s) { return s.points[0].month; });
-        if (!starts.length) return series || [];
-        var common = starts.reduce(function (a, b) { return b > a ? b : a; });
-        return (series || []).map(function (s) {
-          if (!s.points) return s;
-          return { label: s.label, color: s.color, points: s.points.filter(function (p) { return p.month >= common; }) };
+      // LinkedIn follower history from the IMPORTED LinkedIn Analytics export (FY-aware). The
+      // export covers far more history than our own weekly Apify snapshots, so the All-accounts
+      // LinkedIn chart uses it. One end-of-month series per LinkedIn account (JC + MAG).
+      function linkedinMonthlySeries() {
+        return [
+          { key: 'james_linkedin', label: "JC's LinkedIn", color: ACC_COLORS.james_linkedin },
+          { key: 'mag_linkedin',   label: 'MAG LinkedIn',  color: ACC_COLORS.mag_linkedin }
+        ].map(function (pm) {
+          var li = liDataForFy(pm.key);
+          var pts = li ? monthlyFollowersFromSnaps(li.snaps) : [];
+          return { label: pm.label, color: pm.color, points: pts };
         });
       }
 
-      // "Followers per platform" card (All accounts tab) — two graphs: the Platform Leader on
-      // its own scale, and the Other Platforms together (so the smaller accounts stay readable).
-      function followersByPlatformCard(title, series) {
-        var totalPts = (series || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
-        var chip = totalPts >= 2
-          ? '<span class="sp-live-pill"><span class="dot"></span>Live · FB reconstructed + snapshots</span>'
+      // Meta (Facebook + Instagram) end-of-month follower series — Facebook reconstructed from
+      // Meta's monthly follows/unfollows, Instagram from the weekly audience snapshots. Reuses
+      // monthlyFollowersByPlatform() (ALL_PLAT_META order: [jc, ml, fb, ig]) → take fb + ig.
+      function metaMonthlySeries() {
+        var all = monthlyFollowersByPlatform();
+        return [all[2], all[3]].filter(Boolean);
+      }
+
+      // "Followers per platform" card (All accounts tab) — two graphs: LinkedIn (JC's + MAG
+      // LinkedIn, from the imported LinkedIn Analytics history) and Meta (Facebook + Instagram).
+      function followersByPlatformCard(title, liSeries, metaSeries) {
+        var liPts = (liSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
+        var metaPts = (metaSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
+        var chip = (liPts + metaPts) >= 2
+          ? '<span class="sp-live-pill"><span class="dot"></span>Live · LinkedIn import + FB reconstruction + snapshots</span>'
           : PENDING_CHIP;
         // Facebook's earliest reconstructed month, for the footnote.
         var fbPts = fbReconstructedMonths();
         var fbFrom = (fbPts && fbPts.length) ? monthLbl(fbPts[0].month) : null;
         var note =
           '<p class="sp-why-note">' +
-            '<strong>Why only Facebook reaches back:</strong> Facebook followers are reconstructed from Meta\'s ' +
-            'monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '. ' +
-            'Instagram and both LinkedIn accounts only have the weekly snapshots we began recording in Nov 2026 — ' +
-            'Meta\'s API exposes no Instagram follower history (its follower metric covers the last 30 days only, ' +
-            'with no unfollows), and LinkedIn offers no historical follower API, so neither can be backfilled. ' +
-            'Those lines will lengthen one month at a time from here.' +
+            '<strong>Where each line comes from:</strong> LinkedIn (JC + MAG) is drawn from the imported ' +
+            'LinkedIn Analytics follower export, which reaches back far further than our own weekly snapshots. ' +
+            'Facebook is reconstructed from Meta\'s monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '. ' +
+            'Instagram only has the weekly snapshots we began recording in Nov 2026 — Meta\'s API exposes no ' +
+            'Instagram follower history (its follower metric covers the last 30 days only, with no unfollows) — ' +
+            'so its line will lengthen one month at a time from here.' +
           '</p>';
 
+        var liHasData = (liSeries || []).some(function (s) { return s.points && s.points.length; });
+        var metaHasData = (metaSeries || []).some(function (s) { return s.points && s.points.length; });
         var body;
-        if (totalPts >= 1) {
-          var split = splitPlatformLeader(series);
-          var leaderLbl = split.leader ? split.leader.label : '—';
-          var leaderHtml = split.leader
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLeaderChart"></canvas></div>'
-            : pendingBox('', 'No leader yet.');
-          var othersHtml = (split.others && split.others.some(function (s) { return s.points && s.points.length; }))
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div>'
-            : pendingBox('', 'Other platforms\' follower history is still building.');
+        if (liHasData || metaHasData) {
+          var liHtml = liHasData
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLinkedinChart"></canvas></div>'
+            : pendingBox('', 'LinkedIn follower history appears once an Analytics export is imported.');
+          var metaHtml = metaHasData
+            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatMetaChart"></canvas></div>'
+            : pendingBox('', 'Meta follower history is still building.');
           body =
             '<div class="sp-aud-grid">' +
               '<div class="sp-subcard">' +
-                '<div class="sp-subcard-head">Platform Leader' +
-                  '<span class="sp-plat-chip" style="margin-left:6px">' + esc(leaderLbl) + '</span></div>' +
-                leaderHtml +
+                '<div class="sp-subcard-head">LinkedIn</div>' +
+                liHtml +
               '</div>' +
               '<div class="sp-subcard">' +
-                '<div class="sp-subcard-head">Other Platforms</div>' +
-                othersHtml +
+                '<div class="sp-subcard-head">Meta</div>' +
+                metaHtml +
               '</div>' +
             '</div>' + note;
         } else {
@@ -1907,7 +1900,7 @@
         }
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count for each account, split into the follower leader and the other platforms so each stays readable on its own scale. Facebook is reconstructed from Meta\'s monthly follows/unfollows (anchored on the live total and walked backward), so it reaches well past the weekly snapshots; JC\'s LinkedIn, MAG LinkedIn and Instagram come from the weekly audience snapshots (from Nov 2026). Respects the Financial year toggle.', 'Facebook: Meta Graph reconstruction · others: weekly audience snapshots') + '</h3>' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count, grouped into LinkedIn (JC\'s LinkedIn + MAG LinkedIn, from the imported LinkedIn Analytics history) and Meta (Facebook + Instagram). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots (from Nov 2026). Respects the Financial year toggle.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
             chip +
           '</div>' +
           body +
@@ -2075,12 +2068,15 @@
         });
         var overallEngRate = (haveRate && seenSum > 0) ? Math.round((engForRate / seenSum) * 1000) / 10 : null;
 
-        // Monthly follower series per account (also feeds the new_graph below). Map points by key.
+        // Monthly follower series per account (feeds the score cards). Map points by key.
         var platMonthlySeries = monthlyFollowersByPlatform();
         var seriesByKey = {};
         ALL_PLAT_META.forEach(function (pm, i) {
           seriesByKey[pm.key] = (platMonthlySeries[i] && platMonthlySeries[i].points) || [];
         });
+        // new_graph series: LinkedIn (imported Analytics history) + Meta (Facebook + Instagram).
+        var liFollowerSeries = linkedinMonthlySeries();
+        var metaFollowerSeries = metaMonthlySeries();
 
         // ── "How each account is doing": four score cards (left) + 2 KPI tiles (right) ──
         var steps = (LIVE.nextSteps && LIVE.nextSteps.steps) || {};
@@ -2152,8 +2148,8 @@
           '<p class="sp-context-line">Showing <strong>all accounts</strong> — how each is doing against its goal, plus the metrics every account shares. Pick an account for its full, platform-specific set.</p>' +
           scoreLayoutHtml +
 
-          // new_graph — Followers per platform: Platform Leader + Other Platforms (acc_list colours, 500 y-gap)
-          followersByPlatformCard('Followers per platform', platMonthlySeries) +
+          // new_graph — Followers per platform: LinkedIn (imported history) + Meta (FB + IG)
+          followersByPlatformCard('Followers per platform', liFollowerSeries, metaFollowerSeries) +
 
           '<div class="sp-grid">' +
             '<div class="sp-card wide">' +
@@ -2191,10 +2187,8 @@
           tr.addEventListener('click', function () { setPlatform(tr.getAttribute('data-jump')); });
         });
 
-        var platSplit = splitPlatformLeader(platMonthlySeries);
-        if (platSplit.leader) drawFollowersByPlatformMonthly('allPlatLeaderChart', [platSplit.leader]);
-        var otherSeries = clipSeriesToCommonStart(platSplit.others); // all start together (Nov onwards)
-        if (otherSeries && otherSeries.length) drawFollowersByPlatformMonthly('allPlatOthersChart', otherSeries);
+        drawFollowersByPlatformMonthly('allPlatLinkedinChart', liFollowerSeries);
+        drawFollowersByPlatformMonthly('allPlatMetaChart', metaFollowerSeries);
         mountTopPostsTable('allTopPostsHost', allTopPosts);
       }
 

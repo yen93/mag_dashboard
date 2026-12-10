@@ -1,0 +1,23 @@
+## main task: create a new "Overview" tab in AI & Automations Dept
+- see artifact_guide to have an idea on how to structure the page
+- display kpi_cards on top. 
+- below the kpi cards, add the group_by toggles
+- under "Department" toggle show mag_depts
+
+**:mag_depts:**
+Sales 
+Marketing 
+Operations 
+AI & automation 
+
+**group_by:**
+Department
+System
+
+**artifact_guide:**
+https://claude.ai/artifact/73LPBGHGovQqmqEspAFrmQ?sk=RMKlJGcQtHmfiDBNxkaA5w#play-15dd8cd198dd > "AI & Automation" > "Overview"
+
+**kpi_cards:**
+Active & Running (from mag_systems.html)
+Healthy (from mag_systems.html)
+Needs attention (from mag_systems.html; currently named Warnings & Issues)

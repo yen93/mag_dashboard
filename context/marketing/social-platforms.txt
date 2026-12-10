@@ -155,6 +155,21 @@
   500-step/`autoSkip:false` y-axis, 300px tall. The single `allPlatFollowersChart` canvas is gone. Also: the four
   account score cards are laid out in ONE horizontal row (`.sp-score-grid` → `repeat(4,…)`, 2-up <1240px, 1-up
   <560px), and each card's AI "Next step" box sits at the BOTTOM (`margin-top:auto`). Still inline-only; redeploy.
+  **"Followers per platform" re-split into LinkedIn + Meta (2026-12-10).** The card's two sub-charts were
+  changed from **Platform Leader / Other Platforms** to **LinkedIn / Meta** (`new_divs`). LEFT = **LinkedIn**
+  (`allPlatLinkedinChart`): JC's LinkedIn + MAG LinkedIn, now drawn from the **imported LinkedIn Analytics**
+  history (`liDataForFy(key).snaps` → `monthlyFollowersFromSnaps`, i.e. `public.linkedin_analytics_imports`
+  via the already-loaded `LIVE.linkedin`), which reaches back far further than the weekly Apify snapshots —
+  per the request ("the LinkedIn section should use the imported linkedin data since it has bigger historical
+  coverage"). RIGHT = **Meta** (`allPlatMetaChart`): Facebook (reconstructed from `meta-fb-followers`) +
+  Instagram (weekly snapshots), via `metaMonthlySeries()` = `monthlyFollowersByPlatform()` fb+ig entries.
+  New helpers `linkedinMonthlySeries()` / `metaMonthlySeries()`; `followersByPlatformCard(title, liSeries,
+  metaSeries)` now renders the two titled subcards; the old `splitPlatformLeader` + `clipSeriesToCommonStart`
+  helpers and the `allPlatLeaderChart`/`allPlatOthersChart` canvases were REMOVED. The `.sp-why-note` caption
+  was rewritten ("Where each line comes from" — LinkedIn import vs FB reconstruction vs IG snapshots). The four
+  account score cards + their `seriesByKey` (Apify snaps) are unchanged (out of scope). **FRONTEND-ONLY — no
+  new route, no server/edge change, no app.js bump** (the LinkedIn import endpoint `/api/marketing/linkedin-analytics`
+  already feeds `LIVE.linkedin`). Needs a manual Cloud Run redeploy.
   **Other Platforms common start + y-axis fix (2026-12-09).** `clipSeriesToCommonStart(series)` trims the "Other
   Platforms" lines to the latest first-month across them (Nov 2026 today), so Facebook's reconstructed history
   no longer starts earlier than the snapshot-only MAG LinkedIn/Instagram lines; the Leader chart is unclipped.
