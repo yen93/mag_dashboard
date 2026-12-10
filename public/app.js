@@ -415,53 +415,24 @@ function renderOperationsSidebar(active) {
 }
 
 /* AI & Automation sub-tab bar (horizontal, mirrors Marketing). Fills
-   #aiAutomationNav on the AI & Automation pages. Primary tabs show inline;
-   legacy platform-specific monitoring tabs live under the "More" dropdown.
+   #aiAutomationNav on the AI & Automation pages. The 3 platform-specific
+   monitoring views (DB Automations, Claude Code Routines, n8n Automations)
+   share the "Monitoring" tab and switch via a segmented toggle above the KPI cards.
    `active` is the current page's key. Single source of truth for the sub-nav list. */
 function renderAiAutomationSidebar(active) {
   var el = document.getElementById('aiAutomationNav');
   if (!el) return;
+  var monitoringKeys = ['monitoring', 'builds', 'claude-routines', 'n8n-automations'];
+  var normActive = monitoringKeys.indexOf(active) !== -1 ? 'monitoring' : active;
   var main = [
-    ['ai-overview', 'Overview',      'ai_overview.html'],
-    ['mag-systems', 'MAG Systems',   'mag_systems.html'],
-    ['ticketing',   'Ticketing',     'ticketing.html'],
+    ['ai-overview', 'Overview',   'ai_overview.html'],
+    ['ticketing',   'Ticketing',  'ticketing.html'],
+    ['mag-systems', 'Library',    'mag_systems.html'],
+    ['monitoring',  'Monitoring', 'builds_monitoring.html'],
   ];
-  var more = [
-    ['builds',          'DB Automations',       'builds_monitoring.html'],
-    ['claude-routines', 'Claude Code Routines', 'claude_routines.html'],
-    ['n8n-automations', 'n8n Automations',      'n8n_automations.html'],
-  ];
-  var moreActive = more.some(function (it) { return it[0] === active; });
-  var mainHtml = main.map(function (it) {
-    return '<a class="subtab' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
+  el.innerHTML = main.map(function (it) {
+    return '<a class="subtab' + (it[0] === normActive ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
   }).join('');
-  var moreHtml = more.map(function (it) {
-    return '<a class="more-item' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
-  }).join('');
-  el.innerHTML = mainHtml +
-    '<div class="more-wrap">' +
-      '<button type="button" class="subtab more-btn' + (moreActive ? ' active' : '') +
-        '" aria-haspopup="true" aria-expanded="false">More</button>' +
-      '<div class="more-menu" hidden>' + moreHtml + '</div>' +
-    '</div>';
-
-  // Dropdown open/close (click to toggle, click-away or Escape to close).
-  var wrap = el.querySelector('.more-wrap');
-  var btn = wrap.querySelector('.more-btn');
-  var menu = wrap.querySelector('.more-menu');
-  function onDoc(e) { if (!wrap.contains(e.target)) close(); }
-  function onKey(e) { if (e.key === 'Escape') close(); }
-  function close() {
-    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('mousedown', onDoc, true);
-    document.removeEventListener('keydown', onKey, true);
-  }
-  function open() {
-    menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
-    document.addEventListener('mousedown', onDoc, true);
-    document.addEventListener('keydown', onKey, true);
-  }
-  btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) open(); else close(); });
 }
 
 /* Sales sub-tab bar (horizontal, mirrors Marketing / AI & Automation). Fills the

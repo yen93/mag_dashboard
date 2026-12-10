@@ -397,20 +397,10 @@
     </div>
   </div>
 
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=42"></script>
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('ticketing');
-    // AI & Automation nav override (local to AI & Automation pages; app.js is shared & untouched):
-    // the "MAG Systems" tab is renamed "Library" and moved to the last slot before the More menu.
-    (function () {
-      var nav = document.getElementById('aiAutomationNav');
-      if (!nav) return;
-      var link = nav.querySelector('a.subtab[href="mag_systems.html"]');
-      var moreWrap = nav.querySelector('.more-wrap');
-      if (link) link.textContent = 'Library';
-      if (link && moreWrap) nav.insertBefore(link, moreWrap);
-    })();
 
     var ME = currentUser() || {};
     var IS_ADMIN = ME.role === 'admin';

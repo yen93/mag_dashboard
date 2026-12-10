@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Claude Code Routines — MAG Metrics</title>
-  <link rel="stylesheet" href="app.css?v=2" />
+  <link rel="stylesheet" href="app.css?v=3" />
   <style>
     /* Full-width container for wide monitoring table */
     .content { max-width: 1560px; }
@@ -45,6 +45,13 @@
       color: var(--text-muted);
       font-size: 13.5px;
       margin: 0;
+    }
+
+    /* Monitoring platform switcher above KPI cards */
+    .monitoring-toggle-bar {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
     }
 
     /* KPI Cards row */
@@ -498,6 +505,15 @@
         </p>
       </div>
 
+      <!-- Monitoring Platform Toggle -->
+      <div class="monitoring-toggle-bar">
+        <div class="segmented" role="tablist" aria-label="Monitoring platform">
+          <a href="builds_monitoring.html" role="tab" aria-selected="false">DB Automations</a>
+          <a href="claude_routines.html" class="active" role="tab" aria-selected="true">Claude Code Routines</a>
+          <a href="n8n_automations.html" role="tab" aria-selected="false">n8n Automations</a>
+        </div>
+      </div>
+
       <!-- KPI Summary Tiles -->
       <div class="kpi-row" id="kpiSummaryRow">
         <div class="kpi-card">
@@ -590,20 +606,10 @@
     </div>
   </div>
 
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=42"></script>
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('claude-routines');
-    // AI & Automation nav override (local to AI & Automation pages; app.js is shared & untouched):
-    // the "MAG Systems" tab is renamed "Library" and moved to the last slot before the More menu.
-    (function () {
-      var nav = document.getElementById('aiAutomationNav');
-      if (!nav) return;
-      var link = nav.querySelector('a.subtab[href="mag_systems.html"]');
-      var moreWrap = nav.querySelector('.more-wrap');
-      if (link) link.textContent = 'Library';
-      if (link && moreWrap) nav.insertBefore(link, moreWrap);
-    })();
 
     var currentData = [];
     var activeTypeFilter = 'active';

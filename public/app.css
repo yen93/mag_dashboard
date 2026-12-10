@@ -185,13 +185,15 @@ body {
 }
 html[data-theme='dark'] .mkt-sample { color: #f0a63b; }
 
-/* segmented toggle (date range, chart/table view) */
-.segmented { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
-.segmented button {
+/* segmented toggle (date range, chart/table view, platform switcher) */
+.segmented { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 3px; flex-wrap: wrap; }
+.segmented button, .segmented a {
   border: none; background: none; color: var(--text-muted); padding: 6px 12px;
   font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center;
 }
-.segmented button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.segmented button:hover, .segmented a:hover { color: var(--text); }
+.segmented button.active, .segmented a.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 /* FY toggle dimmed while a custom date range is active (range takes precedence) */
 .segmented.seg-disabled { opacity: .45; pointer-events: none; }
 
