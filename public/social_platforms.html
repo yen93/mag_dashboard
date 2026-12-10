@@ -1802,6 +1802,82 @@
         });
       }
 
+      // A monthly metric (LINE by default, BAR when opts.bar) with a COMPOUNDING pace benchmark:
+      // each month's target = the PREVIOUS month's ACTUAL value + opts.growthPct% (the first month in
+      // view anchors to itself, like drawFollowersPaceMonthly). Used by the Facebook "Views per month"
+      // (line, 5%) and "Interactions per month" (bar, 1%) graphs, whose benchmarks track the data
+      // rather than a flat line. rows = [{ month:'YYYY-MM', <valueKey>:num }].
+      function drawMonthlyMetricPace(canvasId, rows, valueKey, opts) {
+        opts = opts || {};
+        var el = document.getElementById(canvasId);
+        if (!el || !rows || rows.length < 1) return;
+        var tc = themeColors();
+        var color = opts.color || PAL[1];
+        var pct = opts.growthPct || 0;
+        var vals = rows.map(function (r) { return r[valueKey]; });
+        var pace = vals.map(function (v, i) {
+          return i === 0 ? v : Math.round(vals[i - 1] * (1 + pct / 100));
+        });
+        var labels = rows.map(function (r) { return monthRangeLbl(r.month); });
+        var mainDs = opts.bar
+          ? { type: 'bar', label: opts.label || valueKey, data: vals, backgroundColor: color, borderRadius: 4, maxBarThickness: 46, order: 1 }
+          : {
+              type: 'line', label: opts.label || valueKey, data: vals,
+              borderColor: color, backgroundColor: 'color-mix(in srgb, ' + color + ' 14%, transparent)',
+              borderWidth: 2.5, tension: 0.3, pointRadius: 3.5, pointHoverRadius: 5, fill: false, order: 1
+            };
+        var paceDs = {
+          type: 'line', label: 'target (' + pct + '%)', data: pace,
+          borderColor: BENCH_COLOR, borderWidth: 2, borderDash: [6, 5],
+          pointRadius: 0, pointHoverRadius: 0, tension: 0.3, fill: false, order: 0
+        };
+        // opts.valueLabels (bar only) → print each bar's value just above it.
+        var plugins = [];
+        if (opts.bar && opts.valueLabels) {
+          plugins.push({
+            id: 'paceBarValueLabels',
+            afterDatasetsDraw: function (chart) {
+              var ctx = chart.ctx;
+              chart.data.datasets.forEach(function (ds, di) {
+                if (ds.type && ds.type !== 'bar') return; // skip the pace line
+                var meta = chart.getDatasetMeta(di);
+                if (meta.hidden) return;
+                meta.data.forEach(function (elBar, i) {
+                  var v = ds.data[i];
+                  if (v == null) return;
+                  ctx.save();
+                  ctx.fillStyle = tc.text || tc.muted;
+                  ctx.font = '700 11px system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'bottom';
+                  ctx.fillText(fmt(v, 'count'), elBar.x, elBar.y - 4);
+                  ctx.restore();
+                });
+              });
+            }
+          });
+        }
+        _charts[canvasId] = new Chart(el.getContext('2d'), {
+          type: opts.bar ? 'bar' : 'line',
+          data: { labels: labels, datasets: [mainDs, paceDs] },
+          plugins: plugins,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: (opts.bar && opts.valueLabels) ? { padding: { top: 22 } } : {},
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
+              y: { beginAtZero: !!opts.bar, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } } }
+            },
+            plugins: {
+              legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 'count'); } } }
+            }
+          }
+        });
+      }
+
       // "So what?" AI takeaway line shown under graph_1 / graph_3 (LIVE.jcInsights.insights[key]).
       // Muted placeholder until the daily-cached insight loads.
       function soWhatHtml(key) {
@@ -2697,11 +2773,11 @@
         var hasImpMonthly = monthlyEng.some(function (r) { return r.impressions != null; }) && monthlyEng.length >= 1;
         var hasEngMonthly = monthlyEng.some(function (r) { return r.engagements != null; }) && monthlyEng.length >= 1;
 
-        // graph_1 — Follower growth (account-colour followers line + green dashed per-month 2% target).
+        // graph_1 — Follower growth (account-colour followers line + green dashed per-month 1% target).
         var paceCard =
           '<div class="sp-card wide">' +
             '<div class="sp-card-head">' +
-              '<h3>Follower growth ' + infoTip('End-of-month followers on MAG LinkedIn against a 2%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 2%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              '<h3>Follower growth ' + infoTip('End-of-month followers on MAG LinkedIn against a 1%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 1%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
               (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasFolMonthly
@@ -2758,12 +2834,12 @@
         // (these three graphs previously used MAG green, which blended into the green benchmark line).
         var magColor = ACC_COLORS.james_linkedin;
         if (hasFolMonthly) {
-          drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 2, magColor);
+          drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 1, magColor);
           aiInsightForChart('mlPaceChartIns', _charts['mlPaceChart'], {
             key: 'sp-mag-linkedin-follower-growth',
-            title: 'MAG LinkedIn — follower growth vs 2%/mo target',
-            context: 'End-of-month followers (line) against each month\'s 2%-growth target (dashed). Whether the page is keeping pace.',
-            benchmarks: { monthly_growth_pct: 2 }
+            title: 'MAG LinkedIn — follower growth vs 1%/mo target',
+            context: 'End-of-month followers (line) against each month\'s 1%-growth target (dashed). Whether the page is keeping pace.',
+            benchmarks: { monthly_growth_pct: 1 }
           });
         }
         if (hasImpMonthly) {
@@ -2800,8 +2876,8 @@
         var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
         var fb = isLiveWindowFy() && LIVE.metaFb && LIVE.metaFb.facebook;
         var fbTrend = LIVE.fbTrend || [];
-        var latestFbMonth = fbTrend.length ? fbTrend[fbTrend.length - 1] : null;
         var fbPosts = isLiveWindowFy() ? (LIVE.fbTopPosts || []) : [];
+        var fbColor = ACC_COLORS.mag_facebook;
 
         // Imported Facebook Audience CSV (age & gender, top cities, top countries).
         var fbAud = LIVE.fbAudience;
@@ -2810,62 +2886,20 @@
         var hasFbCtry = !!(fbAud && fbAud.countries && fbAud.countries.length);
         var hasFbAud = hasFbAg || hasFbLoc || hasFbCtry;
 
-        // Reconstruct 13-month follower curve from live followers + Meta monthly follows/unfollows
-        // when weekly Apify snapshots have < 2 points.
-        var fbSnaps = st.snaps || [];
-        if (fbSnaps.length < 2 && st.followers != null && fbTrend.length >= 2) {
-          var reconstructed = [];
-          var running = st.followers;
-          for (var fi = fbTrend.length - 1; fi >= 0; fi--) {
-            reconstructed.push({ d: fbTrend[fi].month, followers: running });
-            var netMo = (fbTrend[fi].follows || 0) - (fbTrend[fi].unfollows || 0);
-            running = Math.max(0, running - netMo);
-          }
-          reconstructed.reverse();
-          fbSnaps = reconstructed;
-        }
-
-        // Views / Visits / Link clicks / Viewers from Meta Graph API
+        // Live 28-day Meta figures behind the KPI cards.
         var fbViewsVal = fb ? (fb.mediaViews28d != null ? fb.mediaViews28d : fb.views28d) : null;
         var fbVisitsVal = fb ? (fb.pageVisits28d != null ? fb.pageVisits28d : fb.views28d) : null;
-        var fbViewersVal = fb && fb.viewers28d != null ? fb.viewers28d : null;
         var fbVideoViewsVal = fb && fb.videoViews28d != null ? fb.videoViews28d : null;
+        var fbInteractionsVal = fb && fb.postEngagements28d != null ? fb.postEngagements28d : null;
         var fbClicksVal = fb && fb.linkClicks28d != null ? fb.linkClicks28d : null;
         if (fbClicksVal == null && fbPosts.some(function (p) { return p.linkClicks != null; })) {
           fbClicksVal = fbPosts.reduce(function (s, p) { return s + (p.linkClicks || 0); }, 0);
         }
 
-        // What works best, by type — Facebook (from live FB published posts)
-        var fbTypeBuckets = {};
-        fbPosts.forEach(function (p) {
-          var t = p.type || 'Post';
-          if (!fbTypeBuckets[t]) fbTypeBuckets[t] = { type: t, count: 0, views: 0, hasViews: false, eng: 0 };
-          fbTypeBuckets[t].count += 1;
-          if (p.reach != null) { fbTypeBuckets[t].views += p.reach; fbTypeBuckets[t].hasViews = true; }
-          fbTypeBuckets[t].eng += p.interactions || 0;
-        });
-        var fbByType = Object.keys(fbTypeBuckets).map(function (t) {
-          var b = fbTypeBuckets[t];
-          return {
-            type: b.type,
-            count: b.count,
-            metric: b.hasViews ? Math.round(b.views / b.count) : Math.round((b.eng / b.count) * 10) / 10,
-            useViews: b.hasViews
-          };
-        }).sort(function (a, b) { return b.metric - a.metric; });
-        var hasFbByType = fbByType.length > 0 && fbByType.some(function (b) { return b.metric > 0; });
-        var fbByTypeCardHtml = hasFbByType
-          ? '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>What works best, by type — Facebook ' + infoTip('Average ' + (fbByType[0].useViews ? 'views' : 'engagements') + ' per recent Facebook post grouped by post format.', 'Facebook Page Insights (Meta)') + '</h3>' +
-                '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' +
-              '</div>' +
-              '<div class="cap">Average ' + (fbByType[0].useViews ? 'views' : 'engagements') + ' per post by format</div>' +
-              '<div class="sp-chart-box h-md"><canvas id="fbByTypeChart"></canvas></div>' +
-              '<div class="ai-insight" id="fbByTypeChartIns"></div>' +
-            '</div>'
-          : whatWorksBestCard('What works best, by type — Facebook', 'Facebook');
-
+        // KPI cards in the fixed card order: Followers, Views, Visits, Interactions, Video views,
+        // Engagement rate, Link clicks, Posts, Enquiries traced to social. Cards not in that list
+        // (Engagements) are dropped; Views/Visits/Interactions/Video/Link clicks are promoted from
+        // the old 28-day mini-grid into first-class tiles.
         var kpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Followers',
@@ -2875,17 +2909,31 @@
             'Facebook Page Insights (Meta)'
           ) +
           kpiTile(
-            'Posts delivered',
-            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
-            deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
-            'Recent Facebook posts captured in the latest tracking window.',
-            'Weekly social platform snapshot'
+            'Views',
+            fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days</div>',
+            'Total Facebook content / page views in the last 28 days.',
+            'Facebook Page Insights (Meta)'
           ) +
           kpiTile(
-            'Engagements',
-            st.engagements == null ? PENDING_CHIP : fmt(st.engagements, 'count'),
-            '<div class="delta">Last 28 days · post engagements</div>',
-            'Total post engagements (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days.',
+            'Visits',
+            fbVisitsVal != null ? fmt(fbVisitsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days · page visits</div>',
+            'Total Facebook Page visits (page_views_total) over the last 28 days.',
+            'Facebook Page Insights (Meta)'
+          ) +
+          kpiTile(
+            'Interactions',
+            fbInteractionsVal != null ? fmt(fbInteractionsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days · post interactions</div>',
+            'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days.',
+            'Facebook Page Insights (Meta)'
+          ) +
+          kpiTile(
+            'Video views',
+            fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
+            '<div class="delta">Last 28 days</div>',
+            'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API.',
             'Facebook Page Insights (Meta)'
           ) +
           kpiTile(
@@ -2895,109 +2943,146 @@
             '28-day Facebook post engagements divided by 28-day page views.',
             'Facebook Page Insights (Meta)'
           ) +
+          kpiTile(
+            'Link clicks',
+            fbClicksVal != null ? fmt(fbClicksVal, 'count') : PENDING_CHIP,
+            '<div class="delta">' + (fb && fb.linkClicks28d != null ? 'Last 28 days' : 'Recent posts') + '</div>',
+            'Outbound / post clicks from Facebook Page insights or recent posts.',
+            'Facebook Page Insights (Meta)'
+          ) +
+          kpiTile(
+            'Posts delivered',
+            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
+            deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
+            'Recent Facebook posts captured in the latest tracking window.',
+            'Weekly social platform snapshot'
+          ) +
           enquiriesTile(
             ['facebook'],
             'People who reached us through Facebook and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
         '</div>';
 
-        // Follows vs unfollows card (live from meta-fb-trend)
-        var fvuBody = '';
-        if (latestFbMonth && (latestFbMonth.follows != null || latestFbMonth.unfollows != null)) {
-          var fVal = latestFbMonth.follows || 0;
-          var uVal = latestFbMonth.unfollows || 0;
-          var netVal = fVal - uVal;
-          var maxVal = Math.max(fVal, uVal, 1);
-          fvuBody =
-            '<div class="cap">Latest month (' + esc(monthLbl(latestFbMonth.month)) + ') + 12-month history · Facebook</div>' +
-            '<div class="sp-bar-list" style="margin-bottom:14px">' +
-              '<div class="sp-bar-row"><span class="b-lbl">Follows</span><div class="b-track"><div class="b-fill" style="width:' + Math.round((fVal / maxVal) * 100) + '%"></div></div><span class="b-val">' + fmt(fVal, 'count') + '</span></div>' +
-              '<div class="sp-bar-row"><span class="b-lbl">Unfollows</span><div class="b-track"><div class="b-fill muted" style="width:' + Math.round((uVal / maxVal) * 100) + '%"></div></div><span class="b-val">' + fmt(uVal, 'count') + '</span></div>' +
-              '<div class="sp-bar-row"><span class="b-lbl">Net</span><div></div><span class="b-val ' + (netVal >= 0 ? 'pos' : 'neg') + '">' + (netVal > 0 ? '+' : '') + fmt(netVal, 'count') + '</span></div>' +
+        // ── Monthly series for the three headline graphs (all FY-aware) ──
+        // graph_1 followers = Meta-reconstructed end-of-month history; graph_2 views +
+        // graph_3 interactions = per-month sums from public.meta_fb_monthly (fbTrend).
+        var fbFollowersMonthly = fbReconstructedMonths();
+        var hasFolMonthly = !!(fbFollowersMonthly && fbFollowersMonthly.length >= 2);
+        var fbViewsMonthly = fbTrend
+          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
+        var hasViewsMonthly = fbViewsMonthly.length >= 1;
+        var fbInterMonthly = fbTrend
+          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
+        var hasInterMonthly = fbInterMonthly.length >= 1;
+
+        // graph_1 — Follower Growth (followers line + green dashed per-month 1% target). Mirrors
+        // JC's / MAG's LinkedIn "Follower growth" pace graph.
+        var followerGrowthCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Follower growth ' + infoTip('End-of-month Facebook Page followers against a 1%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 1%. Follower history is reconstructed from Meta\'s monthly follows/unfollows. Respects the Financial year toggle.', 'Facebook follower history (Meta, reconstructed)') + '</h3>' +
+              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
-            '<div class="sp-chart-box h-sm"><canvas id="fbFollowsUnfollowsChart"></canvas></div>';
-        } else {
-          fvuBody = pendingBox('Facebook follows vs unfollows pending', 'Monthly gross follows and unfollows will appear here once Meta Page history is loaded.');
-        }
+            (hasFolMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="fbPaceChart"></canvas></div><div class="ai-insight" id="fbPaceChartIns"></div>'
+              : pendingBox('Monthly follower history building', 'Once at least two months of Facebook follower history are reconstructed, this pace comparison draws automatically.')) +
+          '</div>';
+
+        // graph_2 — Views per month (line + green dashed benchmark that grows 5% on the prior month).
+        var viewsMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Views per month ' + infoTip('Total Facebook Page views each month, against a benchmark that grows 5% on the previous month\'s views (green dashed line). Respects the Financial year toggle.', 'Facebook Page Insights (Meta) · page_views_total') + '</h3>' +
+              (hasViewsMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasViewsMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="fbViewsChart"></canvas></div><div class="ai-insight" id="fbViewsChartIns"></div>'
+              : pendingBox('Monthly views building', 'Facebook monthly page views appear here as Meta history is collected — the current and recent months fill first.')) +
+          '</div>';
+
+        // graph_3 — Interactions per month (bar + green dashed benchmark that grows 1% on the prior month).
+        var interactionsMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Interactions per month ' + infoTip('Facebook post interactions (reactions, comments, shares, clicks) each month, against a benchmark that grows 1% on the previous month\'s interactions (green dashed line). Respects the Financial year toggle.', 'Facebook Page Insights (Meta) · page_post_engagements') + '</h3>' +
+              (hasInterMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasInterMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="fbInterChart"></canvas></div><div class="ai-insight" id="fbInterChartIns"></div>'
+              : pendingBox('Monthly interactions building', 'Facebook monthly post interactions appear here as Meta history is collected — the current and recent months fill first.')) +
+          '</div>';
+
+        // Audience Profile — Facebook follower demographics (imported CSV; Meta retired the Graph
+        // demographics). Mirrors JC's LinkedIn "Audience profile" placement, above Top posts.
+        var audienceProfileCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Audience profile ' + infoTip('Facebook follower age, gender, top cities and top countries. Facebook Page demographics are retired from Meta\'s Graph API, so this is imported from a Meta Business Suite Audience CSV export.', hasFbAud ? 'Imported Facebook Audience CSV (Meta Business Suite)' : 'Facebook Audience CSV (import to populate)') + '</h3>' +
+              (hasFbAud ? '<span class="sp-live-pill"><span class="dot"></span>Imported' + (fbAud && fbAud.uploadedAt ? ' · ' + snapFmt(String(fbAud.uploadedAt).slice(0, 10)) : '') + '</span>' : PENDING_CHIP) +
+              '<div class="spacer"></div>' +
+              '<button type="button" class="sp-import-btn secondary" data-fbaud-import style="padding:4px 10px;font-size:11.5px">↑ Import audience CSV</button>' +
+            '</div>' +
+            (hasFbAud
+              ? '<div class="sp-aud-grid">' +
+                  '<div class="sp-subcard"><div class="sp-subcard-head">Age &amp; gender ' + infoTip('Facebook audience by age bracket and gender (women left, men right), as a share of the audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
+                    (hasFbAg ? '<div class="sp-chart-box h-md"><canvas id="fbAgeGenderChart"></canvas></div>' : pendingBox('', 'No age & gender rows in the imported CSV.')) + '</div>' +
+                  '<div class="sp-subcard"><div class="sp-subcard-head">Top cities ' + infoTip('Top cities where Facebook followers are based, as a share of the located audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
+                    (hasFbLoc ? '<div class="sp-chart-box h-md"><canvas id="fbLocationsChart"></canvas></div>' : pendingBox('', 'No city rows in the imported CSV.')) + '</div>' +
+                  '<div class="sp-subcard"><div class="sp-subcard-head">Top countries ' + infoTip('Top countries where Facebook followers are based, as a share of the located audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
+                    (hasFbCtry ? '<div class="sp-chart-box h-md"><canvas id="fbCountriesChart"></canvas></div>' : pendingBox('', 'No country rows in the imported CSV.')) + '</div>' +
+                '</div>'
+              : pendingBox('Import the Facebook Audience CSV', 'Facebook Page follower demographics are retired from Meta\'s Graph API. Export the Audience CSV from Meta Business Suite (Insights → Audience) and use "Import audience CSV" above to populate age & gender, top cities and top countries.')) +
+          '</div>';
+
+        // Top posts — recent Facebook Page posts ranked by engagement (mirrors JC's LinkedIn).
+        var topPostsCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Top posts ' + infoTip('Recent Facebook Page posts ranked by engagement (reactions + clicks + shares) via Meta read_insights.', 'Facebook Page Insights (Meta)') + '</h3>' +
+              (fbPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
+            '</div>' +
+            '<div id="fbTopPostsHost"></div>' +
+          '</div>';
 
         root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>Facebook</strong> — its own metrics (Meta Insights). Shared metrics re-slice to this account; cross-account cards are hidden.</p>' +
           kpisHtml +
           '<div class="sp-grid">' +
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Facebook — Meta Business Suite ' + infoTip('Live 28-day Facebook Page performance metrics from Meta Business Suite. Unique viewers / page reach are retired from Meta\'s New-Pages API, so that slot shows video views instead.', 'Facebook Page Insights (Meta)') + '</h3>' +
-                (fb ? '<span class="sp-live-pill"><span class="dot"></span>Live · last 28 days</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div class="sp-mini-grid cols-6">' +
-                '<div class="sp-mini-box"><div class="m-label">Views ' + infoTip('Total Facebook content/page views in the last 28 days.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fbViewsVal != null ? fmtCompact(fbViewsVal) : PENDING_CHIP) + '</div><div class="m-sub">Last 28 days</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Video views ' + infoTip('Total Facebook video views in the last 28 days (page_video_views). Shown here because unique viewers / page reach are retired from Meta\'s New-Pages API.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fbVideoViewsVal != null ? fmtCompact(fbVideoViewsVal) : PENDING_CHIP) + '</div>' + (fbVideoViewsVal != null ? '<div class="m-sub">Last 28 days</div>' : '') + '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Content interactions ' + infoTip('Post engagements (reactions, comments, shares, clicks) over the last 28 days.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fb && fb.postEngagements28d != null ? fmt(fb.postEngagements28d, 'count') : PENDING_CHIP) + '</div><div class="m-sub">Last 28 days</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Link clicks ' + infoTip('Outbound / post clicks from Facebook Page insights or recent posts.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fbClicksVal != null ? fmt(fbClicksVal, 'count') : PENDING_CHIP) + '</div>' + (fbClicksVal != null ? '<div class="m-sub">' + (fb && fb.linkClicks28d != null ? 'Last 28 days' : 'Recent posts') + '</div>' : '') + '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Visits ' + infoTip('Total Facebook Page visits (page_views_total) over the last 28 days.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fbVisitsVal != null ? fmtCompact(fbVisitsVal) : PENDING_CHIP) + '</div>' + (fbVisitsVal != null ? '<div class="m-sub">Last 28 days</div>' : '') + '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">Follows ' + infoTip('Unique new Facebook Page follows in the last 28 days, with monthly trend sparkline.', 'Facebook Page Insights (Meta)') + '</div><div class="m-val">' + (fb && fb.newFollows28d != null ? fmt(fb.newFollows28d, 'count') : PENDING_CHIP) + '</div>' +
-                  (fbTrend.length >= 2 ? '<div class="sp-spark"><canvas id="fbFollowsSpark"></canvas></div>' : '<div class="m-sub">Last 28 days</div>') +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-
-            followersOverTimeCard('Followers over time — Facebook', 'fbFollowersChart', fbSnaps, 'Facebook') +
-            fbByTypeCardHtml +
-
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Follows vs unfollows — Facebook ' + infoTip('Gross monthly Facebook Page follows against unfollows and net follower gain. A rising unfollow bar is an early warning that content is missing the mark.', 'Facebook Page Insights (Meta)') + '</h3>' +
-                (fbTrend.length ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
-              '</div>' +
-              fvuBody +
-            '</div>' +
-
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Top posts ' + infoTip('Recent Facebook Page posts ranked by engagement (reactions + clicks + shares) via Meta read_insights.', 'Facebook Page Insights (Meta)') + '</h3>' +
-                (fbPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Live · Meta</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div id="fbTopPostsHost"></div>' +
-            '</div>' +
-
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Audience — who follows us ' + infoTip('Facebook follower age, gender, top cities and top countries. Facebook Page demographics are retired from Meta\'s Graph API, so this is imported from a Meta Business Suite Audience CSV export.', hasFbAud ? 'Imported Facebook Audience CSV (Meta Business Suite)' : 'Facebook Audience CSV (import to populate)') + '</h3>' +
-                (hasFbAud ? '<span class="sp-live-pill"><span class="dot"></span>Imported' + (fbAud && fbAud.uploadedAt ? ' · ' + snapFmt(String(fbAud.uploadedAt).slice(0, 10)) : '') + '</span>' : PENDING_CHIP) +
-                '<div class="spacer"></div>' +
-                '<button type="button" class="sp-import-btn secondary" data-fbaud-import style="padding:4px 10px;font-size:11.5px">↑ Import audience CSV</button>' +
-              '</div>' +
-              (hasFbAud
-                ? '<div class="sp-aud-grid">' +
-                    '<div class="sp-subcard"><div class="sp-subcard-head">Age &amp; gender ' + infoTip('Facebook audience by age bracket and gender (women left, men right), as a share of the audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
-                      (hasFbAg ? '<div class="sp-chart-box h-md"><canvas id="fbAgeGenderChart"></canvas></div>' : pendingBox('', 'No age & gender rows in the imported CSV.')) + '</div>' +
-                    '<div class="sp-subcard"><div class="sp-subcard-head">Top cities ' + infoTip('Top cities where Facebook followers are based, as a share of the located audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
-                      (hasFbLoc ? '<div class="sp-chart-box h-md"><canvas id="fbLocationsChart"></canvas></div>' : pendingBox('', 'No city rows in the imported CSV.')) + '</div>' +
-                    '<div class="sp-subcard"><div class="sp-subcard-head">Top countries ' + infoTip('Top countries where Facebook followers are based, as a share of the located audience.', 'Imported Facebook Audience CSV (Meta Business Suite)') + '</div>' +
-                      (hasFbCtry ? '<div class="sp-chart-box h-md"><canvas id="fbCountriesChart"></canvas></div>' : pendingBox('', 'No country rows in the imported CSV.')) + '</div>' +
-                  '</div>'
-                : pendingBox('Import the Facebook Audience CSV', 'Facebook Page follower demographics are retired from Meta\'s Graph API. Export the Audience CSV from Meta Business Suite (Insights → Audience) and use "Import audience CSV" above to populate age & gender, top cities and top countries.')) +
-            '</div>' +
+            followerGrowthCard +
+            viewsMonthlyCard +
+            interactionsMonthlyCard +
+            audienceProfileCard +
+            topPostsCard +
           '</div>';
 
         wireFbAudImportButtons(root);
-        drawFollowersLine('fbFollowersChart', fbSnaps);
-        aiInsightForChart('fbFollowersChartIns', _charts['fbFollowersChart'], {
-          key: 'sp-facebook-followers',
-          title: 'Facebook — followers over time',
-          context: 'End-of-period Facebook Page follower count, reconstructed from net follows/unfollows (monthly).'
-        });
-        if (hasFbByType) {
-          drawHbar(
-            'fbByTypeChart',
-            fbByType.map(function (b) { return b.type + ' (' + b.count + ')'; }),
-            fbByType.map(function (b) { return b.metric; }),
-            { color: PAL[0], pct: false }
-          );
-          aiInsightForChart('fbByTypeChartIns', _charts['fbByTypeChart'], {
-            key: 'sp-facebook-by-type',
-            title: 'Facebook — what works best, by post type',
-            context: 'Horizontal bars: average reach/engagement per post by post type (count in brackets).'
+
+        if (hasFolMonthly) {
+          drawFollowersPaceMonthly('fbPaceChart', fbFollowersMonthly, 1, fbColor);
+          aiInsightForChart('fbPaceChartIns', _charts['fbPaceChart'], {
+            key: 'sp-facebook-follower-growth',
+            title: 'Facebook — follower growth vs 1%/mo target',
+            context: 'End-of-month Facebook Page followers (line) against each month\'s 1%-growth target (dashed). Whether the Page is keeping pace.',
+            benchmarks: { monthly_growth_pct: 1 }
+          });
+        }
+        if (hasViewsMonthly) {
+          drawMonthlyMetricPace('fbViewsChart', fbViewsMonthly, 'views', { growthPct: 5, label: 'Views', color: fbColor });
+          aiInsightForChart('fbViewsChartIns', _charts['fbViewsChart'], {
+            key: 'sp-facebook-views',
+            title: 'Facebook — views per month',
+            context: 'Monthly Facebook Page views (line) against a benchmark that grows 5% on the previous month (dashed).',
+            benchmarks: { monthly_growth_pct: 5 }
+          });
+        }
+        if (hasInterMonthly) {
+          drawMonthlyMetricPace('fbInterChart', fbInterMonthly, 'interactions', { growthPct: 1, label: 'Interactions', color: fbColor, bar: true, valueLabels: true });
+          aiInsightForChart('fbInterChartIns', _charts['fbInterChart'], {
+            key: 'sp-facebook-interactions',
+            title: 'Facebook — interactions per month',
+            context: 'Monthly Facebook post interactions (bars) against a benchmark that grows 1% on the previous month (dashed).',
+            benchmarks: { monthly_growth_pct: 1 }
           });
         }
         if (hasFbAg) drawAgeGenderPyramid('fbAgeGenderChart', fbAud.ageGender);
@@ -3012,12 +3097,6 @@
             fbAud.countries.map(function (r) { return r.place; }),
             fbAud.countries.map(function (r) { return r.share; }),
             { color: PAL[2], pct: true });
-        }
-        if (fbTrend.length >= 2) {
-          drawSparkline('fbFollowsSpark', fbTrend.map(function (r) { return monthLbl(r.month); }), fbTrend.map(function (r) { return r.follows; }), PAL[0]);
-        }
-        if (fbTrend.length) {
-          drawFbMonthlyFollows('fbFollowsUnfollowsChart', fbTrend);
         }
         mountTopPostsTable('fbTopPostsHost', fbPosts, { seenLabel: 'Views' });
       }

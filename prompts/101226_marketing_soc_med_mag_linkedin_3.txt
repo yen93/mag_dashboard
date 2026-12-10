@@ -7,7 +7,7 @@ Impressions per month
 Engagement per month
 
 **benchmark_guide:**
-Followers line graph - 2% per month benchmark
-Impressions line graph - 800 per month benchmark
-Engagement bar graph - 25 per month benchmark
+1. Followers line graph - 1% per month benchmark
+2. Impressions line graph - 800 per month benchmark
+3. Engagement bar graph - 25 per month benchmark
 

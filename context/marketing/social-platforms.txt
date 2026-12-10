@@ -354,12 +354,50 @@
   benchmark. Benchmarks are unaffected (always `BENCH_COLOR`, independent of the `color` param).
   Frontend-only, no app.js bump; needs a Cloud Run redeploy.
 
-- **MAG LinkedIn benchmark lines re-set (2026-12-10).** MAG's three headline graphs now carry their own
-  benchmark targets (distinct from JC's): **Follower growth = 2%/mo** (`drawFollowersPaceMonthly` arg `1`→`2`;
-  the dashed target line + its `target (2%)` label update automatically), **Impressions per month = 800**
-  (`drawMonthlyMetricLine` benchmark `1500`→`800`), **Engagement per month = 25** (`drawMonthlyMetricBar`
-  benchmark `30`→`25`). The matching card ⓘ tooltips, the `// graph_*` comments, and each graph's
+- **MAG LinkedIn benchmark lines re-set (2026-12-10).** MAG's headline graphs' benchmark targets:
+  **Follower growth = 1%/mo** (kept — `drawFollowersPaceMonthly` arg stays `1`; the dashed `target (1%)`
+  line), **Impressions per month = 800** (`drawMonthlyMetricLine` benchmark `1500`→`800`), **Engagement per
+  month = 25** (`drawMonthlyMetricBar` benchmark `30`→`25`). The matching card ⓘ tooltips, the `// graph_*`
+  comments, and each graph's
   `aiInsightForChart` title/context/`benchmarks` object were updated in step so the wording never disagrees
   with the drawn line. NOTE: the per-account score-card meters (`ACCT_SCORE_META.mag_linkedin`
   benchGrowth:1/benchEng:3) are a SEPARATE feature and were left untouched (out of scope). Frontend-only, no
   app.js bump; needs a Cloud Run redeploy.
+
+- **Facebook view rebuilt to MIRROR JC's / MAG's LinkedIn (2026-12-10).** `renderFacebook()` was
+  restructured away from its bespoke layout (28-day Meta Business Suite mini-grid, "Followers over time"
+  line, "What works best by type" Hbar, "Follows vs unfollows" bars) into the same shape as the LinkedIn
+  tabs: a KPI grid in a FIXED card order + **three headline graphs** + **Audience profile** + **Top posts**.
+  (1) The **"Showing Facebook —…" `sp-context-line`** above the KPI cards was REMOVED (matches the JC tab).
+  (2) **KPI cards follow kpi_cards_order**: Followers, Views, Visits, Interactions, Video views, Engagement
+  rate, Link clicks, Posts delivered, Enquiries traced to social. Views/Visits/Interactions/Video/Link clicks
+  are promoted from the old mini-grid into first-class `kpiTile`s (all live 28-day Meta figures from
+  `LIVE.metaFb.facebook`: `mediaViews28d`/`views28d`, `pageVisits28d`, `postEngagements28d`, `videoViews28d`,
+  `linkClicks28d`); the old **"Engagements"** tile (not in the list) was dropped. (3) **graph_1 Follower
+  growth** (`fbPaceChart`, `drawFollowersPaceMonthly(…, 1, ACC_COLORS.mag_facebook)`) — amber followers line
+  + green dashed 1%/mo target; data = `fbReconstructedMonths()` (Meta-reconstructed end-of-month history,
+  FY-aware; same series the All-accounts chart uses). (4) **graph_2 Views per month** (`fbViewsChart`, LINE)
+  and (5) **graph_3 Interactions per month** (`fbInterChart`, BAR + value labels) — both use the NEW generic
+  helper **`drawMonthlyMetricPace(canvasId, rows, valueKey, {growthPct, label, color, bar, valueLabels})`**:
+  a monthly line/bar with a COMPOUNDING pace benchmark where each month's target = the PREVIOUS month's
+  ACTUAL value + growthPct% (first month anchors to itself, like `drawFollowersPaceMonthly`). Views benchmark
+  = **5%/mo**, Interactions benchmark = **1%/mo**. (6) **Audience profile** = the existing imported-CSV FB
+  demographics card (age&gender / top cities / top countries, `wireFbAudImportButtons`), just retitled
+  "Audience — who follows us" → **"Audience profile"** and moved above Top posts (mirrors JC). (7) **Top
+  posts** kept (`fbTopPostsHost`, `mountTopPostsTable`). Each of the 3 graphs gets a generic
+  `aiInsightForChart` "AI insights:" line (keys `sp-facebook-follower-growth` / `-views` / `-interactions`).
+  Removed draw calls: `drawFollowersLine('fbFollowersChart')`, the by-type Hbar, `fbFollowsSpark`,
+  `drawFbMonthlyFollows`, and the top-of-function `fbSnaps` reconstruction block (now unused on this tab; the
+  helpers stay defined for the other tabs).
+  **Backend for graph_2/graph_3 (monthly Views + Interactions):** `public.meta_fb_monthly` gained two
+  nullable columns **`views`** (= sum of daily `page_views_total` over the calendar month) and
+  **`interactions`** (= sum of daily `page_post_engagements`) — migration
+  `add_views_interactions_to_meta_fb_monthly` (additive, applied; upsert-only, no reload).
+  `server/metrics/meta-fb-trend.js` now ALSO fetches these per month: `refreshRecentMonths` fills the current
+  + previous month (now via `monthMetrics()` = all four metrics, upserting with
+  **`coalesce(excluded, existing)`** so a transient Graph null never wipes a cached value), and a new
+  **`backfillViewsInteractions()`** fills Views/Interactions for the returned 13-month window where still null
+  (newest first, cap 13/call, stops at Meta's ~2yr retention wall; idempotent). `/api/marketing/meta-fb-trend`
+  rows now carry `views` + `interactions` (ascending). The two graphs show `pending` until the cache fills,
+  which happens automatically on the first page view after redeploy. **app.js NOT bumped. Needs a manual
+  Cloud Run redeploy** (server + page). The migration is already applied.

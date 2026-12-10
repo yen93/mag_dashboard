@@ -17,13 +17,16 @@ import { q, supabaseConfigured } from '../providers/supabase.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const MONTHS_RETURNED = 13;
-const REFRESH_MONTHS = 2;   // current + previous month, refreshed on each cache-miss
+const REFRESH_MONTHS = 2;    // current + previous month, refreshed on each cache-miss
+const BACKFILL_CAP = 13;     // max months whose views/interactions are cold-filled per request
 
 const SRC =
   'Live (Meta Graph API → public.meta_fb_monthly): Facebook monthly follows + unfollows ' +
-  '(page_daily_follows_unique / page_daily_unfollows_unique summed per calendar month). ' +
-  'Current + previous month refreshed on read; older months are the backfill. Facebook only — ' +
-  'Instagram has no unfollows metric and follower_count is last-30-days only.';
+  '(page_daily_follows_unique / page_daily_unfollows_unique), Views (page_views_total) and ' +
+  'Interactions (page_post_engagements), each summed per calendar month. Current + previous ' +
+  'month refreshed on read; the returned window is backfilled for Views/Interactions on read; ' +
+  'older follows/unfollows are the one-time backfill. Facebook only — Instagram has no unfollows ' +
+  'metric and follower_count is last-30-days only.';
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -54,23 +57,76 @@ async function monthSum(pageId, token, metric, monthStart) {
   return values.reduce((s, v) => s + (Number(v.value) || 0), 0);
 }
 
+// A single month's four metrics; each isolated so one Meta deprecation can't null the rest.
+async function monthMetrics(pageId, token, monthStart) {
+  const [follows, unfollows, views, interactions] = await Promise.all([
+    monthSum(pageId, token, 'page_daily_follows_unique', monthStart).catch(() => null),
+    monthSum(pageId, token, 'page_daily_unfollows_unique', monthStart).catch(() => null),
+    monthSum(pageId, token, 'page_views_total', monthStart).catch(() => null),
+    monthSum(pageId, token, 'page_post_engagements', monthStart).catch(() => null),
+  ]);
+  return { follows, unfollows, views, interactions };
+}
+
 async function refreshRecentMonths(pageId, token) {
   const now = new Date();
   for (let i = REFRESH_MONTHS - 1; i >= 0; i--) {
     const ms = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     try {
-      const follows = await monthSum(pageId, token, 'page_daily_follows_unique', ms);
-      const unfollows = await monthSum(pageId, token, 'page_daily_unfollows_unique', ms);
-      if (follows == null && unfollows == null) continue;
+      const mm = await monthMetrics(pageId, token, ms);
+      if (mm.follows == null && mm.unfollows == null && mm.views == null && mm.interactions == null) continue;
+      // coalesce(excluded, existing) so a transient null from a flaky Graph call never wipes a
+      // good cached value (upsert-only, never destructive).
       await q(
-        `insert into public.meta_fb_monthly (month_start, follows, unfollows)
-         values ($1::date, $2, $3)
-         on conflict (month_start) do update
-           set follows = excluded.follows, unfollows = excluded.unfollows, captured_at = now()`,
-        [ymd(ms), follows, unfollows],
+        `insert into public.meta_fb_monthly (month_start, follows, unfollows, views, interactions)
+         values ($1::date, $2, $3, $4, $5)
+         on conflict (month_start) do update set
+           follows      = coalesce(excluded.follows,      meta_fb_monthly.follows),
+           unfollows    = coalesce(excluded.unfollows,    meta_fb_monthly.unfollows),
+           views        = coalesce(excluded.views,        meta_fb_monthly.views),
+           interactions = coalesce(excluded.interactions, meta_fb_monthly.interactions),
+           captured_at  = now()`,
+        [ymd(ms), mm.follows, mm.unfollows, mm.views, mm.interactions],
       );
     } catch (err) {
       console.error('[meta-fb-trend] refresh', ymd(ms), 'failed:', err.message);
+    }
+  }
+}
+
+// Fill Views/Interactions for cached months in the returned window that don't have them yet
+// (the follows/unfollows backfill predates these two columns). Newest first, bounded per request;
+// stops naturally where Meta's ~2-year daily retention returns nothing. Idempotent.
+async function backfillViewsInteractions(pageId, token) {
+  const rows = await q(
+    `select to_char(month_start, 'YYYY-MM-DD') as d
+       from public.meta_fb_monthly
+      where views is null or interactions is null
+      order by month_start desc
+      limit $1`,
+    [MONTHS_RETURNED],
+  );
+  let filled = 0;
+  for (const r of rows) {
+    if (filled >= BACKFILL_CAP) break;
+    const ms = new Date(`${r.d}T00:00:00Z`);
+    try {
+      const [views, interactions] = await Promise.all([
+        monthSum(pageId, token, 'page_views_total', ms).catch(() => null),
+        monthSum(pageId, token, 'page_post_engagements', ms).catch(() => null),
+      ]);
+      if (views == null && interactions == null) continue; // past Meta's retention wall
+      await q(
+        `update public.meta_fb_monthly
+            set views        = coalesce($2, views),
+                interactions = coalesce($3, interactions),
+                captured_at  = now()
+          where month_start = $1::date`,
+        [r.d, views, interactions],
+      );
+      filled += 1;
+    } catch (err) {
+      console.error('[meta-fb-trend] backfill', r.d, 'failed:', err.message);
     }
   }
 }
@@ -82,12 +138,13 @@ export async function getMetaFbTrend() {
   if (hasSource('meta')) {
     try {
       await refreshRecentMonths(config.meta.pageId, config.meta.pageToken);
+      await backfillViewsInteractions(config.meta.pageId, config.meta.pageToken);
     } catch (err) {
       console.error('[meta-fb-trend] refresh batch failed:', err.message);
     }
   }
   const rows = await q(
-    `select to_char(month_start, 'YYYY-MM-DD') as month, follows, unfollows
+    `select to_char(month_start, 'YYYY-MM-DD') as month, follows, unfollows, views, interactions
        from public.meta_fb_monthly
       order by month_start desc
       limit $1`,
@@ -98,6 +155,8 @@ export async function getMetaFbTrend() {
       month: r.month,
       follows: r.follows == null ? null : Number(r.follows),
       unfollows: r.unfollows == null ? null : Number(r.unfollows),
+      views: r.views == null ? null : Number(r.views),
+      interactions: r.interactions == null ? null : Number(r.interactions),
     }))
     .reverse();   // ascending, oldest → newest, for the chart
   return {

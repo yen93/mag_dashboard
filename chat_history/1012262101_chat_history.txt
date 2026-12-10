@@ -1,0 +1,97 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Three small frontend-only Marketing tweaks driven by prompt files in
+prompts/: (1) MAG LinkedIn graph colours matched to JC's LinkedIn (purple
+line/bars + green benchmark); (2) Outreach Partners enquiries-vs-bookings bars
+made truly flush; (3) MAG LinkedIn benchmark lines re-set (Follower growth 1%/mo,
+Impressions 800/mo, Engagement 25/mo). No server/DB changes, no git run by
+Claude except read-only inspection for /cm. Needs a manual Cloud Run redeploy.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_soc_med_mag_linkedin_2.txt: on
+social_platforms.html > Platform "MAG LinkedIn", fix graphs Follower growth,
+Impressions per month, Engagement per month so their colours match JC's
+LinkedIn (purple lines/bars, green benchmarks).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt and context/marketing/social-platforms.txt, then the draw
+helpers in public/social_platforms.html. Found the benchmark line always uses
+BENCH_COLOR (green) while the line/bars use the passed colour; MAG passed
+ACC_COLORS.mag_linkedin (green #17a673), the same green as the benchmark, so
+they were indistinguishable. JC passes purple. Fixed by setting the single
+`magColor` var in renderMagLinkedin() to ACC_COLORS.james_linkedin (#7c5cff);
+it feeds all three draw calls. Added a dated entry to the context file.
+Frontend-only; redeploy needed (not done by Claude).
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_email_partners.txt: on email_partners.html,
+make the green/blue "enquiries vs bookings" bars have no gap between them for
+each month, for Speaker Bureau, The Tailor and All toggles.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Context file showed barPercentage:1.0 / categoryPercentage:0.8 were already set
+from an earlier pass. Inspected renderPartnerChart: both datasets still carried
+maxBarThickness:44, which caps bar width and centres it in its slot when there
+are few months, reopening the gap. Removed maxBarThickness from both datasets
+(one builder covers all three toggle states). Updated the context file.
+Frontend-only; redeploy needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran read-only git status/diff --stat (4 modified files + new prompt file) and
+returned a single conventional-commit line covering both fixes.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_soc_med_mag_linkedin_3.txt: update the
+benchmark broken lines on the three MAG LinkedIn graphs per benchmark_guide:
+Followers 2%/mo, Impressions 800/mo, Engagement 25/mo.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Updated the three draw calls in renderMagLinkedin (pace arg 1->2, impressions
+benchmark 1500->800, engagement 30->25) plus the matching card tooltips, code
+comments and aiInsightForChart title/context/benchmarks values. Noted that the
+per-account score-card meters (ACCT_SCORE_META) are separate and untouched.
+Context file updated.
+
+--------------------------------------------------------------------------------
+USER:
+/cm again for the benchmark change.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a one-line commit command for the benchmark change.
+
+--------------------------------------------------------------------------------
+USER:
+Said the benchmark_guide was updated (re-pointed at the same prompt file).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Re-read the file: item 1 now says Followers line graph = 1% per month (not 2%);
+Impressions 800 and Engagement 25 unchanged. Reverted Follower growth to 1%
+(draw arg, tooltip, comment, AI-insight title/context/benchmarks) and corrected
+the context-file note. Frontend-only; redeploy needed.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built / CLAUDE.md / .gitignore without git.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+This export; as_built.txt "Last updated" line extended; CLAUDE.md and
+.gitignore needed no change.
+
+================================================================================
+END OF EXPORT
+================================================================================
