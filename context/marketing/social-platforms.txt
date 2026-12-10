@@ -315,3 +315,32 @@
   "N /mo"; same `benchGrowth:1` the score-card meters mark; total row = 1% of total followers), and
   the **"Net new (rate)"** header was renamed **"New followers (rate)"** (cell still `fmtNetNewCell`).
   Frontend-only; needs a Cloud Run redeploy.
+
+- **All-accounts intro line removed (2026-12-10).** Dropped the `<p class="sp-context-line">Showing all
+  accounts …</p>` sentence that sat above the 4 colored score cards in the "All accounts" view
+  (`root.innerHTML` in the all-accounts render path); the cards now lead. Frontend-only, no app.js bump;
+  needs a Cloud Run redeploy. (The `.sp-context-line` CSS is left in place — still used elsewhere.)
+
+- **All-accounts card renamed again (2026-12-10).** The "Video hours vs video output" card `<h3>`
+  (still a pending placeholder; tooltip unchanged) is now **"Editing hours vs no of outputs"**.
+  Frontend-only, no app.js bump; needs a Cloud Run redeploy.
+
+- **MAG LinkedIn view rebuilt to MIRROR JC's LinkedIn (2026-12-10).** `renderMagLinkedin()` was a
+  bespoke layout (big "Page Analytics" mega-card with Content/Visitors/Followers mini-grids + device
+  split, "Followers over time" line, "What works best by type" Hbar, "Follows vs unfollows", a
+  Competitor-analytics table, Top posts, Audience). It is now a near-copy of `renderJamesLinkedin()`
+  for `mag_linkedin`: **KPI grid** (Followers, Impressions, Members reached, Engagements, Engagement
+  rate, Posts delivered, Enquiries — JC's **Newsletter** tile dropped: MAG company page has none) +
+  **5 cards** — Follower growth pace (`mlPaceChart`, `drawFollowersPaceMonthly` + 1%/mo target),
+  Impressions/month (`mlImpMonthlyChart`, line + 1500 benchmark), Engagement/month (`mlEngMonthlyChart`,
+  bar + 30 benchmark), Audience profile (`liAudienceCardHtml('ml',…)`), Top posts (`mlTopPostsHost`).
+  All compare-driven off the snapshot `pair` (snapPair). The **Δ Compare** button + modal are now
+  enabled on the MAG tab too (router condition widened to JC OR MAG; `_spCmpRows`/`_spCmpSub` set in
+  `renderMagLinkedin`, 3 rows — no newsletter). Per-chart **"AI insights:"** lines use the GENERIC
+  `aiInsightForChart()` (keys `sp-mag-linkedin-follower-growth` / `-impressions` / `-engagement`), NOT
+  JC-only `soWhatHtml`/`LIVE.jcInsights` (which describes JC's data). **Removed from the MAG view:** the
+  Page-Analytics mega-card, device split, by-type Hbar, Follows-vs-unfollows, Competitor-analytics
+  table, Followers-over-time line, the MAG context-line, and their draw calls (`mlFollowersChart`,
+  `mlByTypeChart`, `mlImpSpark`/`mlEngSpark`, `mlMonthlyFollowsChart`). Benchmarks (1500 imp, 30 eng,
+  1% growth) copied from JC as-is — adjust if MAG needs its own. Frontend-only, no app.js bump; needs a
+  Cloud Run redeploy. Old version recoverable from git if the removed MAG-only cards are wanted back.

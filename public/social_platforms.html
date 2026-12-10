@@ -798,7 +798,7 @@
     </form>
   </dialog>
 
-  <!-- Δ Compare modal — the figures behind each JC's LinkedIn delta chip. -->
+  <!-- Δ Compare modal — the figures behind each LinkedIn (JC's / MAG) delta chip. -->
   <dialog class="sp-dialog" id="spCmpDialog" aria-labelledby="spCmpTitle">
     <div class="sp-dialog-head">
       <h2 id="spCmpTitle">Comparison figures</h2>
@@ -2303,7 +2303,6 @@
         if (mlLi && mlLi.topPosts && mlLi.topPosts.length) topSources.push('MAG LinkedIn');
 
         root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>all accounts</strong> — how each is doing against its goal, plus the metrics every account shares. Pick an account for its full, platform-specific set.</p>' +
           scoreLayoutHtml +
 
           // new_graph — Followers per platform: Platform leader (JC's LinkedIn) + Other platforms
@@ -2322,7 +2321,7 @@
 
             '<div class="sp-card">' +
               '<div class="sp-card-head">' +
-                '<h3>Video hours vs video output ' + infoTip('Compares video production hours against the number of videos produced each month, to see how much time each video is taking and whether output is keeping pace with the effort put in.', 'Video production log (pending)') + '</h3>' +
+                '<h3>Editing hours vs no of outputs ' + infoTip('Compares video production hours against the number of videos produced each month, to see how much time each video is taking and whether output is keeping pace with the effort put in.', 'Video production log (pending)') + '</h3>' +
                 PENDING_CHIP +
               '</div>' +
               pendingBox(
@@ -2609,233 +2608,186 @@
       }
 
       // ── 3. MAG LINKEDIN VIEW (mag_linkedin.pdf) ─────────────────────────────
+      // Mirrors renderJamesLinkedin() exactly, for the MAG company LinkedIn account: same KPI grid
+      // and the same five cards (Follower growth pace, Impressions/month, Engagement/month, Audience
+      // profile, Top posts). Differences are intrinsic to the account: MAG has no personal newsletter
+      // (that tile is dropped), and the per-chart "AI insights:" line uses the generic
+      // aiInsightForChart() rather than JC-only soWhatHtml (LIVE.jcInsights describes JC's data only).
       function renderMagLinkedin() {
         var root = document.getElementById('spViewRoot');
         var st = accountStats('mag_linkedin');
         var li = liDataForFy('mag_linkedin');
         var hasLi = !!(li && li.hasPeriodData);
-        var pm = (li && li.pageMetrics) || {};
         var hist = platformHistory('mag_linkedin');
         var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
 
-        var folDeltaHtml = (hasLi && li.netNew != null)
-          ? '<div class="delta ' + (li.netNew >= 0 ? 'pos' : 'neg') + '">' + (li.netNew >= 0 ? '▲ +' : '▼ ') + fmt(li.netNew, 'count') + (li.netNewRate != null ? ' (' + li.netNewRate.toFixed(1) + '%)' : '') + ' in period</div>'
-          : deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
+        // Every card honours the Compare toggle via the same latest-vs-base snapshot pair, which
+        // also feeds the Δ Compare modal rows below.
+        var folDeltaHtml = deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
 
+        // Δ Compare modal rows — the snapshot-backed comparables (MAG has no newsletter).
+        _spCmpRows = [
+          { label: 'Followers', cur: pair.latest && pair.latest.followers != null ? pair.latest.followers : null, prev: pair.base && pair.base.followers != null ? pair.base.followers : null },
+          { label: 'Engagements', cur: pair.latest && pair.latest.engagement != null ? pair.latest.engagement : null, prev: pair.base && pair.base.engagement != null ? pair.base.engagement : null },
+          { label: 'Posts delivered', cur: pair.latest && pair.latest.posts != null ? pair.latest.posts : null, prev: pair.base && pair.base.posts != null ? pair.base.posts : null }
+        ];
+        _spCmpSub = !pair.latest
+          ? 'No follower snapshots recorded yet for MAG LinkedIn.'
+          : (pair.base
+              ? 'Showing ' + snapFmt(pair.latest.d) + ' · vs ' + snapFmt(pair.base.d)
+              : 'Latest snapshot ' + snapFmt(pair.latest.d) + ' · no ' + (CURRENT_CMP === 'prev' ? 'earlier' : 'year-ago') + ' snapshot yet');
+
+        // First-row KPI cards: followers, impressions, members reached, engagements, engagement
+        // rate, posts delivered, enquiries traced to LinkedIn. (No newsletter tile — MAG company
+        // page has none.)
         var kpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Followers',
             st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count'),
             folDeltaHtml,
             'Total followers on the MyAdventure Group LinkedIn company page.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn company snapshot'
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'Weekly LinkedIn company snapshot'
           ) +
           kpiTile(
-            'Posts delivered',
-            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
-            hasLi && li.topPosts.length ? '<div class="delta">' + fmt(li.topPosts.length, 'count') + ' top posts in period</div>' : deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
-            'Posts captured on the MAG LinkedIn company page.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn company snapshot'
+            'Impressions',
+            (hasLi && li.impressions != null) ? fmt(li.impressions, 'count') : PENDING_CHIP,
+            (hasLi && li.impressions != null) ? deltaHtmlFromPair(li.impressions, null) : '<div class="delta">Import LinkedIn Analytics</div>',
+            'The number of times MAG LinkedIn posts were shown on LinkedIn.',
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)'
+          ) +
+          kpiTile(
+            'Members reached',
+            (hasLi && li.membersReached != null) ? fmt(li.membersReached, 'count') : PENDING_CHIP,
+            (hasLi && li.membersReached != null) ? deltaHtmlFromPair(li.membersReached, null) : '<div class="delta">Import LinkedIn Analytics</div>',
+            'Unique LinkedIn members reached by MAG LinkedIn content across the imported analytics window.',
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)'
           ) +
           kpiTile(
             'Engagements',
             st.engagements == null ? PENDING_CHIP : fmt(st.engagements, 'count'),
-            hasLi && li.impressions != null ? '<div class="delta">Across ' + fmt(li.impressions, 'count') + ' impressions</div>' : deltaHtmlFromPair(pair.latest && pair.latest.engagement, pair.base && pair.base.engagement),
-            'Reactions, comments and reposts across MAG LinkedIn posts.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn company snapshot'
+            deltaHtmlFromPair(pair.latest && pair.latest.engagement, pair.base && pair.base.engagement),
+            'Reactions, comments and reposts across MAG LinkedIn posts in the selected period.',
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'Weekly LinkedIn company snapshot'
           ) +
           kpiTile(
             'Engagement rate',
             st.engRate == null ? PENDING_CHIP : fmtPct(st.engRate, 1),
             hasLi && li.impressions != null ? '<div class="delta">Engagements ÷ impressions</div>' : '<div class="delta">Avg engagement per post vs followers</div>',
             hasLi ? 'Total engagements divided by total post impressions in the selected period.' : 'Average per-post engagement as a share of the MAG LinkedIn follower base.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn company snapshot'
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'Weekly LinkedIn company snapshot'
+          ) +
+          kpiTile(
+            'Posts delivered',
+            st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
+            deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
+            'Posts captured on the MAG LinkedIn company page in the selected period.',
+            hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'Weekly LinkedIn company snapshot'
           ) +
           enquiriesTile(
             ['linkedin'],
             'People who reached us through LinkedIn and then enquired, counted in the financial year they first came in. We can\'t tell the two LinkedIn accounts apart, so the MAG and JC LinkedIn tabs show the same figure. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
-          kpiTile(
-            'Members reached',
-            (hasLi && li.membersReached != null) ? fmt(li.membersReached, 'count') : PENDING_CHIP,
-            (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">Import LinkedIn Analytics</div>',
-            'Unique LinkedIn members reached by MAG LinkedIn content across the imported window.',
-            hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Page Analytics (pending import)'
-          ) +
         '</div>';
 
-        var netHtml = '';
-        if (hasLi && li.monthlyFollowers && li.monthlyFollowers.length) {
-          netHtml =
-            '<div class="sp-bar-list" style="margin-bottom:14px"><div class="sp-bar-row">' +
-              '<span class="b-lbl">Net new</span>' +
-              '<div class="b-track"><div class="b-fill accent" style="width:100%"></div></div>' +
-              '<span class="b-val ' + (li.netNew >= 0 ? 'pos' : 'neg') + '">' + (li.netNew > 0 ? '+' : '') + fmt(li.netNew, 'count') + '</span>' +
-            '</div></div>' +
-            '<div class="sp-chart-box h-sm"><canvas id="mlMonthlyFollowsChart"></canvas></div>';
-        } else if (st.netNew != null) {
-          netHtml = '<div class="sp-bar-list"><div class="sp-bar-row">' +
-            '<span class="b-lbl">Net</span>' +
-            '<div class="b-track"><div class="b-fill accent" style="width:100%"></div></div>' +
-            '<span class="b-val ' + (st.netNew >= 0 ? 'pos' : 'neg') + '">' + (st.netNew > 0 ? '+' : '') + fmt(st.netNew, 'count') + '</span>' +
-          '</div></div>';
-        } else {
-          netHtml = PENDING_CHIP;
-        }
+        // Monthly series: end-of-month followers (pace card) and imported monthly
+        // impressions/engagements (graph_2 + graph_3). All FY-aware already.
+        var magFollowersMonthly = monthlyFollowersFromSnaps(st.snaps);
+        var hasFolMonthly = magFollowersMonthly.length >= 2;
+        var monthlyEng = (hasLi && li.monthlyEngagement) ? li.monthlyEngagement : [];
+        var hasImpMonthly = monthlyEng.some(function (r) { return r.impressions != null; }) && monthlyEng.length >= 1;
+        var hasEngMonthly = monthlyEng.some(function (r) { return r.engagements != null; }) && monthlyEng.length >= 1;
 
-        var deviceSplitHtml = '';
-        if (hasLi && (li.desktopViews != null || li.mobileViews != null)) {
-          var dViews = li.desktopViews || 0;
-          var mViews = li.mobileViews || 0;
-          var totDev = Math.max(dViews + mViews, 1);
-          var dPct = Math.round((dViews / totDev) * 100);
-          var mPct = 100 - dPct;
-          deviceSplitHtml =
-            '<div class="sp-bar-list" style="margin-top:12px">' +
-              '<div class="sp-bar-row"><span class="b-lbl">Desktop views</span><div class="b-track"><div class="b-fill accent" style="width:' + dPct + '%"></div></div><span class="b-val">' + fmt(dViews, 'count') + ' (' + dPct + '%)</span></div>' +
-              '<div class="sp-bar-row"><span class="b-lbl">Mobile views</span><div class="b-track"><div class="b-fill muted" style="width:' + mPct + '%"></div></div><span class="b-val">' + fmt(mViews, 'count') + ' (' + mPct + '%)</span></div>' +
-            '</div>';
-        }
+        // graph_1 — Follower growth (account-colour followers line + green dashed per-month 1% target).
+        var paceCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Follower growth ' + infoTip('End-of-month followers on MAG LinkedIn against a 1%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 1%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasFolMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="mlPaceChart"></canvas></div><div class="ai-insight" id="mlPaceChartIns"></div>'
+              : pendingBox('Monthly follower history building', 'Once at least two months of follower snapshots are recorded for MAG LinkedIn, this pace comparison draws automatically.')) +
+          '</div>';
 
-        var hasByType = !!(hasLi && li.byType && li.byType.length);
-        var byTypeCardHtml = hasByType
-          ? '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>What works best, by type — MAG LinkedIn ' + infoTip('Average impressions per post grouped by LinkedIn Content Type from imported MAG LinkedIn content analytics.', 'Imported MAG LinkedIn content (.xls)') + '</h3>' +
-                '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + fmt(li.topPosts.length, 'count') + ' posts</span>' +
-              '</div>' +
-              '<div class="cap">Average impressions per post by format</div>' +
-              '<div class="sp-chart-box h-md"><canvas id="mlByTypeChart"></canvas></div>' +
-              '<div class="ai-insight" id="mlByTypeChartIns"></div>' +
-            '</div>'
-          : whatWorksBestCard('What works best, by type — MAG LinkedIn', 'MAG LinkedIn');
+        // graph_2 — Impressions per month (line + green dashed 1,500 benchmark).
+        var impMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Impressions per month ' + infoTip('The number of times MAG LinkedIn posts were shown, each month, against a 1,500-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
+              (hasImpMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasImpMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="mlImpMonthlyChart"></canvas></div><div class="ai-insight" id="mlImpMonthlyChartIns"></div>'
+              : pendingBox('Monthly impressions pending', 'Import LinkedIn Analytics (.xls / .xlsx) to chart post impressions by month.')) +
+          '</div>';
 
-        var compCardHtml = '';
-        if (li && li.competitors && li.competitors.rows && li.competitors.rows.length) {
-          var compRange = (li.competitors.dateStart && li.competitors.dateEnd)
-            ? snapFmt(li.competitors.dateStart) + ' – ' + snapFmt(li.competitors.dateEnd)
-            : 'Imported';
-          var compRowsHtml = li.competitors.rows.map(function (c) {
-            return '<tr>' +
-              '<td>' + esc(c.page) + '</td>' +
-              '<td>' + (c.newFollowers == null ? '—' : fmt(c.newFollowers, 'count')) + '</td>' +
-              '<td>' + (c.posts == null ? '—' : fmt(c.posts, 'count')) + '</td>' +
-              '<td>' + (c.reactions == null ? '—' : fmt(c.reactions, 'count')) + '</td>' +
-              '<td>' + (c.comments == null ? '—' : fmt(c.comments, 'count')) + '</td>' +
-              '<td>' + (c.commentsPerDay == null ? '—' : Number(c.commentsPerDay).toFixed(1)) + '</td>' +
-            '</tr>';
-          }).join('');
-          compCardHtml =
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Competitor analytics ' + infoTip('LinkedIn Company Page competitor benchmark table from imported competitor_analytics.xlsx.', 'Imported MAG LinkedIn competitor analytics (.xlsx)') + '</h3>' +
-                '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + esc(compRange) + '</span>' +
-              '</div>' +
-              '<div class="sp-table-wrap"><table class="sp-table">' +
-                '<thead><tr><th>Page</th><th>New followers</th><th>Posts</th><th>Reactions</th><th>Comments</th><th>Comments / day</th></tr></thead>' +
-                '<tbody>' + compRowsHtml + '</tbody>' +
-              '</table></div>' +
-            '</div>';
-        }
+        // graph_3 — Engagement per month (bar + green dashed 30 benchmark).
+        var engMonthlyCard =
+          '<div class="sp-card">' +
+            '<div class="sp-card-head">' +
+              '<h3>Engagement per month ' + infoTip('Reactions, comments and reposts across MAG LinkedIn posts, each month, against a 30-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
+              (hasEngMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
+            '</div>' +
+            (hasEngMonthly
+              ? '<div class="sp-chart-box h-md"><canvas id="mlEngMonthlyChart"></canvas></div><div class="ai-insight" id="mlEngMonthlyChartIns"></div>'
+              : pendingBox('Monthly engagement pending', 'Import LinkedIn Analytics (.xls / .xlsx) to chart engagements by month.')) +
+          '</div>';
+
+        var topPostsCard =
+          '<div class="sp-card wide">' +
+            '<div class="sp-card-head">' +
+              '<h3>Top posts ' + infoTip('Individual MAG LinkedIn posts ranked by engagements and impressions from imported LinkedIn Analytics.', hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
+              (hasLi && li.topPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + fmt(li.topPosts.length, 'count') + ' posts</span>' : PENDING_CHIP) +
+            '</div>' +
+            '<div id="mlTopPostsHost"></div>' +
+          '</div>';
 
         root.innerHTML =
-          '<p class="sp-context-line">Showing <strong>MAG LinkedIn</strong> — its own metrics (LinkedIn Analytics). Shared metrics re-slice to this account; cross-account cards are hidden.</p>' +
           kpisHtml +
           '<div class="sp-grid">' +
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>MAG LinkedIn — Page Analytics ' + infoTip('LinkedIn Company Page analytics covering content impressions/interactions, page visitors by device, and follower growth.', hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (import .xls / .xlsx to populate)') + '</h3>' +
-                liImportBadgeHtml(li, 'mag_linkedin') +
-              '</div>' +
-
-              '<div class="sp-subsec-title">Content</div>' +
-              '<div class="sp-mini-grid cols-4">' +
-                '<div class="sp-mini-box"><div class="m-label">Impressions</div><div class="m-val">' + (hasLi && li.impressions != null ? fmt(li.impressions, 'count') : PENDING_CHIP) + '</div>' +
-                  (hasLi && li.monthlyEngagement.length >= 2 ? '<div class="sp-spark"><canvas id="mlImpSpark"></canvas></div>' : '') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">' + (hasLi && li.reactions != null ? 'Reactions' : 'Engagements') + '</div><div class="m-val">' + (hasLi && li.reactions != null ? fmt(li.reactions, 'count') : (hasLi && li.engagements != null ? fmt(li.engagements, 'count') : PENDING_CHIP)) + '</div>' +
-                  (hasLi && li.monthlyEngagement.length >= 2 ? '<div class="sp-spark"><canvas id="mlEngSpark"></canvas></div>' : '') +
-                '</div>' +
-                '<div class="sp-mini-box"><div class="m-label">' + (hasLi && li.comments != null ? 'Comments' : 'Impressions · 7 days') + '</div><div class="m-val">' + (hasLi && li.comments != null ? fmt(li.comments, 'count') : (hasLi && li.impressions7d != null ? fmt(li.impressions7d, 'count') : PENDING_CHIP)) + '</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">' + (hasLi && li.reposts != null ? 'Reposts' : 'Members reached') + '</div><div class="m-val">' + (hasLi && li.reposts != null ? fmt(li.reposts, 'count') : (hasLi && li.membersReached != null ? fmt(li.membersReached, 'count') : PENDING_CHIP)) + '</div>' +
-                  (hasLi && li.impressions7d != null ? '<div class="m-sub">' + fmt(li.impressions7d, 'count') + ' impressions (last 7d)</div>' : '') +
-                '</div>' +
-              '</div>' +
-
-              '<div class="sp-subsec-title">Visitors · page views by device</div>' +
-              '<div class="sp-mini-grid cols-3">' +
-                '<div class="sp-mini-box"><div class="m-label">Page views</div><div class="m-val">' + (hasLi && li.pageViews != null ? fmt(li.pageViews, 'count') : PENDING_CHIP) + '</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Unique visitors</div><div class="m-val">' + (hasLi && li.uniqueVisitors != null ? fmt(li.uniqueVisitors, 'count') : PENDING_CHIP) + '</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">Post clicks ' + infoTip('Total clicks on MAG LinkedIn posts (links, media, see more, company name) from imported content analytics.', 'Imported MAG LinkedIn content (.xls)') + '</div><div class="m-val">' + (hasLi && li.clicks != null ? fmt(li.clicks, 'count') : PENDING_CHIP) + '</div>' +
-                  (hasLi && li.clicks != null && li.impressions > 0 ? '<div class="m-sub">' + ((li.clicks / li.impressions) * 100).toFixed(1) + '% CTR</div>' : '') +
-                '</div>' +
-              '</div>' +
-              deviceSplitHtml +
-
-              '<div class="sp-subsec-title">Followers</div>' +
-              '<div class="sp-mini-grid cols-2">' +
-                '<div class="sp-mini-box"><div class="m-label">Total followers</div><div class="m-val">' + (st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count')) + '</div></div>' +
-                '<div class="sp-mini-box"><div class="m-label">New followers</div><div class="m-val">' + (st.netNew == null ? PENDING_CHIP : (st.netNew > 0 ? '+' : '') + fmt(st.netNew, 'count')) + '</div>' +
-                  (st.netNewRate != null ? '<div class="m-sub ' + (st.netNew >= 0 ? 'pos' : 'neg') + '">' + st.netNewRate.toFixed(1) + '% ' + (hasLi ? 'in period' : 'vs prior snapshot') + '</div>' : '') +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-
-            followersOverTimeCard('Followers over time — MAG LinkedIn', 'mlFollowersChart', st.snaps, 'MAG LinkedIn') +
-            byTypeCardHtml +
-
-            '<div class="sp-card">' +
-              '<div class="sp-card-head">' +
-                '<h3>Follows vs unfollows — MAG LinkedIn ' + infoTip('LinkedIn reports net new followers only.', hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'Weekly LinkedIn follower snapshots') + '</h3>' +
-                (hasLi && li.monthlyFollowers.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : (st.netNew != null ? '<span class="sp-live-pill"><span class="dot"></span>Live</span>' : PENDING_CHIP)) +
-              '</div>' +
-              '<div class="cap">LinkedIn reports net new followers only</div>' +
-              netHtml +
-            '</div>' +
-
-            compCardHtml +
-
-            '<div class="sp-card wide">' +
-              '<div class="sp-card-head">' +
-                '<h3>Top posts ' + infoTip('Individual MAG LinkedIn posts ranked by engagements and impressions from imported LinkedIn Analytics.', hasLi ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
-                (hasLi && li.topPosts.length ? '<span class="sp-live-pill"><span class="dot"></span>Imported · ' + fmt(li.topPosts.length, 'count') + ' posts</span>' : PENDING_CHIP) +
-              '</div>' +
-              '<div id="mlTopPostsHost"></div>' +
-            '</div>' +
-
+            paceCard +
+            impMonthlyCard +
+            engMonthlyCard +
+            // Audience profile is above Top posts (mirrors JC's LinkedIn).
             liAudienceCardHtml('ml', 'MAG LinkedIn', li && li.demographics) +
+            topPostsCard +
           '</div>';
 
         wireInlineImportButtons(root);
-        drawFollowersLine('mlFollowersChart', st.snaps);
-        aiInsightForChart('mlFollowersChartIns', _charts['mlFollowersChart'], {
-          key: 'sp-mag-linkedin-followers',
-          title: 'MAG LinkedIn — followers over time',
-          context: 'End-of-period follower count for the MAG company LinkedIn page, from weekly audience snapshots.'
-        });
-        if (hasByType) {
-          drawHbar(
-            'mlByTypeChart',
-            li.byType.map(function (b) { return b.type + ' (' + b.count + ')'; }),
-            li.byType.map(function (b) { return b.avgImpressions; }),
-            { color: PAL[0], pct: false }
-          );
-          aiInsightForChart('mlByTypeChartIns', _charts['mlByTypeChart'], {
-            key: 'sp-mag-linkedin-by-type',
-            title: 'MAG LinkedIn — average impressions by post type',
-            context: 'Horizontal bars: average impressions per post, by post type (count in brackets). Which formats reach furthest.'
+        var magColor = ACC_COLORS.mag_linkedin;
+        if (hasFolMonthly) {
+          drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 1, magColor);
+          aiInsightForChart('mlPaceChartIns', _charts['mlPaceChart'], {
+            key: 'sp-mag-linkedin-follower-growth',
+            title: 'MAG LinkedIn — follower growth vs 1%/mo target',
+            context: 'End-of-month followers (line) against each month\'s 1%-growth target (dashed). Whether the page is keeping pace.',
+            benchmarks: { monthly_growth_pct: 1 }
           });
         }
-        if (hasLi && li.monthlyEngagement.length >= 2) {
-          var mLabels = li.monthlyEngagement.map(function (r) { return monthLbl(r.month); });
-          drawSparkline('mlImpSpark', mLabels, li.monthlyEngagement.map(function (r) { return r.impressions; }), PAL[0]);
-          drawSparkline('mlEngSpark', mLabels, li.monthlyEngagement.map(function (r) { return r.engagements; }), PAL[2]);
+        if (hasImpMonthly) {
+          drawMonthlyMetricLine('mlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark', label: 'Impressions', color: magColor });
+          aiInsightForChart('mlImpMonthlyChartIns', _charts['mlImpMonthlyChart'], {
+            key: 'sp-mag-linkedin-impressions',
+            title: 'MAG LinkedIn — impressions per month',
+            context: 'Monthly post impressions (times posts were shown) against a 1,500-a-month benchmark (the dashed line).',
+            benchmarks: { impressions_per_month: 1500 }
+          });
         }
-        if (hasLi && li.monthlyFollowers.length) {
-          drawMonthlyNewFollowers('mlMonthlyFollowsChart', li.monthlyFollowers);
+        if (hasEngMonthly) {
+          drawMonthlyMetricBar('mlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark', label: 'Engagements', color: magColor, valueLabels: true });
+          aiInsightForChart('mlEngMonthlyChartIns', _charts['mlEngMonthlyChart'], {
+            key: 'sp-mag-linkedin-engagement',
+            title: 'MAG LinkedIn — engagement per month',
+            context: 'Monthly engagements (reactions, comments, reposts) against a 30-a-month benchmark (the dashed line).',
+            benchmarks: { engagements_per_month: 30 }
+          });
         }
         mountTopPostsTable('mlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Type / Published', seenLabel: 'Impressions' });
         drawLiDemographics('ml', li && li.demographics);
+
+        // The Δ Compare button is live on this tab whenever a follower snapshot exists (mirrors JC).
+        var cmpBtn = document.getElementById('spCmpBtn');
+        if (cmpBtn) cmpBtn.disabled = !(pair && pair.latest);
       }
 
       // ── 4. FACEBOOK VIEW (fb.pdf) ───────────────────────────────────────────
@@ -3558,11 +3510,11 @@
         if (topImportBtn) {
           topImportBtn.hidden = !(CURRENT_PLATFORM === 'james-linkedin' || CURRENT_PLATFORM === 'mag-linkedin');
         }
-        // The Δ Compare button is scoped to the JC's LinkedIn tab (task 5). Hide + disable it
-        // elsewhere; renderJamesLinkedin() re-enables it once its snapshot pair is built.
+        // The Δ Compare button is scoped to the two LinkedIn tabs (JC's + MAG, which mirror each
+        // other). Hide + disable it elsewhere; each view re-enables it once its snapshot pair is built.
         var cmpBtn = document.getElementById('spCmpBtn');
         if (cmpBtn) {
-          cmpBtn.hidden = (CURRENT_PLATFORM !== 'james-linkedin');
+          cmpBtn.hidden = !(CURRENT_PLATFORM === 'james-linkedin' || CURRENT_PLATFORM === 'mag-linkedin');
           if (cmpBtn.hidden) cmpBtn.disabled = true;
         }
         if (CURRENT_PLATFORM === 'all') renderAllAccounts();

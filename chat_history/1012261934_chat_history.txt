@@ -1,0 +1,50 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Outreach Partners tab — side-by-side enquiries/bookings bars, tab rename, plus Q&A on AI-insight caching
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Update all "enquiries vs bookings" graphs in all three toggles in email_partners. Position bars side by side instead of stacked. (Mid-turn follow-up: rename the "Outreach Campaign" tab to "Outreach Partners".)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Grepped public/email_partners.html and found a single chart builder, renderPartnerChart, used for both the The Tailor and Speaker Bureaus charts (so all three Partner-toggle states All / Tailor / Bureau are covered). Removed `stack: 'eb'` from both datasets and `stacked: true` from the x and y scales, so Enquiries (green) and Bookings (blue) render as paired bars per month. Reworded the two ⓘ head-info tooltips, the HTML/JS comments and the AI-insight context string from "stacked on top" to "side by side".
+
+Rename: changed the Marketing sub-tab label in public/app.js (renderMarketingSidebar; route key `email-partners` unchanged), the email_partners.html <title>, the mag_systems.html `email-partners-sync` label and the ticketing.html area option to "Outreach Partners". Because app.js changed, bumped the `app.js?v=` cache-bust on all 45 pages to v39 (versions were mixed v20/v23/v37/v38). Told the user a manual Cloud Run redeploy is needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Checked git status (nothing staged; ~47 modified files, mostly the app.js version bump) and returned: git commit -m "feat(marketing): switch Outreach Partners enquiries-vs-bookings charts from stacked to side-by-side bars, rename Outreach Campaign tab to Outreach Partners, bump app.js to v39".
+
+--------------------------------------------------------------------------------
+USER:
+/q — did we set up the AI insights so they are generated only once a day, with a cache and a daily sync edge function?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation of server/graphInsights.js. Answer: partly. Insights are cached in public.graph_ai_insight_cache (upsert-only, one row per cache_key 'graph:<key>') with CACHE_TTL_HOURS = 24, so at most one OpenAI/Gemini call per chart per 24h. But there is NO cron or edge function pre-warming it: regeneration is lazy, on the first chart view after the row goes stale. Freshness is time-based only (the stored data_hash is not used in the freshness check). Offered to look at adding a scheduled pre-warm if wanted.
+
+--------------------------------------------------------------------------------
+USER:
+/q — if I reload the screen, does it use the AI token again?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Checked app.js aiInsightForChart / the POST in app.js. Answer: no. Each reload re-posts the chart series to /api/marketing/graph-insight (never with force), but the server returns the stored row without calling the model while it is under 24h old. There is also a per-page-load in-memory cache client-side so toggle re-renders do not re-hit the endpoint. A token is only spent when the row is missing, older than 24h, or force is passed.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat, update as_built.txt, CLAUDE.md, context files, .gitignore (no git).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this file; updated as_built.txt (new LATEST entry), the CLAUDE.md Context-map row (now "Outreach Partners"), and context/marketing/email-partners.txt (title + new build-history entry). .gitignore already covers secrets patterns; left as is. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

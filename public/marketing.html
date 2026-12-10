@@ -1243,8 +1243,41 @@
       // Right axis = whole-business company revenue (context) — its own, larger scale.
       var compVals = months.map(function (m) { return m.revenue; }).filter(function (v) { return typeof v === 'number' && isFinite(v); });
       var companyMax = niceCeil(compVals.length ? Math.max.apply(null, compVals) : 0);
+      // Left-axis title with per-word colour: gray "Marketing"/"&", green "spend" (= the spend
+      // bars), blue "revenue" (= the revenue line). Chart.js can't colour individual words in a
+      // scale title, so the native title is disabled and this inline plugin draws it into the
+      // reserved left padding strip; the tick numbers themselves are gray (ticks.color below).
+      var _axFontFam = (getComputedStyle(el).fontFamily || 'sans-serif');
+      var _axSegs = [
+        { t: 'Marketing ', c: tc.muted },
+        { t: 'spend', c: '#17a673' },
+        { t: ' & ', c: tc.muted },
+        { t: 'revenue', c: C_REV_LINE },
+      ];
+      var coloredYTitle = {
+        id: 'coloredYTitle',
+        afterDraw: function (chart) {
+          var sc = chart.scales.ySpend; if (!sc) return;
+          var ctx = chart.ctx;
+          ctx.save();
+          ctx.font = '600 12px ' + _axFontFam;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          var total = _axSegs.reduce(function (w, s) { return w + ctx.measureText(s.t).width; }, 0);
+          ctx.translate(11, (sc.top + sc.bottom) / 2);
+          ctx.rotate(-Math.PI / 2);
+          var x = -total / 2;
+          _axSegs.forEach(function (s) {
+            ctx.fillStyle = s.c;
+            ctx.fillText(s.t, x, 0);
+            x += ctx.measureText(s.t).width;
+          });
+          ctx.restore();
+        },
+      };
       var cfg = {
         type: 'bar',
+        plugins: [coloredYTitle],
         data: {
           labels: months.map(function (m) { return ymSpanLabel(m.month); }),
           datasets: [
@@ -1266,6 +1299,7 @@
         },
         options: {
           responsive: true, maintainAspectRatio: false,
+          layout: { padding: { left: 22 } },   // reserve the left strip the coloredYTitle plugin draws into
           interaction: { mode: 'index', intersect: false },
           plugins: {
             legend: { display: true, position: 'top', labels: { color: tc.text, usePointStyle: true, boxWidth: 8, padding: 12 } },
@@ -1283,8 +1317,10 @@
             // Left axis reads the blue marketing-revenue line (spend bars share its scale) —
             // its ticks + title are the SAME blue as that line (DESIGN_GUIDE.md §charts).
             ySpend: { position: 'left', min: 0, max: sharedMax,
-              title: { display: true, text: 'Marketing spend & revenue', color: C_REV_LINE },
-              ticks: { color: C_REV_LINE, callback: compactAud }, grid: { color: tc.grid } },
+              // Native title OFF — the coloredYTitle plugin draws it with per-word colours
+              // ("spend" green = bars, "revenue" blue = line). Scale numbers are gray.
+              title: { display: false, text: 'Marketing spend & revenue' },
+              ticks: { color: tc.muted, callback: compactAud }, grid: { color: tc.grid } },
             yCompany: { position: 'right', min: 0, max: companyMax,
               title: { display: true, text: 'Company revenue (context)', color: '#9aa4b2' },
               ticks: { color: '#9aa4b2', callback: compactAud }, grid: { drawOnChartArea: false } },
@@ -1293,7 +1329,10 @@
       };
       if (_monthChart) _monthChart.destroy();
       _monthChart = new Chart(el.getContext('2d'), cfg);
-      aiInsightForChart('spendRevIns', _monthChart, {
+      // Only ask for the AI read once the monthly series has actually loaded (this fn runs once
+      // on init BEFORE MROI.byMonth arrives — posting that empty snapshot makes the model, and
+      // its 24h cache, report "no data to analyze"). The MROI loader re-calls this with data.
+      if (months.length) aiInsightForChart('spendRevIns', _monthChart, {
         key: 'mkt-revenue-vs-spend-month',
         title: 'Marketing revenue vs marketing spend by month',
         context: 'Monthly AUD: green bars = marketing spend, blue line = marketing revenue, grey dashed = whole-company revenue (context), amber dashed = benchmark (last year’s marketing revenue ÷ 12).'
@@ -1388,7 +1427,10 @@
               return ctx.label + ': ' + ctx.parsed + ' (' + (tot ? Math.round(ctx.parsed / tot * 100) : 0) + '%)'; } } } },
         },
       });
-      aiInsightForChart('leadSrcIns', _leadSrcChart, {
+      // Only ask for the AI read once the by-source rows have loaded (this fn runs once on init
+      // BEFORE LBS_ROWS arrives — posting that empty doughnut makes the model, and its 24h cache,
+      // report "no data to analyze"). The enquiries loader re-calls this with data.
+      if (rows.length) aiInsightForChart('leadSrcIns', _leadSrcChart, {
         key: 'mkt-leads-by-source',
         title: 'Leads by source — share of enquiries',
         context: 'Doughnut: share of enquiries by where they came from (paid ads, organic search, bureau/partners) for the selected financial year.'

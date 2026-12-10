@@ -119,3 +119,29 @@
   Cloud Run redeploy to go live.
 
 - **AI insights under charts (2026-12-10).** All 5 Overview charts (ROAS-by-channel `roasChCanvas`, Revenue-vs-spend `spendRevCanvas`, EDM trend `edmTrendCanvas`, Website visits & AI `webAiCanvas`, Leads by source `leadSrcCanvas`) gained a one-line "AI insights:" takeaway via the shared `aiInsightForChart(...)` helper + POST `/api/marketing/graph-insight` (see shared/architecture.txt "Per-graph AI insights"). webAiCanvas call added at BOTH mode exit points (FY + monthly). app.js->v38. Needs a Cloud Run redeploy.
+
+- **"Revenue vs spend by month" + "Leads by source" AI insights read "no data" — FIXED (2026-12-10).**
+  Root cause: `drawCharts()` runs on init BEFORE the async loaders resolve, so `renderMonthChart`
+  (`currentMroiMonths()`=[], MROI not loaded) and `renderLeadSrcChart` (`LBS_ROWS`=[]) each fired
+  `aiInsightForChart(...)` with an EMPTY snapshot. The model correctly reported "no data to analyze",
+  which then stuck: client-side `_aiInsightText[key]` resolved to that line (later data-loaded
+  re-render paints it instantly, never re-POSTs), and server-side `graph_ai_insight_cache` cached it
+  for 24h (keyed only by `graph:<key>`, time-fresh, so a later real-data POST is ignored). The other
+  3 charts had the same latent race but happened to cache good lines. **Three-part fix:**
+  (1) `marketing.html` — the two `aiInsightForChart` calls are now guarded `if (months.length)` /
+  `if (rows.length)` so the FIRST post carries real data (the loaders re-call the fns with data).
+  (2) `server/graphInsights.js` — new `snapshotHasData()` + a step-1b guard in `getGraphInsight`: an
+  empty/all-zero snapshot never generates or caches; it serves the last good row or `pending`. Durable
+  defense for ALL charts/pages, not just these two. (3) Deleted the two poisoned cache rows
+  (`graph:mkt-revenue-vs-spend-month`, `graph:mkt-leads-by-source`) from `graph_ai_insight_cache`
+  (MAGTestProject `aivitcomiywiysrfwqxt`) so they regenerate from the next real-data view. No app.js
+  bump (local guards, not a helper change). Needs a Cloud Run redeploy to go live.
+
+- **"Revenue vs spend by month" left-axis colours (2026-12-10, marketing.html only).** The left
+  ySpend axis NUMBERS are now gray (`ticks.color: tc.muted`, was blue `C_REV_LINE`), and the axis
+  TITLE is per-word coloured: gray "Marketing" / "&", green "spend" (= the `#17a673` spend bars),
+  blue "revenue" (= the `C_REV_LINE` revenue line). Chart.js can't colour individual words in a scale
+  title, so the native `ySpend.title` is `display:false` and an inline plugin `coloredYTitle`
+  (`cfg.plugins:[...]` in `renderMonthChart`) draws the rotated title into a reserved left strip
+  (`options.layout.padding.left:22`), centred on `scales.ySpend` top/bottom. No app.js bump. Needs a
+  Cloud Run redeploy to go live.

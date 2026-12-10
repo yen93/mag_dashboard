@@ -55,7 +55,7 @@ per-page `.txt` the single source of truth for that page.
 | Leads & Bookings (`leads_bookings.html`) | `context/marketing/leads-bookings.txt` |
 | Spend & ROI (`spend_roi.html`) | `context/marketing/spend-roi.txt` |
 | Content & Social (`content_social.html`) | `context/marketing/content-social.txt` |
-| Email & Partners = "Outreach Campaign" (`email_partners.html`) | `context/marketing/email-partners.txt` |
+| Email & Partners = "Outreach Partners" (`email_partners.html`) | `context/marketing/email-partners.txt` |
 | Website & Search (`website_search.html`) | `context/marketing/website-search.txt` |
 | Monthly Log (`monthly_log.html`) | `context/marketing/monthly-log.txt` |
 | Nurture & Events (`nurture_events.html`) | `context/marketing/nurture-events.txt` |

@@ -1,4 +1,4 @@
-# MARKETING / Email & Partners = Outreach Campaign (email_partners.html)
+# MARKETING / Email & Partners = Outreach Partners (email_partners.html)
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
   **Email & Partners page (`email_partners.html` = Marketing sub-tab "Email & Partners", now LIVE as of
@@ -67,3 +67,18 @@
     Weekly data refreshes need no redeploy (the server only SELECTs the cache).
 
 - **AI insights under charts (2026-12-10).** Both partner charts (The Tailor `tailorCanvas`, Speaker Bureaus `bureauCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` inside `renderPartnerChart()` + POST `/api/marketing/graph-insight` (shared/architecture.txt). app.js->v38. Needs a Cloud Run redeploy.
+
+- **Chart layout + tab rename (2026-12-10).** The two "enquiries vs bookings" charts (Tailor, Speaker Bureaus;
+  one builder `renderPartnerChart`, so all three Partner-toggle states All/Tailor/Bureau are covered) now draw
+  Enquiries (green) and Bookings (blue) as SIDE-BY-SIDE bars per month (no `stack`, no `stacked` scales) instead
+  of stacked; ⓘ tooltips + AI-insight context reworded to match. The sub-tab/page label "Outreach Campaign" is now
+  **"Outreach Partners"** (app.js `renderMarketingSidebar` label, email_partners.html `<title>`, mag_systems.html
+  `email-partners-sync` label, ticketing.html area option); route key `email-partners` unchanged; the
+  "Outreach Campaigns" TABLE heading is unchanged. `app.js?v=39` on all 45 pages. NEEDS a manual Cloud Run redeploy.
+
+- **Enquiries-vs-bookings bars made flush within each month (2026-12-10).** The side-by-side green
+  (enquiries) / blue (bookings) bars had the Chart.js default within-group gap. `renderPartnerChart`'s
+  two datasets now set `barPercentage: 1.0` (bars touch — no gap between green and blue) +
+  `categoryPercentage: 0.8` (keeps the gap BETWEEN months). ONE function feeds both the Tailor and
+  Bureau charts, so this covers all three partner-toggle states (All / Tailor / Bureau). Frontend-only,
+  no app.js bump; needs a Cloud Run redeploy.

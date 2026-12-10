@@ -101,6 +101,18 @@ function buildSnapshot(spec) {
   return { key, snap, json, hash: sha(json) };
 }
 
+// Does the posted snapshot carry any real data to read? A chart rendered before its data has
+// loaded posts empty labels / all-empty (or all-zero / all-null) series — generating off that
+// yields a "no data to analyze" line that then poisons the 24h cache. Treat such a snapshot as
+// unusable so we serve the last good row (or pending) instead of caching a dead read.
+function snapshotHasData(snap) {
+  if (!snap || typeof snap !== 'object') return false;
+  if (!Array.isArray(snap.labels) || snap.labels.length === 0) return false;
+  const series = Array.isArray(snap.data) ? snap.data : [];
+  return series.some((s) => Array.isArray(s && s.values) &&
+    s.values.some((v) => typeof v === 'number' && isFinite(v) && v !== 0));
+}
+
 function parseInsight(obj) {
   if (!obj || typeof obj !== 'object') return null;
   const v = obj.insight;
@@ -210,6 +222,13 @@ export async function getGraphInsight(spec, opts = {}) {
   if (!force && row && row.fresh) {
     const p = cachedPayload(row);
     if (p) return p;
+  }
+
+  // 1b. Nothing to read yet (chart posted before its data loaded) → never generate or cache a
+  //     "no data" line off an empty snapshot; serve the last good row if we have one, else pending.
+  if (!snapshotHasData(built.snap)) {
+    return cachedPayload(row) ||
+      { insight: '', meta: { status: 'pending', note: 'Waiting for chart data.' } };
   }
 
   // 2. No AI provider configured → serve the last cached row if any.
