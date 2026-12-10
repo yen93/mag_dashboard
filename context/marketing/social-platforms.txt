@@ -419,3 +419,23 @@
   is known first); the three headline graphs (`fbPaceChart`/`fbViewsChart`/`fbInterChart`) + Audience profile +
   Top posts are unchanged. `root.innerHTML = mainCardsHtml + restKpisHtml + sp-grid`. Frontend-only, no app.js
   bump, no server/route change; needs a manual Cloud Run redeploy.
+  **FB "Views"/"Video views" monthly sync for the main-card sparklines (2026-12-10k).** `public.meta_fb_monthly`
+  gained two more nullable columns **`media_views`** (= page_media_view, the "Views" card = content views) and
+  **`video_views`** (= page_video_views, the "Video views" card) — migration
+  `add_media_video_views_to_meta_fb_monthly` (additive, applied; upsert-only, no reload). `server/metrics/
+  meta-fb-trend.js`: `monthMetrics()` now also daily-sums `page_media_view` + `page_video_views` per calendar
+  month (each isolated/`.catch(()=>null)`); `refreshRecentMonths` upserts them for the **current + previous
+  month on every read** (coalesce-guarded) = "capture moving forward"; `backfillViewsInteractions` →
+  **`backfillSummedMetrics`** also fills them opportunistically BUT its WHERE stays keyed on `views is null or
+  interactions is null` ONLY (those support period=day), so the candidate set shrinks to empty in steady state
+  and we never perpetually hammer Meta if page_media_view/page_video_views don't serve period=day. `/api/marketing/
+  meta-fb-trend` rows now carry `mediaViews` + `videoViews` (ascending). **History is NOT backfilled for these two
+  by design** — the 41 months that already have views/interactions won't get media/video; they build from now, so
+  the sparkline needs 2 captured months before it draws. Frontend (`renderFacebook`): `fbMediaMonthly`/
+  `fbVideoMonthly` series (FY-aware) → `fbViewsSpark`/`fbVideoSpark` sparklines on the Views/Video-views main
+  cards (drawn at ≥2 points); new helper **`fbCoverageNote(points, baseline, label)`** adds a muted
+  "No monthly … history yet — capturing from now on." / "Monthly … from <month> — earlier months weren't
+  captured." note under the card when the series is empty/partial (baseline = count of page_views_total months in
+  the period). **Server + frontend + migration (applied); needs a manual Cloud Run redeploy.** NOTE: whether
+  page_media_view supports period=day is unverified (no local token) — if the columns stay null after the first
+  post-deploy FB page views, switch those two to a days_28 monthly-snapshot fallback.

@@ -1382,6 +1382,21 @@
         '</div>';
       }
 
+      // A muted "monthly history missing/partial" note for a meta card whose monthly series
+      // (page_media_view / page_video_views) is still being captured. `points` = that metric's
+      // non-null monthly points for the selected period; `baseline` = how many months of FB
+      // monthly data we actually have (page_views_total). Empty string when coverage is full.
+      function fbCoverageNote(points, baseline, label) {
+        if (!points || !points.length) {
+          return '<div class="delta">No monthly ' + esc(label) + ' history yet — capturing from now on.</div>';
+        }
+        if (baseline && points.length < baseline) {
+          return '<div class="delta">Monthly ' + esc(label) + ' from ' + esc(monthLbl(points[0].month)) +
+            ' — earlier months weren\'t captured.</div>';
+        }
+        return '';
+      }
+
       // "Enquiries traced to social" KPI tile — live from /api/marketing/social-enquiries
       // (new CRM contacts whose UTM source is a social channel, per financial year).
       // platformKeys ⊆ ['linkedin','facebook','instagram']; the value respects the selected FY
@@ -2988,16 +3003,31 @@
           .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
         var hasInterMonthly = fbInterMonthly.length >= 1;
 
+        // "Views" (page_media_view = content views) + "Video views" (page_video_views) monthly
+        // series — newly captured moving forward, so they may be empty/partial for the period.
+        var fbMediaMonthly = fbTrend
+          .filter(function (r) { return r.mediaViews != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), mediaViews: r.mediaViews }; });
+        var fbVideoMonthly = fbTrend
+          .filter(function (r) { return r.videoViews != null && inSelectedFy(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), videoViews: r.videoViews }; });
+
+        // Coverage baseline = months we have ANY FB monthly data for in the period (page_views_total).
+        var fbMonthsBaseline = fbViewsMonthly.length;
+
         // Sparkline availability — only draw a trend line where ≥2 real monthly points exist.
         var folSparkOk = hasFolMonthly;
         var visitSparkOk = fbViewsMonthly.length >= 2;   // monthly page_views_total = "Visits"
         var interSparkOk = fbInterMonthly.length >= 2;
+        var mediaSparkOk = fbMediaMonthly.length >= 2;   // monthly page_media_view = "Views"
+        var videoSparkOk = fbVideoMonthly.length >= 2;   // monthly page_video_views = "Video views"
 
         // ── Main KPI cards — Meta-Business-Suite style (big figure + monthly trend spark) ──
-        // Order: Followers, Views, Visits, Interactions, Video views. A sparkline is attached
-        // only where we have a genuine monthly series (Followers, Visits, Interactions); Views
-        // (page_media_view) and Video views have no monthly history, so they show the 28-day
-        // figure without a fabricated trend.
+        // Order: Followers, Views, Visits, Interactions, Video views. Each big figure is the live
+        // 28-day Meta value; the sparkline is the monthly trend, drawn only where ≥2 real monthly
+        // points exist. Followers/Visits/Interactions have full history; Views (page_media_view)
+        // and Video views (page_video_views) are captured from now on, so they show a "missing"
+        // note until two months accumulate.
         var mainCardsHtml = '<div class="sp-meta-grid">' +
           metaKpiCard({
             title: 'Followers',
@@ -3009,10 +3039,11 @@
           }) +
           metaKpiCard({
             title: 'Views',
-            info: 'Total Facebook content / page views in the last 28 days (page_media_view, falling back to page_views_total).',
+            info: 'Total Facebook content / page views in the last 28 days (page_media_view, falling back to page_views_total). The trend shows monthly content views, captured from now on.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>'
+            deltaHtml: '<div class="delta">Last 28 days</div>' + fbCoverageNote(fbMediaMonthly, fbMonthsBaseline, 'views'),
+            sparkId: mediaSparkOk ? 'fbViewsSpark' : null
           }) +
           metaKpiCard({
             title: 'Visits',
@@ -3032,10 +3063,11 @@
           }) +
           metaKpiCard({
             title: 'Video views',
-            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API.',
+            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API. The trend shows monthly video views, captured from now on.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>'
+            deltaHtml: '<div class="delta">Last 28 days</div>' + fbCoverageNote(fbVideoMonthly, fbMonthsBaseline, 'video views'),
+            sparkId: videoSparkOk ? 'fbVideoSpark' : null
           }) +
         '</div>';
 
@@ -3161,6 +3193,12 @@
         if (interSparkOk) drawSparkline('fbInterSpark',
           fbInterMonthly.map(function (r) { return r.month; }),
           fbInterMonthly.map(function (r) { return r.interactions; }), fbColor);
+        if (mediaSparkOk) drawSparkline('fbViewsSpark',
+          fbMediaMonthly.map(function (r) { return r.month; }),
+          fbMediaMonthly.map(function (r) { return r.mediaViews; }), fbColor);
+        if (videoSparkOk) drawSparkline('fbVideoSpark',
+          fbVideoMonthly.map(function (r) { return r.month; }),
+          fbVideoMonthly.map(function (r) { return r.videoViews; }), fbColor);
 
         if (hasFolMonthly) {
           drawFollowersPaceMonthly('fbPaceChart', fbFollowersMonthly, 1, fbColor);
