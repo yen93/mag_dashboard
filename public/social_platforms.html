@@ -172,6 +172,20 @@
     .sp-meta-card .delta { font-size: 12px; font-weight: 600; color: var(--text-muted); line-height: 1.35; margin-top: 5px; }
     .sp-meta-card .delta.pos { color: var(--pos); }
     .sp-meta-card .delta.neg { color: var(--neg); }
+    .sp-meta-card .mc-subrows { margin-top: 9px; display: flex; flex-direction: column; gap: 3px; }
+    .sp-meta-card .mc-subrow {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 120px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .sp-meta-card .mc-subrow b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sp-meta-card .mc-subrow b.pos { color: var(--pos); }
+    .sp-meta-card .mc-subrow b.neg { color: var(--neg); }
     .sp-meta-card .mc-spark {
       width: 44%;
       max-width: 170px;
@@ -1382,17 +1396,15 @@
         '</div>';
       }
 
-      // A muted "monthly history missing/partial" note for a meta card whose monthly series
-      // (page_media_view / page_video_views) is still being captured. `points` = that metric's
-      // non-null monthly points for the selected period; `baseline` = how many months of FB
-      // monthly data we actually have (page_views_total). Empty string when coverage is full.
-      function fbCoverageNote(points, baseline, label) {
+      // A muted "trend still building" note for a meta card whose 28-day-window daily series is
+      // still being captured (meta_fb_metric_daily). `points` = that metric's captured snapshots
+      // for the selected period. Empty string once ≥2 snapshots exist (the sparkline draws).
+      function fbWindowNote(points, label) {
         if (!points || !points.length) {
-          return '<div class="delta">No monthly ' + esc(label) + ' history yet — capturing from now on.</div>';
+          return '<div class="delta">No ' + esc(label) + ' trend yet — capturing daily from now on.</div>';
         }
-        if (baseline && points.length < baseline) {
-          return '<div class="delta">Monthly ' + esc(label) + ' from ' + esc(monthLbl(points[0].month)) +
-            ' — earlier months weren\'t captured.</div>';
+        if (points.length < 2) {
+          return '<div class="delta">' + esc(label) + ' trend builds from ' + esc(snapFmt(points[0].date)) + '.</div>';
         }
         return '';
       }
@@ -3003,70 +3015,91 @@
           .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
         var hasInterMonthly = fbInterMonthly.length >= 1;
 
-        // "Views" (page_media_view = content views) + "Video views" (page_video_views) monthly
-        // series — newly captured moving forward, so they may be empty/partial for the period.
-        var fbMediaMonthly = fbTrend
-          .filter(function (r) { return r.mediaViews != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), mediaViews: r.mediaViews }; });
-        var fbVideoMonthly = fbTrend
-          .filter(function (r) { return r.videoViews != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), videoViews: r.videoViews }; });
+        // ── 28-day-window daily snapshots for the main-card sparklines (meta_fb_metric_daily) ──
+        // Uniform capture for every flow card: each point is that day's trailing-28-day value
+        // (period=days_28, the proven window), FY-filtered. Captured moving forward, so a card may
+        // have 0/1 points until snapshots accumulate — then its sparkline draws.
+        var fbWindow = (LIVE.fbWindow || []).filter(function (r) { return inSelectedFy(r.date); });
+        function fbWinSeries(key) {
+          return fbWindow
+            .filter(function (r) { return r[key] != null; })
+            .map(function (r) { return { date: r.date, v: r[key] }; });
+        }
+        var winMediaViews   = fbWinSeries('mediaViews');    // Views card
+        var winPageViews    = fbWinSeries('pageViews');     // Visits card
+        var winInteractions = fbWinSeries('interactions');  // Interactions card
+        var winVideoViews   = fbWinSeries('videoViews');    // Video views card
+        var fbWinLatest = fbWindow.length ? fbWindow[fbWindow.length - 1] : null;
 
-        // Coverage baseline = months we have ANY FB monthly data for in the period (page_views_total).
-        var fbMonthsBaseline = fbViewsMonthly.length;
-
-        // Sparkline availability — only draw a trend line where ≥2 real monthly points exist.
+        // Sparkline availability — draw only where ≥2 captured snapshots exist. The Followers line
+        // stays the reconstructed follower-level history (an absolute level, not a 28-day flow).
         var folSparkOk = hasFolMonthly;
-        var visitSparkOk = fbViewsMonthly.length >= 2;   // monthly page_views_total = "Visits"
-        var interSparkOk = fbInterMonthly.length >= 2;
-        var mediaSparkOk = fbMediaMonthly.length >= 2;   // monthly page_media_view = "Views"
-        var videoSparkOk = fbVideoMonthly.length >= 2;   // monthly page_video_views = "Video views"
+        var viewsSparkOk = winMediaViews.length >= 2;
+        var visitSparkOk = winPageViews.length >= 2;
+        var interSparkOk = winInteractions.length >= 2;
+        var videoSparkOk = winVideoViews.length >= 2;
 
-        // ── Main KPI cards — Meta-Business-Suite style (big figure + monthly trend spark) ──
+        // Followers card — Follows / Unfollows / Net follows (last 28 days) from the latest snapshot.
+        var fbFollowsSub = '';
+        if (fbWinLatest && (fbWinLatest.follows != null || fbWinLatest.unfollows != null)) {
+          var wf = fbWinLatest.follows, wu = fbWinLatest.unfollows;
+          var wnet = (wf != null && wu != null) ? (wf - wu) : null;
+          var netCls = wnet == null ? '' : (wnet > 0 ? 'pos' : (wnet < 0 ? 'neg' : ''));
+          var netStr = wnet == null ? '—'
+            : (wnet > 0 ? '+' : (wnet < 0 ? '−' : '')) + fmt(Math.abs(wnet), 'count');
+          fbFollowsSub =
+            '<div class="mc-subrows">' +
+              '<div class="mc-subrow"><span>Follows</span><b>' + (wf == null ? '—' : fmt(wf, 'count')) + '</b></div>' +
+              '<div class="mc-subrow"><span>Unfollows</span><b>' + (wu == null ? '—' : fmt(wu, 'count')) + '</b></div>' +
+              '<div class="mc-subrow"><span>Net follows</span><b class="' + netCls + '">' + netStr + '</b></div>' +
+            '</div>';
+        }
+
+        // ── Main KPI cards — Meta-Business-Suite style (big figure + 28-day-window trend spark) ──
         // Order: Followers, Views, Visits, Interactions, Video views. Each big figure is the live
-        // 28-day Meta value; the sparkline is the monthly trend, drawn only where ≥2 real monthly
-        // points exist. Followers/Visits/Interactions have full history; Views (page_media_view)
-        // and Video views (page_video_views) are captured from now on, so they show a "missing"
-        // note until two months accumulate.
+        // 28-day Meta value; the sparkline is the daily trailing-28-day trend, captured moving
+        // forward (uniform across all flow cards), drawn once ≥2 snapshots exist (a "building" note
+        // shows until then). Followers keeps its follower-level line + the Follows/Unfollows/Net
+        // breakdown from the latest snapshot.
         var mainCardsHtml = '<div class="sp-meta-grid">' +
           metaKpiCard({
             title: 'Followers',
-            info: 'Current Facebook Page followers for MyAdventure Group, with the reconstructed end-of-month follower trend.',
+            info: 'Current Facebook Page followers for MyAdventure Group, with the reconstructed end-of-month follower trend. Follows / Unfollows / Net follows are last-28-day totals (page_daily_follows_unique / page_daily_unfollows_unique), captured daily moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: st.followers == null ? PENDING_CHIP : fmt(st.followers, 'count'),
-            deltaHtml: deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers),
+            deltaHtml: deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers) + fbFollowsSub,
             sparkId: folSparkOk ? 'fbFollowersSpark' : null
           }) +
           metaKpiCard({
             title: 'Views',
-            info: 'Total Facebook content / page views in the last 28 days (page_media_view, falling back to page_views_total). The trend shows monthly content views, captured from now on.',
+            info: 'Total Facebook content views in the last 28 days (page_media_view, falling back to page_views_total). The trend is each day\'s trailing-28-day content views, captured moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>' + fbCoverageNote(fbMediaMonthly, fbMonthsBaseline, 'views'),
-            sparkId: mediaSparkOk ? 'fbViewsSpark' : null
+            deltaHtml: '<div class="delta">Last 28 days</div>' + fbWindowNote(winMediaViews, 'views'),
+            sparkId: viewsSparkOk ? 'fbViewsSpark' : null
           }) +
           metaKpiCard({
             title: 'Visits',
-            info: 'Total Facebook Page visits (page_views_total) over the last 28 days, with the monthly page-visits trend.',
+            info: 'Total Facebook Page visits (page_views_total) over the last 28 days. The trend is each day\'s trailing-28-day visits, captured moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbVisitsVal != null ? fmt(fbVisitsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days · page visits</div>',
+            deltaHtml: '<div class="delta">Last 28 days · page visits</div>' + fbWindowNote(winPageViews, 'visits'),
             sparkId: visitSparkOk ? 'fbVisitsSpark' : null
           }) +
           metaKpiCard({
             title: 'Interactions',
-            info: 'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days, with the monthly interactions trend.',
+            info: 'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days. The trend is each day\'s trailing-28-day interactions, captured moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbInteractionsVal != null ? fmt(fbInteractionsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days · post interactions</div>',
+            deltaHtml: '<div class="delta">Last 28 days · post interactions</div>' + fbWindowNote(winInteractions, 'interactions'),
             sparkId: interSparkOk ? 'fbInterSpark' : null
           }) +
           metaKpiCard({
             title: 'Video views',
-            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API. The trend shows monthly video views, captured from now on.',
+            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API. The trend is each day\'s trailing-28-day video views, captured moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>' + fbCoverageNote(fbVideoMonthly, fbMonthsBaseline, 'video views'),
+            deltaHtml: '<div class="delta">Last 28 days</div>' + fbWindowNote(winVideoViews, 'video views'),
             sparkId: videoSparkOk ? 'fbVideoSpark' : null
           }) +
         '</div>';
@@ -3183,22 +3216,23 @@
 
         wireFbAudImportButtons(root);
 
-        // Main-card sparklines — the monthly trend behind each headline figure.
+        // Main-card sparklines — Followers = the reconstructed follower-level monthly line; the four
+        // flow cards = their 28-day-window daily snapshot trend (meta_fb_metric_daily).
         if (folSparkOk) drawSparkline('fbFollowersSpark',
           fbFollowersMonthly.map(function (r) { return r.month; }),
           fbFollowersMonthly.map(function (r) { return r.followers; }), fbColor);
+        if (viewsSparkOk) drawSparkline('fbViewsSpark',
+          winMediaViews.map(function (r) { return r.date; }),
+          winMediaViews.map(function (r) { return r.v; }), fbColor);
         if (visitSparkOk) drawSparkline('fbVisitsSpark',
-          fbViewsMonthly.map(function (r) { return r.month; }),
-          fbViewsMonthly.map(function (r) { return r.views; }), fbColor);
+          winPageViews.map(function (r) { return r.date; }),
+          winPageViews.map(function (r) { return r.v; }), fbColor);
         if (interSparkOk) drawSparkline('fbInterSpark',
-          fbInterMonthly.map(function (r) { return r.month; }),
-          fbInterMonthly.map(function (r) { return r.interactions; }), fbColor);
-        if (mediaSparkOk) drawSparkline('fbViewsSpark',
-          fbMediaMonthly.map(function (r) { return r.month; }),
-          fbMediaMonthly.map(function (r) { return r.mediaViews; }), fbColor);
+          winInteractions.map(function (r) { return r.date; }),
+          winInteractions.map(function (r) { return r.v; }), fbColor);
         if (videoSparkOk) drawSparkline('fbVideoSpark',
-          fbVideoMonthly.map(function (r) { return r.month; }),
-          fbVideoMonthly.map(function (r) { return r.videoViews; }), fbColor);
+          winVideoViews.map(function (r) { return r.date; }),
+          winVideoViews.map(function (r) { return r.v; }), fbColor);
 
         if (hasFolMonthly) {
           drawFollowersPaceMonthly('fbPaceChart', fbFollowersMonthly, 1, fbColor);
@@ -3817,6 +3851,7 @@
         safeFetch('/api/marketing/meta-fb', function (res) { LIVE.metaFb = res; });
         safeFetch('/api/marketing/meta-ig-trend', function (res) { LIVE.igTrend = (res && res.data) || []; });
         safeFetch('/api/marketing/meta-fb-trend', function (res) { LIVE.fbTrend = (res && res.data) || []; });
+        safeFetch('/api/marketing/meta-fb-window', function (res) { LIVE.fbWindow = (res && res.data) || []; });
         safeFetch('/api/marketing/meta-fb-followers', function (res) { LIVE.fbFollowers = res; });
         safeFetch('/api/marketing/meta-ig-demographics', function (res) { LIVE.igDemo = res; });
         safeFetch('/api/marketing/meta-ig-by-type', function (res) { LIVE.igByType = (res && res.data) || []; });

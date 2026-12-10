@@ -439,3 +439,33 @@
   the period). **Server + frontend + migration (applied); needs a manual Cloud Run redeploy.** NOTE: whether
   page_media_view supports period=day is unverified (no local token) — if the columns stay null after the first
   post-deploy FB page views, switch those two to a days_28 monthly-snapshot fallback.
+  **SUPERSEDED by the 28-day-window snapshot sync (2026-12-10l)** — the two monthly columns above were DROPPED
+  and `meta-fb-trend.js` reverted; see the next entry.
+
+- **Facebook main-card UNIFORM 28-day-window snapshot sync + Follows/Unfollows/Net on the Followers card
+  (2026-12-10l).** Replaced the (unverified) period=day monthly daily-sum for Views/Video views with a UNIFORM
+  28-day-window snapshot system for ALL the flow main cards, using the already-proven `period=days_28` window
+  (same one `meta-fb-insights.js` uses live). New table **`public.meta_fb_metric_daily`** (`snapshot_date` date
+  PK; bigint `follows`/`unfollows`/`media_views`/`page_views`/`interactions`/`video_views`; `captured_at`; RLS on,
+  no policies — pooled owner conn) — migration `create_meta_fb_metric_daily_window_snapshots` (applied; it ALSO
+  dropped the now-superseded empty `meta_fb_monthly.media_views`/`video_views` columns). New module
+  **`server/metrics/meta-fb-window.js`** → route **`GET /api/marketing/meta-fb-window`** (index.js) → `LIVE.fbWindow`:
+  on each read it self-refreshes TODAY's snapshot — one `period=days_28` call per metric (`page_daily_follows_unique`,
+  `page_daily_unfollows_unique`, `page_media_view`, `page_views_total`, `page_post_engagements`,
+  `page_video_views`), each isolated, upserted on `snapshot_date` with coalesce (upsert-only) — and returns the
+  ascending daily series (≤180). So every flow card captures its trailing-28-day value DAILY moving forward
+  (one point/day; the metric barely moves day-to-day, so the sparkline is a smooth rolling-window trend).
+  **`meta-fb-trend.js` was REVERTED** to its pre-2026-12-10k state (monthly follows/unfollows/views/interactions
+  only) — it still feeds the big monthly graphs (`fbViewsChart`/`fbInterChart`/net-growth). Frontend
+  (`renderFacebook`): the 4 flow main-card sparklines now read `LIVE.fbWindow` (FY-filtered via `fbWinSeries(key)`)
+  — Views←`mediaViews`, Visits←`pageViews`, Interactions←`interactions`, Video views←`videoViews` (ids
+  `fbViewsSpark`/`fbVisitsSpark`/`fbInterSpark`/`fbVideoSpark`, drawn at ≥2 snapshots). **Followers card** keeps
+  its reconstructed follower-level line (`fbFollowersSpark` ← `fbReconstructedMonths`) and now ALSO shows
+  **Follows / Unfollows / Net follows** (last-28-day totals from the latest `fbWindow` snapshot) as `.mc-subrows`
+  under the delta (new CSS; net is follows−unfollows, pos/neg coloured). Helper `fbCoverageNote` →
+  **`fbWindowNote(points,label)`** ("No … trend yet — capturing daily from now on." / "… trend builds from
+  <date>."). **The 4 flow sparklines start EMPTY** (table is new) and build from the first post-deploy page view;
+  the big monthly graphs below still show full history. **Why self-refresh not cron:** matches the other meta-fb-*
+  modules; a point is only captured on days the FB tab is viewed — if guaranteed daily capture is wanted, extend
+  the existing `meta-followers-sync` edge fn (cron jobid 57, same token) to also write `meta_fb_metric_daily`.
+  Server + frontend + migration (applied); **no app.js bump; needs a manual Cloud Run redeploy** (new route + page).

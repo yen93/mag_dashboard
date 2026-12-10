@@ -35,6 +35,7 @@ import { getMarketingPlatforms } from './metrics/marketing-platforms.js';
 import { getMetaFbInsights } from './metrics/meta-fb-insights.js';
 import { getMetaIgTrend } from './metrics/meta-ig-trend.js';
 import { getMetaFbTrend } from './metrics/meta-fb-trend.js';
+import { getMetaFbWindow } from './metrics/meta-fb-window.js';
 import { getMetaFbFollowers } from './metrics/meta-fb-followers.js';
 import { getMetaIgDemographics } from './metrics/meta-ig-demographics.js';
 import { getMetaIgByType } from './metrics/meta-ig-by-type.js';
@@ -778,6 +779,19 @@ marketing.get('/meta-fb-trend', async (_req, res) => {
   } catch (err) {
     console.error('[marketing:meta-fb-trend]', err);
     res.status(502).json({ error: 'Failed to load Facebook follower trend.', detail: err.message });
+  }
+});
+// Facebook main-card 28-day-window metric snapshots — a daily time series of each headline FB
+// metric's trailing-28-day value (period=days_28, the proven window), self-refreshed on read, so
+// the Meta-style main cards (Followers follows/unfollows/net, Views, Visits, Interactions, Video
+// views) grow trend sparklines moving forward. See server/metrics/meta-fb-window.js.
+marketing.get('/meta-fb-window', async (_req, res) => {
+  try {
+    const payload = await cached('marketing:meta-fb-window', getMetaFbWindow, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[marketing:meta-fb-window]', err);
+    res.status(502).json({ error: 'Failed to load Facebook 28-day metric window.', detail: err.message });
   }
 });
 // Facebook end-of-month ABSOLUTE follower reconstruction — anchors on the live current follower
