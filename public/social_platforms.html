@@ -2697,11 +2697,11 @@
         var hasImpMonthly = monthlyEng.some(function (r) { return r.impressions != null; }) && monthlyEng.length >= 1;
         var hasEngMonthly = monthlyEng.some(function (r) { return r.engagements != null; }) && monthlyEng.length >= 1;
 
-        // graph_1 — Follower growth (account-colour followers line + green dashed per-month 1% target).
+        // graph_1 — Follower growth (account-colour followers line + green dashed per-month 2% target).
         var paceCard =
           '<div class="sp-card wide">' +
             '<div class="sp-card-head">' +
-              '<h3>Follower growth ' + infoTip('End-of-month followers on MAG LinkedIn against a 1%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 1%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
+              '<h3>Follower growth ' + infoTip('End-of-month followers on MAG LinkedIn against a 2%-a-month growth target. The green dashed line is each month\'s target: the previous month\'s actual followers plus 2%. Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
               (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasFolMonthly
@@ -2709,11 +2709,11 @@
               : pendingBox('Monthly follower history building', 'Once at least two months of follower snapshots are recorded for MAG LinkedIn, this pace comparison draws automatically.')) +
           '</div>';
 
-        // graph_2 — Impressions per month (line + green dashed 1,500 benchmark).
+        // graph_2 — Impressions per month (line + green dashed 800 benchmark).
         var impMonthlyCard =
           '<div class="sp-card">' +
             '<div class="sp-card-head">' +
-              '<h3>Impressions per month ' + infoTip('The number of times MAG LinkedIn posts were shown, each month, against a 1,500-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
+              '<h3>Impressions per month ' + infoTip('The number of times MAG LinkedIn posts were shown, each month, against an 800-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
               (hasImpMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasImpMonthly
@@ -2721,11 +2721,11 @@
               : pendingBox('Monthly impressions pending', 'Import LinkedIn Analytics (.xls / .xlsx) to chart post impressions by month.')) +
           '</div>';
 
-        // graph_3 — Engagement per month (bar + green dashed 30 benchmark).
+        // graph_3 — Engagement per month (bar + green dashed 25 benchmark).
         var engMonthlyCard =
           '<div class="sp-card">' +
             '<div class="sp-card-head">' +
-              '<h3>Engagement per month ' + infoTip('Reactions, comments and reposts across MAG LinkedIn posts, each month, against a 30-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
+              '<h3>Engagement per month ' + infoTip('Reactions, comments and reposts across MAG LinkedIn posts, each month, against a 25-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xls / .xlsx)' : 'LinkedIn Page Analytics (pending import)') + '</h3>' +
               (hasEngMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasEngMonthly
@@ -2758,30 +2758,30 @@
         // (these three graphs previously used MAG green, which blended into the green benchmark line).
         var magColor = ACC_COLORS.james_linkedin;
         if (hasFolMonthly) {
-          drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 1, magColor);
+          drawFollowersPaceMonthly('mlPaceChart', magFollowersMonthly, 2, magColor);
           aiInsightForChart('mlPaceChartIns', _charts['mlPaceChart'], {
             key: 'sp-mag-linkedin-follower-growth',
-            title: 'MAG LinkedIn — follower growth vs 1%/mo target',
-            context: 'End-of-month followers (line) against each month\'s 1%-growth target (dashed). Whether the page is keeping pace.',
-            benchmarks: { monthly_growth_pct: 1 }
+            title: 'MAG LinkedIn — follower growth vs 2%/mo target',
+            context: 'End-of-month followers (line) against each month\'s 2%-growth target (dashed). Whether the page is keeping pace.',
+            benchmarks: { monthly_growth_pct: 2 }
           });
         }
         if (hasImpMonthly) {
-          drawMonthlyMetricLine('mlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark', label: 'Impressions', color: magColor });
+          drawMonthlyMetricLine('mlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 800, benchLabel: 'Benchmark', label: 'Impressions', color: magColor });
           aiInsightForChart('mlImpMonthlyChartIns', _charts['mlImpMonthlyChart'], {
             key: 'sp-mag-linkedin-impressions',
             title: 'MAG LinkedIn — impressions per month',
-            context: 'Monthly post impressions (times posts were shown) against a 1,500-a-month benchmark (the dashed line).',
-            benchmarks: { impressions_per_month: 1500 }
+            context: 'Monthly post impressions (times posts were shown) against an 800-a-month benchmark (the dashed line).',
+            benchmarks: { impressions_per_month: 800 }
           });
         }
         if (hasEngMonthly) {
-          drawMonthlyMetricBar('mlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark', label: 'Engagements', color: magColor, valueLabels: true });
+          drawMonthlyMetricBar('mlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 25, benchLabel: 'Benchmark', label: 'Engagements', color: magColor, valueLabels: true });
           aiInsightForChart('mlEngMonthlyChartIns', _charts['mlEngMonthlyChart'], {
             key: 'sp-mag-linkedin-engagement',
             title: 'MAG LinkedIn — engagement per month',
-            context: 'Monthly engagements (reactions, comments, reposts) against a 30-a-month benchmark (the dashed line).',
-            benchmarks: { engagements_per_month: 30 }
+            context: 'Monthly engagements (reactions, comments, reposts) against a 25-a-month benchmark (the dashed line).',
+            benchmarks: { engagements_per_month: 25 }
           });
         }
         mountTopPostsTable('mlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Type / Published', seenLabel: 'Impressions' });

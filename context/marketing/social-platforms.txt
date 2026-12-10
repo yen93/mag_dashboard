@@ -353,3 +353,13 @@
   now = `ACC_COLORS.james_linkedin` (purple `#7c5cff`), mirroring JC's graphs: purple line/bars + green
   benchmark. Benchmarks are unaffected (always `BENCH_COLOR`, independent of the `color` param).
   Frontend-only, no app.js bump; needs a Cloud Run redeploy.
+
+- **MAG LinkedIn benchmark lines re-set (2026-12-10).** MAG's three headline graphs now carry their own
+  benchmark targets (distinct from JC's): **Follower growth = 2%/mo** (`drawFollowersPaceMonthly` arg `1`→`2`;
+  the dashed target line + its `target (2%)` label update automatically), **Impressions per month = 800**
+  (`drawMonthlyMetricLine` benchmark `1500`→`800`), **Engagement per month = 25** (`drawMonthlyMetricBar`
+  benchmark `30`→`25`). The matching card ⓘ tooltips, the `// graph_*` comments, and each graph's
+  `aiInsightForChart` title/context/`benchmarks` object were updated in step so the wording never disagrees
+  with the drawn line. NOTE: the per-account score-card meters (`ACCT_SCORE_META.mag_linkedin`
+  benchGrowth:1/benchEng:3) are a SEPARATE feature and were left untouched (out of scope). Frontend-only, no
+  app.js bump; needs a Cloud Run redeploy.
