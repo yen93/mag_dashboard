@@ -123,6 +123,45 @@
     .sp-kpi .delta.pos { color: var(--pos); }
     .sp-kpi .delta.neg { color: var(--neg); }
 
+    /* "Δ Compare" button in the controls bar + the figures table inside its modal. */
+    .sp-cmp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--sp-accent);
+      background: color-mix(in srgb, var(--sp-accent) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--sp-accent) 35%, var(--border));
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .12s ease;
+    }
+    .sp-cmp-btn:hover { background: color-mix(in srgb, var(--sp-accent) 18%, transparent); }
+    .sp-cmp-btn:disabled { opacity: .45; cursor: default; color: var(--text-muted); background: transparent; }
+    .sp-cmp-btn[hidden] { display: none; }
+    .sp-cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .sp-cmp-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--text-muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sp-cmp-table td {
+      padding: 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      color: var(--text);
+    }
+    .sp-cmp-table td:first-child { font-weight: 600; }
+    .sp-cmp-table th.num, .sp-cmp-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sp-cmp-table td.num .delta { display: inline-flex; }
+
     /* Cards grid */
     .sp-grid {
       display: grid;
@@ -678,6 +717,7 @@
             <button type="button" data-cmp="prev">vs previous period</button>
           </div>
           <span class="muted" id="cmpRange" style="font-size:12.5px"></span>
+          <button type="button" class="sp-cmp-btn" id="spCmpBtn" title="See the figures behind each change" hidden>Δ Compare</button>
           <div class="spacer" style="flex:1"></div>
         </div>
         <div class="mkt-controls" id="platformControls" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
@@ -756,6 +796,18 @@
         <button type="submit" class="sp-import-btn" id="fbAudImportSubmitBtn" disabled>Import data</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Δ Compare modal — the figures behind each JC's LinkedIn delta chip. -->
+  <dialog class="sp-dialog" id="spCmpDialog" aria-labelledby="spCmpTitle">
+    <div class="sp-dialog-head">
+      <h2 id="spCmpTitle">Comparison figures</h2>
+      <button type="button" class="sp-dialog-close" id="spCmpCloseBtn" aria-label="Close">×</button>
+    </div>
+    <div class="sp-dialog-body">
+      <div class="muted" id="spCmpSub" style="font-size:12.5px"></div>
+      <div id="spCmpBody"></div>
+    </div>
   </dialog>
 
   <script src="vendor/chart.umd.min.js"></script>
@@ -1197,6 +1249,41 @@
           (diff > 0 ? '▲ ' : '▼ ') + pct + ' ' + esc(cmpLabel()) + '</div>';
       }
 
+      // ── "Δ Compare" modal (JC's LinkedIn) ───────────────────────────────────
+      // The current tab's comparable metrics, as { label, cur, prev } rows, set by
+      // renderJamesLinkedin() and read by the modal — one source for the card chips
+      // and the figures table, so they can never disagree. _spCmpSub is the window
+      // caption shown under the modal title.
+      var _spCmpRows = [];
+      var _spCmpSub = '';
+
+      function openSpCompareModal() {
+        var dlg = document.getElementById('spCmpDialog');
+        if (!dlg) return;
+        var body = document.getElementById('spCmpBody');
+        var sub = document.getElementById('spCmpSub');
+        if (sub) sub.textContent = _spCmpSub || '';
+        var rows = (_spCmpRows || []).filter(function (r) { return r.cur != null; });
+        if (!rows.length) {
+          body.innerHTML = '<div class="muted" style="padding:14px 2px;font-size:13px">Nothing to compare for this selection yet.</div>';
+        } else {
+          var trs = rows.map(function (r) {
+            var chip = (r.prev != null) ? deltaHtmlFromPair(r.cur, r.prev) : '<span class="muted">—</span>';
+            return '<tr>' +
+              '<td>' + esc(r.label) + '</td>' +
+              '<td class="num">' + esc(fmt(r.cur, 'count')) + '</td>' +
+              '<td class="num">' + (r.prev != null ? esc(fmt(r.prev, 'count')) : '—') + '</td>' +
+              '<td class="num">' + chip + '</td>' +
+            '</tr>';
+          }).join('');
+          body.innerHTML = '<table class="sp-cmp-table">' +
+            '<thead><tr><th>Metric</th><th class="num">This period</th><th class="num">Comparison</th><th class="num">Change</th></tr></thead>' +
+            '<tbody>' + trs + '</tbody></table>';
+        }
+        if (typeof dlg.showModal === 'function') { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
+        else dlg.setAttribute('open', '');
+      }
+
       // ── Shared UI builders ──────────────────────────────────────────────────
       function kpiTile(label, valHtml, subHtml, info, src) {
         return '<div class="sp-kpi">' +
@@ -1557,7 +1644,7 @@
                 order: 1
               },
               {
-                label: benchGrowthPct + '% a month pace',
+                label: 'target (' + benchGrowthPct + '%)',
                 data: pace,
                 borderColor: BENCH_COLOR,
                 borderWidth: 2,
@@ -1650,12 +1737,40 @@
           order: 1
         }];
         if (opts.benchmark != null) datasets.push(benchmarkDataset(opts.benchLabel || 'Benchmark', opts.benchmark, rows.length));
+        // opts.valueLabels → print each bar's value just above it (bar dataset only).
+        var plugins = [];
+        if (opts.valueLabels) {
+          plugins.push({
+            id: 'barValueLabels',
+            afterDatasetsDraw: function (chart) {
+              var ctx = chart.ctx;
+              chart.data.datasets.forEach(function (ds, di) {
+                if (ds.type && ds.type !== 'bar') return; // skip the benchmark line
+                var meta = chart.getDatasetMeta(di);
+                if (meta.hidden) return;
+                meta.data.forEach(function (elBar, i) {
+                  var v = ds.data[i];
+                  if (v == null) return;
+                  ctx.save();
+                  ctx.fillStyle = tc.text || tc.muted;
+                  ctx.font = '700 11px system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'bottom';
+                  ctx.fillText(fmt(v, 'count'), elBar.x, elBar.y - 4);
+                  ctx.restore();
+                });
+              });
+            }
+          });
+        }
         _charts[canvasId] = new Chart(el.getContext('2d'), {
           type: 'bar',
           data: { labels: labels, datasets: datasets },
+          plugins: plugins,
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: opts.valueLabels ? { padding: { top: 22 } } : {},
             interaction: { mode: 'index', intersect: false },
             scales: {
               x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
@@ -1687,44 +1802,6 @@
           byMonth[s.d.slice(0, 7)] = s.followers; // snaps sorted asc → month's latest wins
         });
         return Object.keys(byMonth).sort().map(function (ym) { return { month: ym, followers: byMonth[ym] }; });
-      }
-
-      // A monthly end-of-month followers LINE (graph_month labels) — the updated
-      // "Followers over time" card. rows = [{ month:'YYYY-MM', followers:int }]
-      function drawMonthlyFollowersLine(canvasId, rows, color) {
-        var el = document.getElementById(canvasId);
-        if (!el || !rows || rows.length < 2) return;
-        var tc = themeColors();
-        var c = color || PAL[1];
-        _charts[canvasId] = new Chart(el.getContext('2d'), {
-          type: 'line',
-          data: {
-            labels: rows.map(function (r) { return monthRangeLbl(r.month); }),
-            datasets: [{
-              label: 'Followers',
-              data: rows.map(function (r) { return r.followers; }),
-              borderColor: c,
-              backgroundColor: 'color-mix(in srgb, ' + c + ' 14%, transparent)',
-              borderWidth: 2.5,
-              tension: 0.3,
-              pointRadius: 3.5,
-              pointHoverRadius: 5,
-              fill: false
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-              x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
-              y: { beginAtZero: false, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return fmt(v, 'count'); } } }
-            },
-            plugins: {
-              legend: { display: false },
-              tooltip: { callbacks: { label: function (c2) { return fmt(c2.parsed.y, 'count') + ' followers'; } } }
-            }
-          }
-        });
       }
 
       // Reusable sortable Top Posts table (DESIGN_GUIDE §7)
@@ -2267,9 +2344,23 @@
         var nl = LIVE.content && LIVE.content.li_newsletter_subscribers_james;
         var nlVal = (nl && nl.value != null) ? nl.value : null;
 
-        var folDeltaHtml = (hasLi && li.netNew != null)
-          ? '<div class="delta ' + (li.netNew >= 0 ? 'pos' : 'neg') + '">' + (li.netNew >= 0 ? '▲ +' : '▼ ') + fmt(li.netNew, 'count') + (li.netNewRate != null ? ' (' + li.netNewRate.toFixed(1) + '%)' : '') + ' in period</div>'
-          : deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
+        // All compare-driven delta chips read the snapshot pair (latest vs the chosen
+        // comparison basis), so every card honours the Compare toggle uniformly — and
+        // the same pair feeds the Δ Compare modal rows below.
+        var folDeltaHtml = deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
+
+        // Δ Compare modal rows — the comparable (snapshot-backed) metrics, taken from the
+        // same latest-vs-base pair the chips above use. _spCmpSub mirrors the cmpRange caption.
+        _spCmpRows = [
+          { label: 'Followers', cur: pair.latest && pair.latest.followers != null ? pair.latest.followers : null, prev: pair.base && pair.base.followers != null ? pair.base.followers : null },
+          { label: 'Engagements', cur: pair.latest && pair.latest.engagement != null ? pair.latest.engagement : null, prev: pair.base && pair.base.engagement != null ? pair.base.engagement : null },
+          { label: 'Posts delivered', cur: pair.latest && pair.latest.posts != null ? pair.latest.posts : null, prev: pair.base && pair.base.posts != null ? pair.base.posts : null }
+        ];
+        _spCmpSub = !pair.latest
+          ? 'No follower snapshots recorded yet for JC\'s LinkedIn.'
+          : (pair.base
+              ? 'Showing ' + snapFmt(pair.latest.d) + ' · vs ' + snapFmt(pair.base.d)
+              : 'Latest snapshot ' + snapFmt(pair.latest.d) + ' · no ' + (CURRENT_CMP === 'prev' ? 'earlier' : 'year-ago') + ' snapshot yet');
 
         // First-row KPI cards follow card_order: followers, impressions, members reached,
         // engagements, engagement rate, newsletter subscription, posts, enquiries traced to LinkedIn.
@@ -2285,7 +2376,7 @@
             'Impressions',
             (hasLi && li.impressions != null) ? fmt(li.impressions, 'count') : PENDING_CHIP,
             (hasLi && li.raw && li.raw.dateRangeLabel) ? '<div class="delta">' + esc(li.raw.dateRangeLabel) + '</div>' : '<div class="delta">' + (hasLi ? 'Post impressions in period' : 'Import LinkedIn Analytics') + '</div>',
-            'Total post impressions on James\'s LinkedIn across the selected period.',
+            'The number of times your posts were shown on LinkedIn.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)'
           ) +
           kpiTile(
@@ -2298,8 +2389,8 @@
           kpiTile(
             'Engagements',
             st.engagements == null ? PENDING_CHIP : fmt(st.engagements, 'count'),
-            hasLi && li.impressions != null ? '<div class="delta">Across ' + fmt(li.impressions, 'count') + ' impressions</div>' : deltaHtmlFromPair(pair.latest && pair.latest.engagement, pair.base && pair.base.engagement),
-            'Total reactions, comments and reposts across James\'s LinkedIn posts.',
+            deltaHtmlFromPair(pair.latest && pair.latest.engagement, pair.base && pair.base.engagement),
+            'The total number of engagements on your posts, including reactions, comments, reposts with their thoughts, Premium custom button interactions, and visits to links in all posts.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
           ) +
           kpiTile(
@@ -2319,7 +2410,7 @@
           kpiTile(
             'Posts delivered',
             st.posts == null ? PENDING_CHIP : fmt(st.posts, 'count'),
-            hasLi && li.topPosts.length ? '<div class="delta">' + fmt(li.topPosts.length, 'count') + ' top posts in period</div>' : deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
+            deltaHtmlFromPair(pair.latest && pair.latest.posts, pair.base && pair.base.posts),
             'Posts captured on James\'s LinkedIn profile in the selected period.',
             hasLi ? 'Imported LinkedIn Analytics (.xlsx)' : 'Weekly LinkedIn profile snapshot'
           ) +
@@ -2349,23 +2440,11 @@
               : pendingBox('Monthly follower history building', 'Once at least two months of follower snapshots are recorded for JC\'s LinkedIn, this pace comparison draws automatically.')) +
           '</div>';
 
-        // item 7 — "Followers over time" relabeled to the graph_month monthly convention.
-        var folOverTimeCard =
-          '<div class="sp-card">' +
-            '<div class="sp-card-head">' +
-              '<h3>Followers over time — JC\'s LinkedIn ' + infoTip('End-of-month follower trajectory from the weekly follower snapshots, labelled by month (e.g. "Nov 1-30"). Respects the Financial year toggle.', 'Weekly LinkedIn follower snapshots (end-of-month)') + '</h3>' +
-              (hasFolMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Live · monthly</span>' : PENDING_CHIP) +
-            '</div>' +
-            (hasFolMonthly
-              ? '<div class="sp-chart-box h-md"><canvas id="jlFollowersChart"></canvas></div>'
-              : pendingBox('Monthly snapshot history building', 'Once at least two monthly follower snapshots are recorded for JC\'s LinkedIn, this trend line draws automatically.')) +
-          '</div>';
-
         // graph_2 — Impressions per month (line + green dashed 1,500 benchmark).
         var impMonthlyCard =
           '<div class="sp-card">' +
             '<div class="sp-card-head">' +
-              '<h3>Impressions per month ' + infoTip('Post impressions on JC\'s LinkedIn each month, against a 1,500-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
+              '<h3>Impressions per month ' + infoTip('The number of times your posts were shown on LinkedIn, each month, against a 1,500-impressions-a-month benchmark (green dashed line).', hasImpMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
               (hasImpMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasImpMonthly
@@ -2377,7 +2456,7 @@
         var engMonthlyCard =
           '<div class="sp-card">' +
             '<div class="sp-card-head">' +
-              '<h3>Engagement per month ' + infoTip('Total engagements (reactions, comments, reposts) on JC\'s LinkedIn each month, against a 30-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
+              '<h3>Engagement per month ' + infoTip('The total number of engagements on your posts, including reactions, comments, reposts with their thoughts, Premium custom button interactions, and visits to links in all posts — each month, against a 30-engagements-a-month benchmark (green dashed line).', hasEngMonthly ? 'Imported LinkedIn Analytics (.xlsx)' : 'LinkedIn Creator Analytics (pending import)') + '</h3>' +
               (hasEngMonthly ? '<span class="sp-live-pill"><span class="dot"></span>Imported · monthly</span>' : PENDING_CHIP) +
             '</div>' +
             (hasEngMonthly
@@ -2399,7 +2478,6 @@
           kpisHtml +
           '<div class="sp-grid">' +
             paceCard +
-            folOverTimeCard +
             impMonthlyCard +
             engMonthlyCard +
             // Audience — who follows us is moved ABOVE Top posts.
@@ -2411,16 +2489,19 @@
         var jcColor = ACC_COLORS.james_linkedin;
         if (hasFolMonthly) {
           drawFollowersPaceMonthly('jlPaceChart', jcFollowersMonthly, 1, jcColor);
-          drawMonthlyFollowersLine('jlFollowersChart', jcFollowersMonthly, jcColor);
         }
         if (hasImpMonthly) {
-          drawMonthlyMetricLine('jlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark · 1,500', label: 'Impressions', color: jcColor });
+          drawMonthlyMetricLine('jlImpMonthlyChart', monthlyEng, 'impressions', { benchmark: 1500, benchLabel: 'Benchmark', label: 'Impressions', color: jcColor });
         }
         if (hasEngMonthly) {
-          drawMonthlyMetricBar('jlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark · 30', label: 'Engagements', color: jcColor });
+          drawMonthlyMetricBar('jlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark', label: 'Engagements', color: jcColor, valueLabels: true });
         }
         mountTopPostsTable('jlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Published', seenLabel: 'Impressions' });
         drawLiDemographics('jl', li && li.demographics);
+
+        // The Δ Compare button is live on this tab whenever a follower snapshot exists.
+        var cmpBtn = document.getElementById('spCmpBtn');
+        if (cmpBtn) cmpBtn.disabled = !(pair && pair.latest);
       }
 
       // ── 3. MAG LINKEDIN VIEW (mag_linkedin.pdf) ─────────────────────────────
@@ -3340,6 +3421,13 @@
         if (topImportBtn) {
           topImportBtn.hidden = !(CURRENT_PLATFORM === 'james-linkedin' || CURRENT_PLATFORM === 'mag-linkedin');
         }
+        // The Δ Compare button is scoped to the JC's LinkedIn tab (task 5). Hide + disable it
+        // elsewhere; renderJamesLinkedin() re-enables it once its snapshot pair is built.
+        var cmpBtn = document.getElementById('spCmpBtn');
+        if (cmpBtn) {
+          cmpBtn.hidden = (CURRENT_PLATFORM !== 'james-linkedin');
+          if (cmpBtn.hidden) cmpBtn.disabled = true;
+        }
         if (CURRENT_PLATFORM === 'all') renderAllAccounts();
         else if (CURRENT_PLATFORM === 'james-linkedin') renderJamesLinkedin();
         else if (CURRENT_PLATFORM === 'mag-linkedin') renderMagLinkedin();
@@ -3387,6 +3475,13 @@
             });
           });
         }
+        var cmpBtn = document.getElementById('spCmpBtn');
+        if (cmpBtn) cmpBtn.addEventListener('click', openSpCompareModal);
+        var cmpClose = document.getElementById('spCmpCloseBtn');
+        if (cmpClose) cmpClose.addEventListener('click', function () {
+          var d = document.getElementById('spCmpDialog');
+          if (d && typeof d.close === 'function') d.close(); else if (d) d.removeAttribute('open');
+        });
       }
 
       // ── Load all live endpoints in parallel ─────────────────────────────────

@@ -202,3 +202,28 @@
   edge-fn/cron** — reuses the existing OPENAI_API_KEY/GEMINI_API_KEY Cloud Run secrets (no new secret, no new
   table/migration). The `soWhatHtml(key)` client helper shows a muted "Generating…" placeholder until it loads.
   Inline script only (no app.js bump). **Needs a manual Cloud Run redeploy** for the new route.
+  **JC's LinkedIn tab tidy-up + Δ Compare button (2026-12-10).** Six changes to `renderJamesLinkedin()`:
+  (1) the **"Followers over time — JC's LinkedIn"** card was DELETED (its `folOverTimeCard` HTML, the
+  `jlFollowersChart` canvas, and the now-unused `drawMonthlyFollowersLine()` helper were all removed). (2) The
+  **"Followers vs the 1%-a-month pace"** pace line's dataset label changed from `'<n>% a month pace'` to
+  **`'target (<n>%)'`**, so its hover reads `target (1%): <number>` (and the legend matches). (3) **Benchmark
+  hover fix** on "Impressions per month" + "Engagement per month": the `benchLabel` passed to
+  `drawMonthlyMetricLine`/`drawMonthlyMetricBar` was shortened from `'Benchmark · 1,500'`/`'Benchmark · 30'` to
+  just **`'Benchmark'`**, so the tooltip (`label + ': ' + value`) reads `Benchmark: 1,500` once, instead of the
+  doubled `Benchmark · 1,500: 1,500`. (4) **"Engagement per month"** bars now print each month's value on top —
+  `drawMonthlyMetricBar` gained an `opts.valueLabels` flag that registers a local `barValueLabels` Chart plugin
+  (`afterDatasetsDraw`, skips the benchmark line dataset) + `layout.padding.top:22`; passed `valueLabels:true`
+  only for the JC engagement bar. (5) **Delta notes are now uniform compare-driven chips** — Followers,
+  Engagements and Posts delivered all route through `deltaHtmlFromPair(pair.latest.<k>, pair.base.<k>)` (the
+  existing snapshot pair that already honours the Compare toggle), dropping the old ad-hoc notes ("in period",
+  "Across N impressions", "N top posts in period"). (6) A **"Δ Compare" button** (`#spCmpBtn`, in the controls
+  bar after `#cmpRange`, `.sp-cmp-btn`) opens a new `<dialog id="spCmpDialog">` figures table (`.sp-cmp-table`)
+  of each comparable metric's this-period / comparison / change — built from a single `_spCmpRows`/`_spCmpSub`
+  source set in `renderJamesLinkedin()` (so the modal and the card chips never disagree). The button is scoped
+  to the JC's LinkedIn tab (hidden on the other 4 tabs via `renderActiveView`) and disabled until a follower
+  snapshot exists. **Tooltips** for the Impressions + Engagements KPI tiles AND the two monthly graphs now use
+  LinkedIn's own definitions (impressions = "The number of times your posts were shown on LinkedIn"; engagements
+  = reactions, comments, reposts-with-thoughts, Premium custom button interactions, link visits). NOTE: with
+  weekly snapshots only since Nov 2026, the `yoy` basis shows "No year-ago data yet"; `prev` compares the latest
+  weekly snapshot vs the prior one. **FRONTEND-ONLY — inline script + CSS + one dialog, no server/route/app.js
+  change.** Needs a manual Cloud Run redeploy.

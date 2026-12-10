@@ -1,0 +1,113 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Marketing Overview chart re-sync (marketing.html: "Revenue vs spend by
+month" + "Website visits & AI" with its By financial year / Monthly / AI sources
+breakdown toggle) and Social Platforms All-accounts "Followers per platform"
+re-split into LinkedIn / Meta (social_platforms.html). Frontend-only; no git
+run by Claude, no deploy. Needs a manual Cloud Run redeploy.
+================================================================================
+
+NOTE ON REDACTIONS: none. No live secret/token/connection string was pasted into
+this chat.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_overview_tab_updates_graphs.txt. Main task
+(update marketing.html): (1) update "Revenue vs spend by month" by copying the
+graph from roi.html; (2) update "Website visits & AI" by copying the "GA4 Website
+Traffic & AI Tool Visits" graph from website_search.html.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/overview.txt and compared the three pages. marketing.html
+already had copies of both charts but they had drifted from the sources. Edited
+public/marketing.html:
+  - Revenue vs spend by month: added roi.html's amber benchmark line (prior FY
+    marketing revenue / 12, to the cent; only for a single selected FY with a
+    prior FY present, read from MROI.byFy[fyEnd-1]), the cents-aware tooltip
+    branch, left-axis title "Marketing spend & revenue", and updated header info.
+  - Website visits & AI: faded AI line, green Enquiries line (from ENQ.byMonth),
+    dashed sessions benchmark (prev FY sessions / 12), axis titles, legend moved
+    top/right; loadEnquiries() now also redraws this chart.
+Syntax-checked the inline script with node --check; logged in
+context/marketing/overview.txt. Flagged that the Enquiries line uses marketing's
+3-bucket enquiries, not website_search's AC-matched website enquiries.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran git status/diff stat and returned a single feat(marketing) commit line.
+
+--------------------------------------------------------------------------------
+USER:
+The prompt file was updated: main_task.2 now also requires the graph_toggles
+(By financial year / Monthly / AI sources breakdown) on the Website visits & AI
+graph.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Studied website_search.html's card markup, side panel CSS (.ws-ai-*,
+.ws-graph-split), renderTrafficGraph fy/monthly/sources modes and helpers, and
+the server's byFy/trafficByMonth payload. In marketing.html added: the segmented
+toggle #webAiModeSeg (default Monthly), the split + AI-sources side panel and its
+CSS, helpers (selWebAiMode, webAiTrafficRows, webAiAggAiSources, webAiEnqForFy,
+webAiFyBenchmark, webAiFillPanel), a mode-branching renderWebAiChart (FY bars
+spotlighting the selected FY; Monthly; AI sources = Monthly chart + panel built
+from the monthly aiSources roll-up), and wireSeg wiring. A custom date range
+forces Monthly. Fixed a typo (fyEndOf) caught before running. Syntax OK; context
+file updated. Noted: no click-to-detail modal was ported.
+
+--------------------------------------------------------------------------------
+USER:
+/cm again — regenerate the commit line.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a combined feat(marketing) commit line covering the benchmark + toggle work.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/101226_marketing_soc_med_tab_updates_all_acc_followers.txt:
+update social_platforms.html > Platform: All accounts > "Followers per platform";
+change the 2 divs into LinkedIn and Meta; the LinkedIn (left) section should use
+the imported LinkedIn data since it has bigger historical coverage.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/social-platforms.txt and the current implementation
+(Platform Leader / Other Platforms via splitPlatformLeader +
+clipSeriesToCommonStart). Found the imported dataset
+public.linkedin_analytics_imports (/api/marketing/linkedin-analytics, already in
+LIVE.linkedin) whose liDataForFy(key).snaps gives deeper follower history.
+Rewrote in public/social_platforms.html: new linkedinMonthlySeries() (JC + MAG
+from the import via monthlyFollowersFromSnaps) and metaMonthlySeries() (FB
+reconstructed + IG snapshots); followersByPlatformCard now renders LinkedIn /
+Meta subcards (allPlatLinkedinChart / allPlatMetaChart) with a rewritten
+provenance caption; removed splitPlatformLeader/clipSeriesToCommonStart and the
+old canvases. Verified no stale refs, syntax OK, context file updated. Flagged:
+score cards still use Apify snaps; JC (~6,900) vs MAG (~460) share one axis so
+MAG will look compressed (offered a secondary axis).
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Returned a feat(social) commit line.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat history, update as_built / CLAUDE.md / context / .gitignore, no
+git.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+(this step) Wrote this chat-history file; see the dcp report for the rest.
+
+================================================================================
+END OF EXPORT
+================================================================================

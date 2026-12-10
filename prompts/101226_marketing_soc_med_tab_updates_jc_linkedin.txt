@@ -1,0 +1,17 @@
+## main task: update social_platforms.html > Platform: "JC's LinkedIn"
+1. delete "Followers over time — JC's LinkedIn"
+2. Update "Followers vs the 1%-a-month pace" so when we hover over it, benchmark info says "target (1%): [NUMBER]"
+3. fix wrong_benchmarch_graphs. Their benchmark should just say "Benchmark: [NUMBER]. There should be no colon and repeating figure.
+4. update "Engagement per month" so it displays the engagement number on top of each bar
+5. fix delta notes of each kpi card. see website_search.html delta notes. also add the delta compare button from website_search.html
+6. update tootltips for impression and engagement. follow linkedin's l_impressions and l_engagements
+
+**wrong_benchmarch_graphs:**
+"Impressions per month"
+"Engagement per month"
+
+**l_impressions:**
+The number of times your posts were shown on LinkedIn.
+
+**l_engagements:**
+The total number of engagements on your posts, including reactions, comments, reposts with their thoughts, Premium custom button interactions, and visits to links in all posts.
