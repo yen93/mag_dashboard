@@ -1409,6 +1409,18 @@
         return '';
       }
 
+      // Format a Meta video watch-time figure (page_video_view_time, milliseconds) as "Xh Ym" /
+      // "Ym" / "Zs" — mirrors Meta Business Suite's "Watch time" display.
+      function fmtWatchTime(ms) {
+        if (ms == null) return null;
+        var totalSec = Math.round(ms / 1000);
+        if (totalSec < 60) return totalSec + 's';
+        var totalMin = Math.round(totalSec / 60);
+        if (totalMin < 60) return totalMin + 'm';
+        var h = Math.floor(totalMin / 60), m = totalMin % 60;
+        return h + 'h' + (m ? ' ' + m + 'm' : '');
+      }
+
       // "Enquiries traced to social" KPI tile — live from /api/marketing/social-enquiries
       // (new CRM contacts whose UTM source is a social channel, per financial year).
       // platformKeys ⊆ ['linkedin','facebook','instagram']; the value respects the selected FY
@@ -3055,6 +3067,15 @@
             '</div>';
         }
 
+        // Video views card — Watch time (last 28 days) from the latest snapshot.
+        var fbWatchSub = '';
+        if (fbWinLatest && fbWinLatest.watchTimeMs != null) {
+          fbWatchSub =
+            '<div class="mc-subrows">' +
+              '<div class="mc-subrow"><span>Watch time</span><b>' + esc(fmtWatchTime(fbWinLatest.watchTimeMs)) + '</b></div>' +
+            '</div>';
+        }
+
         // ── Main KPI cards — Meta-Business-Suite style (big figure + 28-day-window trend spark) ──
         // Order: Followers, Views, Visits, Interactions, Video views. Each big figure is the live
         // 28-day Meta value; the sparkline is the daily trailing-28-day trend, captured moving
@@ -3096,10 +3117,10 @@
           }) +
           metaKpiCard({
             title: 'Video views',
-            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API. The trend is each day\'s trailing-28-day video views, captured moving forward.',
+            info: 'Total Facebook video views in the last 28 days (page_video_views). Shown because unique viewers / page reach are retired from Meta\'s New-Pages API. Watch time (page_video_view_time) is the total time people spent watching the Page\'s videos over the last 28 days. The trend is each day\'s trailing-28-day video views, captured moving forward.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbVideoViewsVal != null ? fmt(fbVideoViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>' + fbWindowNote(winVideoViews, 'video views'),
+            deltaHtml: '<div class="delta">Last 28 days</div>' + fbWatchSub + fbWindowNote(winVideoViews, 'video views'),
             sparkId: videoSparkOk ? 'fbVideoSpark' : null
           }) +
         '</div>';

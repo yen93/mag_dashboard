@@ -469,3 +469,11 @@
   modules; a point is only captured on days the FB tab is viewed — if guaranteed daily capture is wanted, extend
   the existing `meta-followers-sync` edge fn (cron jobid 57, same token) to also write `meta_fb_metric_daily`.
   Server + frontend + migration (applied); **no app.js bump; needs a manual Cloud Run redeploy** (new route + page).
+  **Video views card → Watch time (2026-12-10m).** `meta_fb_metric_daily` gained **`video_watch_time_ms`** bigint
+  (migration `add_video_watch_time_to_meta_fb_metric_daily`, applied); `meta-fb-window.js` now also captures
+  **`page_video_view_time`** (total video watch time, ms, period=days_28) in the same daily snapshot and returns it
+  as `watchTimeMs`. Frontend: new `fmtWatchTime(ms)` → "Xh Ym"/"Ym"/"Zs" (mirrors Business Suite); the **Video
+  views** main card now shows a **Watch time** `.mc-subrow` (from the latest `fbWindow` snapshot) between its
+  "Last 28 days" note and the trend-building note. Isolated `.catch`→null like the rest, so if the Page token
+  doesn't serve `page_video_view_time` the row just doesn't appear. Server + frontend + migration (applied); needs
+  the same manual Cloud Run redeploy.

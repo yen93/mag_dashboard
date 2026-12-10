@@ -21,8 +21,8 @@ const SRC =
   'Live (Meta Graph API → public.meta_fb_metric_daily): Facebook main-card metrics captured daily ' +
   'as their trailing 28-day values (period=days_28) — Follows (page_daily_follows_unique), Unfollows ' +
   '(page_daily_unfollows_unique), Views (page_media_view), Visits (page_views_total), Interactions ' +
-  '(page_post_engagements) and Video views (page_video_views). One snapshot per day, captured moving ' +
-  'forward on page view. Facebook only.';
+  '(page_post_engagements), Video views (page_video_views) and Watch time (page_video_view_time, ms). ' +
+  'One snapshot per day, captured moving forward on page view. Facebook only.';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
@@ -50,29 +50,31 @@ async function metric28d(pageId, token, metric) {
 }
 
 async function snapshotToday(pageId, token) {
-  const [follows, unfollows, mediaViews, pageViews, interactions, videoViews] = await Promise.all([
+  const [follows, unfollows, mediaViews, pageViews, interactions, videoViews, watchTimeMs] = await Promise.all([
     metric28d(pageId, token, 'page_daily_follows_unique'),
     metric28d(pageId, token, 'page_daily_unfollows_unique'),
     metric28d(pageId, token, 'page_media_view'),
     metric28d(pageId, token, 'page_views_total'),
     metric28d(pageId, token, 'page_post_engagements'),
     metric28d(pageId, token, 'page_video_views'),
+    metric28d(pageId, token, 'page_video_view_time'),  // total watch time, ms
   ]);
   if (follows == null && unfollows == null && mediaViews == null && pageViews == null
-      && interactions == null && videoViews == null) return;   // nothing to write
+      && interactions == null && videoViews == null && watchTimeMs == null) return;   // nothing to write
   await q(
     `insert into public.meta_fb_metric_daily
-       (snapshot_date, follows, unfollows, media_views, page_views, interactions, video_views)
-     values ($1::date, $2, $3, $4, $5, $6, $7)
+       (snapshot_date, follows, unfollows, media_views, page_views, interactions, video_views, video_watch_time_ms)
+     values ($1::date, $2, $3, $4, $5, $6, $7, $8)
      on conflict (snapshot_date) do update set
-       follows      = coalesce(excluded.follows,      meta_fb_metric_daily.follows),
-       unfollows    = coalesce(excluded.unfollows,    meta_fb_metric_daily.unfollows),
-       media_views  = coalesce(excluded.media_views,  meta_fb_metric_daily.media_views),
-       page_views   = coalesce(excluded.page_views,   meta_fb_metric_daily.page_views),
-       interactions = coalesce(excluded.interactions, meta_fb_metric_daily.interactions),
-       video_views  = coalesce(excluded.video_views,  meta_fb_metric_daily.video_views),
-       captured_at  = now()`,
-    [todayUtc(), follows, unfollows, mediaViews, pageViews, interactions, videoViews],
+       follows             = coalesce(excluded.follows,             meta_fb_metric_daily.follows),
+       unfollows           = coalesce(excluded.unfollows,           meta_fb_metric_daily.unfollows),
+       media_views         = coalesce(excluded.media_views,         meta_fb_metric_daily.media_views),
+       page_views          = coalesce(excluded.page_views,          meta_fb_metric_daily.page_views),
+       interactions        = coalesce(excluded.interactions,        meta_fb_metric_daily.interactions),
+       video_views         = coalesce(excluded.video_views,         meta_fb_metric_daily.video_views),
+       video_watch_time_ms = coalesce(excluded.video_watch_time_ms, meta_fb_metric_daily.video_watch_time_ms),
+       captured_at         = now()`,
+    [todayUtc(), follows, unfollows, mediaViews, pageViews, interactions, videoViews, watchTimeMs],
   );
 }
 
@@ -89,7 +91,7 @@ export async function getMetaFbWindow() {
   }
   const rows = await q(
     `select to_char(snapshot_date, 'YYYY-MM-DD') as date,
-            follows, unfollows, media_views, page_views, interactions, video_views
+            follows, unfollows, media_views, page_views, interactions, video_views, video_watch_time_ms
        from public.meta_fb_metric_daily
       order by snapshot_date desc
       limit $1`,
@@ -104,6 +106,7 @@ export async function getMetaFbWindow() {
       pageViews: r.page_views == null ? null : Number(r.page_views),
       interactions: r.interactions == null ? null : Number(r.interactions),
       videoViews: r.video_views == null ? null : Number(r.video_views),
+      watchTimeMs: r.video_watch_time_ms == null ? null : Number(r.video_watch_time_ms),
     }))
     .reverse();   // ascending, oldest → newest
 
