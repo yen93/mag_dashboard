@@ -780,6 +780,30 @@ export async function getLinkedInAnalytics() {
     for (const r of rows) {
       byPlatform[r.platform_key] = rowToApi(r);
     }
+
+    // Fallback source for the All-accounts "Followers per platform" chart only: the latest
+    // absolute follower count per LinkedIn account from the daily Apify sync
+    // (public.linkedin_follower_daily). The frontend uses this to patch ONLY the current month
+    // when the imported .xlsx export hasn't reached it yet. Primary remains the import.
+    try {
+      const dRows = await q(
+        `select distinct on (account_key) account_key,
+                to_char(snapshot_date, 'YYYY-MM-DD') as snapshot_date, followers
+           from public.linkedin_follower_daily
+          order by account_key, snapshot_date desc`
+      );
+      for (const d of dRows) {
+        if (byPlatform[d.account_key]) {
+          byPlatform[d.account_key].latestFollowerDaily = {
+            date: d.snapshot_date,
+            followers: d.followers == null ? null : Number(d.followers),
+          };
+        }
+      }
+    } catch (dErr) {
+      if (!(dErr && dErr.code === '42P01')) throw dErr; // table absent in some envs → skip patch
+    }
+
     const count = Object.keys(byPlatform).length;
     return {
       byPlatform,

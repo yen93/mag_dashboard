@@ -1929,13 +1929,27 @@
       // LinkedIn follower history from the IMPORTED LinkedIn Analytics export (FY-aware). The
       // export covers far more history than our own weekly Apify snapshots, so the All-accounts
       // LinkedIn chart uses it. One end-of-month series per LinkedIn account (JC + MAG).
+      // CURRENT-MONTH FALLBACK (this chart only): when the import hasn't reached the current month
+      // yet, patch that single month from the daily follower sync (LIVE.linkedin[key].latestFollowerDaily,
+      // from public.linkedin_follower_daily). Primary stays the import; only the current month is filled.
       function linkedinMonthlySeries() {
+        var nowMonth = new Date().toISOString().slice(0, 7); // 'YYYY-MM'
         return [
           { key: 'james_linkedin', label: "JC's LinkedIn", color: ACC_COLORS.james_linkedin },
           { key: 'mag_linkedin',   label: 'MAG LinkedIn',  color: ACC_COLORS.mag_linkedin }
         ].map(function (pm) {
           var li = liDataForFy(pm.key);
           var pts = li ? monthlyFollowersFromSnaps(li.snaps) : [];
+          var raw = LIVE.linkedin && LIVE.linkedin[pm.key];
+          var daily = raw && raw.latestFollowerDaily;
+          // Patch ONLY the current month, and only when: the daily reading falls in the current
+          // month, that month is within the FY in view, and the import hasn't already covered it.
+          if (daily && daily.followers != null && daily.date &&
+              daily.date.slice(0, 7) === nowMonth &&
+              inSelectedFy(nowMonth + '-01') &&
+              !pts.some(function (p) { return p.month === nowMonth; })) {
+            pts = pts.concat([{ month: nowMonth, followers: daily.followers }]);
+          }
           return { label: pm.label, color: pm.color, points: pts };
         });
       }

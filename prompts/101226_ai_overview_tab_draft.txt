@@ -2,7 +2,8 @@
 - see artifact_guide to have an idea on how to structure the page
 - display kpi_cards on top. 
 - below the kpi cards, add the group_by toggles
-- under "Department" toggle show mag_depts
+- under "Department" toggle show mag_depts. each department can be expanded to display the systems under each dept. each system can then be expanded under than department.
+- under "System" toggle. display the "Major MAG Systems" without the kpi cards
 
 **:mag_depts:**
 Sales 

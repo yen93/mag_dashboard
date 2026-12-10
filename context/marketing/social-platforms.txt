@@ -281,3 +281,11 @@
   — who follows us" (left as-is; out of the JC scope). Also renamed All-accounts card "Video hours vs engagement"
   → **"Video hours vs video output"** (reworded tooltip + pending text; still a pending placeholder). Frontend-only;
   needs a dashboard redeploy.
+  **Current-month daily-sync fallback for "Followers per platform" (2026-12-10g).** That card's LinkedIn lines
+  (`linkedinMonthlySeries()`, feeding BOTH the Platform leader + Other platforms graphs) now patch ONLY the current
+  month from the daily Apify follower sync when the imported .xlsx hasn't reached it yet. Primary stays the import;
+  the patch adds a single current-month end-of-month point. Server: `getLinkedInAnalytics()` now also reads
+  `public.linkedin_follower_daily` (latest row per `account_key`) and attaches `latestFollowerDaily:{date,followers}`
+  to each `byPlatform[key]` (guarded on 42P01). Frontend gate: daily reading must be in the current month, the
+  current month must be in the FY in view, and the import must not already cover it. Scope: LinkedIn only (JC + MAG);
+  FB/IG unaffected. No migration (table exists). **Server + frontend change → needs a dashboard redeploy.**
