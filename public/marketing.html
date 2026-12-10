@@ -224,7 +224,7 @@
         <div class="card col-6">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>Revenue vs spend by month <span class="head-info"
-              data-info="Marketing spend and marketing revenue month by month. The grey line is whole-company revenue, shown just for context."
+              data-info="The payoff over time: green bars = marketing spend, blue line = marketing revenue. Grey dashed line = whole-company revenue (context). Amber dashed line = the monthly benchmark — last year's marketing revenue divided by 12, i.e. the monthly average you'd need to match last year."
               data-src="Xero (revenue and marketing spend)"></span></h3>
           </div>
           <div class="chart-box"><canvas id="spendRevCanvas"></canvas></div>
@@ -244,8 +244,8 @@
         <div class="card col-6">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>Website visits &amp; AI <span class="head-info"
-              data-info="Website visits (bars) and visits sent from AI tools like ChatGPT and Gemini (line), month by month. Follows the financial-year toggle (or a custom date range); starts April 2023 (GA4 go-live)."
-              data-src="GA4 website analytics (monthly)"></span></h3>
+              data-info="Website visits (bars), visits sent from AI tools like ChatGPT and Gemini (faded line), and enquiries (green line), month by month. The dashed line is the benchmark — last year's sessions divided by 12. Follows the financial-year toggle (or a custom date range); starts April 2023 (GA4 go-live)."
+              data-src="GA4 website analytics (monthly) + enquiries"></span></h3>
           </div>
           <div class="chart-box"><canvas id="webAiCanvas"></canvas></div>
         </div>
@@ -682,6 +682,9 @@
         renderMktKpis();
         try { renderLeadSrcChart(); }
         catch (e2) { console.error('enq charts', e2); }
+        // The Website visits & AI chart now plots an Enquiries line off ENQ.byMonth, so
+        // redraw it once enquiries load (it may have drawn first, before this fetch returned).
+        try { renderWebAiChart(); } catch (e3) { console.error('web-ai enq redraw', e3); }
       }).catch(function (err) { console.error(err); ENQ.loaded = BOOKINGS.loaded = true; renderMktKpis(); });
     }
 
@@ -826,6 +829,31 @@
     }
     // 'YYYY-MM' → "Apr '23" (compact month label for the x-axis).
     function webAiMonthLabel(ym) { var p = String(ym).split('-'); return MON_ABBR[(+p[1]) - 1] + " '" + String(p[0]).slice(2); }
+    // Enquiries for a 'YYYY-MM' (marketing 3-bucket enquiries, from the already-loaded ENQ.byMonth),
+    // or null when the month isn't in the series — drives the green Enquiries line (mirrors the
+    // "GA4 Website Traffic & AI Tool Visits" graph on website_search.html).
+    function webAiEnqForMonth(month) {
+      var arr = (ENQ && ENQ.byMonth) || [];
+      for (var i = 0; i < arr.length; i++) { if (arr[i].month === month) return Number(arr[i].total) || 0; }
+      return null;
+    }
+    // Monthly-view sessions benchmark = the PREVIOUS financial year's total sessions ÷ 12
+    // (last-year monthly average), taken relative to the last month shown.
+    function webAiMonthlyBenchmark(months) {
+      if (!months || !months.length) return null;
+      var lastFe = Number(months[months.length - 1].fyEnd);
+      if (!isFinite(lastFe)) return null;
+      var prevKey = 'FY' + String(lastFe - 1 - 2000).padStart(2, '0');
+      var prevRow = (WST.byFy || {})[prevKey];
+      if (!prevRow || !prevRow.sessions) return null;
+      return { value: Math.round(prevRow.sessions / 12), label: 'Benchmark' };
+    }
+    // A flat dashed reference line (on the left "sessions" axis) for a benchmark value.
+    function webAiBenchmarkDataset(labels, bm, color) {
+      return { type: 'line', label: bm.label, data: labels.map(function () { return bm.value; }),
+        borderColor: color, borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0,
+        fill: false, tension: 0, yAxisID: 'ySessions', order: 0 };
+    }
     function renderWebAiChart() {
       var el = document.getElementById('webAiCanvas');
       if (!el) return;
@@ -843,38 +871,54 @@
 
       var tc = themeColors();
       var isDark = currentTheme() === 'dark';
+      // Colours mirror website_search.html's monthly "GA4 Website Traffic & AI Tool Visits" chart:
+      // blue session bars (left axis), a FADED AI-visits line + a green Enquiries line sharing the
+      // neutral right axis, and a dashed sessions benchmark on the left axis.
       var barColor = isDark ? '#5b85ff' : '#3b6ef0';
-      var aiColor = isDark ? '#f5b95f' : '#e08b1a';
+      var aiFadedColor = isDark ? 'rgba(245, 185, 95, 0.5)' : 'rgba(224, 139, 26, 0.45)';
+      var enqLineColor = isDark ? '#34d399' : '#0f9d6b';
+      var rightAxisColor = isDark ? '#cbd5e1' : '#64748b';
+      var benchColor = isDark ? '#cbd5e1' : '#64748b';
+
+      var labels = rows.map(function (r) { return webAiMonthLabel(r.month); });
+      var datasets = [
+        {
+          type: 'bar', label: 'Website sessions', data: rows.map(function (r) { return Number(r.sessions) || 0; }),
+          backgroundColor: barColor, borderRadius: 4, maxBarThickness: 26, yAxisID: 'ySessions', order: 2,
+        },
+        {
+          type: 'line', label: 'Visits from AI tools', data: rows.map(function (r) { return Number(r.aiVisits) || 0; }),
+          borderColor: aiFadedColor, backgroundColor: aiFadedColor, pointBackgroundColor: aiFadedColor,
+          pointBorderColor: isDark ? '#141b2d' : '#ffffff', pointBorderWidth: 1,
+          pointRadius: 2, pointHoverRadius: 4, borderWidth: 1.5, tension: 0.28, yAxisID: 'yAi', order: 1,
+        },
+        {
+          type: 'line', label: 'Enquiries', data: rows.map(function (r) { var e = webAiEnqForMonth(r.month); return e == null ? 0 : e; }),
+          borderColor: enqLineColor, backgroundColor: enqLineColor, pointBackgroundColor: enqLineColor,
+          pointBorderColor: isDark ? '#141b2d' : '#ffffff', pointBorderWidth: 1.5,
+          pointRadius: 3, pointHoverRadius: 6, borderWidth: 2.5, tension: 0.28, yAxisID: 'yAi', order: 0,
+        },
+      ];
+      var bench = webAiMonthlyBenchmark(rows);   // last-year monthly avg = prev FY sessions ÷ 12
+      if (bench) datasets.push(webAiBenchmarkDataset(labels, bench, benchColor));
 
       _webAiChart = new Chart(el.getContext('2d'), {
         type: 'bar',
-        data: {
-          labels: rows.map(function (r) { return webAiMonthLabel(r.month); }),
-          datasets: [
-            {
-              type: 'bar', label: 'Website sessions', data: rows.map(function (r) { return Number(r.sessions) || 0; }),
-              backgroundColor: barColor, borderRadius: 4, maxBarThickness: 26, yAxisID: 'ySessions', order: 2,
-            },
-            {
-              type: 'line', label: 'Visits from AI tools', data: rows.map(function (r) { return Number(r.aiVisits) || 0; }),
-              borderColor: aiColor, backgroundColor: aiColor, pointBackgroundColor: aiColor,
-              pointBorderColor: isDark ? '#141b2d' : '#fff', pointBorderWidth: 1.5,
-              pointRadius: 3, pointHoverRadius: 6, borderWidth: 2.5, tension: 0.28, yAxisID: 'yAi', order: 1,
-            },
-          ],
-        },
+        data: { labels: labels, datasets: datasets },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           scales: {
             x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 10 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 } },
             ySessions: { type: 'linear', position: 'left', beginAtZero: true, grid: { color: tc.grid },
+              title: { display: true, text: 'Website sessions', color: tc.muted, font: { size: 11, weight: '600' } },
               ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return v >= 1000 ? (v / 1000) + 'k' : v; } } },
             yAi: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false },
-              ticks: { color: aiColor, font: { size: 11 }, precision: 0 } },
+              title: { display: true, text: 'Enquiries / AI visits', color: rightAxisColor, font: { size: 11, weight: '600' } },
+              ticks: { color: rightAxisColor, font: { size: 11 }, precision: 0 } },
           },
           plugins: {
-            legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 16 } },
+            legend: { position: 'top', align: 'end', labels: { color: tc.text, usePointStyle: true, boxWidth: 12, font: { size: 12 } } },
             tooltip: { callbacks: {
               title: function (items) { var r = rows[items[0].dataIndex]; return r ? (webAiMonthLabel(r.month) + ' · ' + (r.fy || '')) : items[0].label; },
               afterBody: function (items) {
@@ -942,7 +986,20 @@
       // Left axis carries BOTH spend bars and the marketing-revenue line (shared [0, sharedMax]).
       var spendVals = months.map(function (m) { return m.spend; });
       var mktRevVals = months.map(function (m) { return m.marketingRevenue || 0; });
-      var leftVals = spendVals.concat(mktRevVals).filter(function (v) { return typeof v === 'number' && isFinite(v); });
+      // Benchmark = LAST FY's marketing revenue ÷ 12 (the monthly average needed to match last
+      // year), to the nearest cent — a flat amber reference line. Only for a single selected FY
+      // whose prior FY is present; hidden for "All years" and custom ranges (no single prior year).
+      var benchVal = null, benchLabel = '';
+      if (!CUSTOM && selFyKey() !== 'all') {
+        var _fe = fyEndOf(selFyKey());
+        var prevRow = MROI.byFy[_fe - 1];
+        if (prevRow && prevRow.marketingRevenue != null && prevRow.marketingRevenue > 0) {
+          benchVal = Math.round((prevRow.marketingRevenue / 12) * 100) / 100;
+          benchLabel = 'Monthly benchmark (' + (prevRow.fy || ('FY' + String(_fe - 1).slice(-2))) + ' avg)';
+        }
+      }
+      var leftVals = spendVals.concat(mktRevVals).concat(benchVal != null ? [benchVal] : [])
+        .filter(function (v) { return typeof v === 'number' && isFinite(v); });
       var sharedMax = niceCeil(leftVals.length ? Math.max.apply(null, leftVals) : 0);
       // Right axis = whole-business company revenue (context) — its own, larger scale.
       var compVals = months.map(function (m) { return m.revenue; }).filter(function (v) { return typeof v === 'number' && isFinite(v); });
@@ -961,21 +1018,33 @@
               data: months.map(function (m) { return m.revenue; }),
               borderColor: '#9aa4b2', backgroundColor: '#9aa4b2', borderDash: [5, 4],
               tension: 0.3, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2 },
-          ],
+          ].concat(benchVal != null ? [
+            { type: 'line', label: benchLabel, order: 0, yAxisID: 'ySpend', _cents: true,
+              data: months.map(function () { return benchVal; }),
+              borderColor: '#f0a63b', backgroundColor: '#f0a63b', borderDash: [8, 4],
+              pointRadius: 0, pointHoverRadius: 0, borderWidth: 2, fill: false },
+          ] : []),
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
             legend: { display: true, position: 'top', labels: { color: tc.text, usePointStyle: true, boxWidth: 8, padding: 12 } },
-            tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + fmt(ctx.parsed.y, 'currency'); } } },
+            tooltip: { callbacks: { label: function (ctx) {
+              var v = ctx.parsed.y;
+              // Benchmark shows cents (nearest hundredth); the other series show whole dollars.
+              var s = ctx.dataset._cents
+                ? v.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : fmt(v, 'currency');
+              return ctx.dataset.label + ': ' + s;
+            } } },
           },
           scales: {
             x: { ticks: { color: tc.muted }, grid: { display: false } },
             // Left axis reads the blue marketing-revenue line (spend bars share its scale) —
             // its ticks + title are the SAME blue as that line (DESIGN_GUIDE.md §charts).
             ySpend: { position: 'left', min: 0, max: sharedMax,
-              title: { display: true, text: 'Marketing revenue & spend', color: C_REV_LINE },
+              title: { display: true, text: 'Marketing spend & revenue', color: C_REV_LINE },
               ticks: { color: C_REV_LINE, callback: compactAud }, grid: { color: tc.grid } },
             yCompany: { position: 'right', min: 0, max: companyMax,
               title: { display: true, text: 'Company revenue (context)', color: '#9aa4b2' },

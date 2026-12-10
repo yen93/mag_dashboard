@@ -81,6 +81,25 @@
   equals `EDM.rows` so nothing is double-counted; the arbitrary-custom-range fallback is unchanged.
   Needs a Cloud Run redeploy to go live.
 
+  **2026-12-10 — re-synced the two "copied" charts to their current source versions (marketing.html
+  frontend only, no app.js bump, no server change).** Both tiles had drifted from the source charts
+  they were copied from, so this re-copies the features they were missing:
+  • **"Revenue vs spend by month"** (`renderMonthChart`, `spendRevCanvas`) now carries roi.html's
+    **amber benchmark line** — last FY's `marketingRevenue` ÷ 12 (to the cent), a flat dashed
+    `#f0a63b` reference on the shared left $ axis, shown ONLY for a single selected FY whose prior FY
+    is present (hidden for "All years" + custom ranges). Reads the prior FY from `MROI.byFy[fyEnd-1]`.
+    Added the `_cents` tooltip branch (benchmark shows cents, others whole dollars) and relabelled the
+    left axis "Marketing spend & revenue" to match roi.html. Header ⓘ copy updated.
+  • **"Website visits & AI"** (`renderWebAiChart`, `webAiCanvas`) now mirrors website_search.html's
+    monthly "GA4 Website Traffic & AI Tool Visits" graph: the AI-visits line is now **faded**, a green
+    **Enquiries line** was added (off the already-loaded `ENQ.byMonth` via `webAiEnqForMonth`, sharing
+    the right `yAi` axis), plus a dashed sessions **benchmark** (prev FY total sessions ÷ 12 from
+    `WST.byFy['FY..']`, `webAiMonthlyBenchmark`/`webAiBenchmarkDataset`); added left ("Website sessions")
+    + right ("Enquiries / AI visits", neutral gray) axis titles and moved the legend to top/align-end.
+    `loadEnquiries()` now also calls `renderWebAiChart()` so the Enquiries line appears once enquiries
+    load (the chart may draw first). Header ⓘ copy updated. roi.html/website_search.html NOT modified
+    (copy, not move). Needs a Cloud Run redeploy to go live.
+
   **2026-12-08 — "Website visits & AI" chart switched from per-FY to MONTHLY (marketing.html frontend
   only, no app.js bump).** Was 6 per-FY bars (FY22–FY27, selected FY spotlighted) off `WST.byFy`; now a
   month-by-month combo chart (session bars + AI-visit line, dual axis) off `WST.trafficByMonth`, which

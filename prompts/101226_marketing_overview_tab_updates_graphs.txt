@@ -1,0 +1,3 @@
+## main task: update marketing.html
+- update "Revenue vs spend by month". copy the graph from roi.html
+- update "Website visits & AI". copy "GA4 Website Traffic & AI Tool Visits" graph from website_search.html
