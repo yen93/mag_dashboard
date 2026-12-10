@@ -1,0 +1,104 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-10
+Session: Socials tab investigation (yoy delta), generic per-graph "AI insights" on all visible Marketing tabs, By-account table Benchmark column, tab rename to "Socials"
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+/q: why is the Followers KPI card for FY27 showing "No year-ago data yet" when toggled to "vs last year"?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. Traced the JC's LinkedIn Followers card: renderJamesLinkedin() builds its delta from
+snapPair(hist.snaps, ...) where hist = platformHistory('james_linkedin') = public.social_platform_stats (weekly Apify
+snapshots). In yoy mode snapPair calls yearAgoSnap(), which looks for one snapshot ~365 days before the latest within
++/-21 days; none found -> deltaHtmlFromPair(latest, null) emits "No year-ago data yet"
+(social_platforms.html ~1205-1245, ~2410-2418). A SELECT confirmed every account has only 5 weekly snapshots,
+2026-11-06 -> 2026-12-06, so nothing exists near Dec 2025. Answer: working as designed, not a bug; the series is the
+full non-FY-filtered snapshot history so FY27 is incidental; "vs prior period" works, yoy will populate ~Nov 2027.
+
+--------------------------------------------------------------------------------
+USER:
+/q: you mean there is no full data for the same range of months last yr?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Clarified: the comparison is not a range of months, it is ONE snapshot ~12 months before the latest (+/-21 days).
+Yes, there is zero follower-snapshot data before Nov 2026, so neither a point nor a range can be built. Impressions/
+engagements come from the imported .xlsx and have longer history; followers rely on the Apify snapshots.
+
+--------------------------------------------------------------------------------
+USER:
+Add AI insights for all graphs that don't already have it in all tabs in the Marketing dept. Rename existing ones
+that are named differently to "AI insights".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Surveyed the codebase: only social_platforms.html had genuine AI insights (socialJcInsights.js "So what"->already
+renamed "AI insights:", socialNextSteps.js "Next step" boxes). roas.html/marketing.html have a client-computed
+section-8 "Takeaway" callout (not AI). Asked two scoping questions; the user answered: scope = "only the tabs not
+hidden under More" (primary inline Marketing sub-tabs: Overview, ROI, ROAS, Outreach Campaign, Website & Search,
+Social Platforms, EDM) and "Leave Takeaway callouts alone".
+
+Built ONE generic system rather than ~45 bespoke ones:
+- Migration create_graph_ai_insight_cache applied: public.graph_ai_insight_cache (cache_key PK, insight jsonb,
+  data_hash, model, source, generated_at; RLS on, no policies; upsert-only).
+- server/graphInsights.js (new): getGraphInsight(spec) — client-fed chart snapshot, OpenAI primary -> Gemini
+  fallback, read-only, daily (24h) gated cache; mounted as POST /api/marketing/graph-insight in server/index.js
+  (reuses existing OPENAI_API_KEY/GEMINI_API_KEY Cloud Run secrets, no new secret).
+- public/app.js: aiGraphInsight() / aiInsightForChart(containerId, chart, {key,title,context,benchmarks}) with a
+  per-page-load text cache; public/app.css: shared .ai-insight styles.
+- Wired 28 lines: marketing.html (5), roi.html (3 active; commented-out Where-the-spend-goes left), roas.html (2),
+  email_partners.html (2), website_search.html (2), edm.html (2), social_platforms.html (9 headline graphs:
+  All-accounts Platform-leader + Other-platforms, JC Impressions, MAG LinkedIn followers + by-type, Facebook
+  followers + by-type, Instagram followers + by-type; JC pace + engagement already had the "AI insights:" line).
+  Skipped sparklines, follows/unfollows mini-charts and demographic doughnuts on purpose. app.js bumped to ?v=38 on
+  the 7 pages.
+- Validation: node --check on new/edited JS; inline-script syntax check of all 7 pages; booted the server on a
+  test port (static 200, new route 401 unauthenticated = auth working) and killed it; confirmed every insight call
+  has a matching container id. Live AI generation could not be exercised locally (keys are Cloud Run secrets).
+- Docs: appended to context/shared/architecture.txt and each page's context file; new memory
+  graph-ai-insights-system.md + MEMORY.md index line.
+Reported that a manual Cloud Run redeploy is needed (migration already applied).
+
+--------------------------------------------------------------------------------
+USER:
+/cm (commit-message one-liner)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran git status and returned a single feat(marketing) git commit -m line describing the AI-insights system.
+
+--------------------------------------------------------------------------------
+USER:
+Update the "By account" table in Socials "All accounts": add a "Benchmark" column between Followers and Net new;
+rename Net new to "New followers". (Mid-turn follow-up:) rename the "Social Platforms" tab to "Socials".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+social_platforms.html: added a Benchmark column (= monthly 1%-of-followers growth target, the same benchGrowth:1
+the score-card meters mark; helpers benchNewFollowers()/fmtBenchCell(); total row = 1% of total followers),
+renamed the header to "New followers (rate)", updated the table's info tooltip. Renamed the sub-tab label to
+"Socials" in app.js renderMarketingSidebar (single source) and the page <title>; bumped app.js to ?v=38 on all 12
+remaining Marketing-sidebar pages so the rename propagates. Inline JS + app.js re-checked; appended a note to
+context/marketing/social-platforms.txt.
+
+--------------------------------------------------------------------------------
+USER:
+/cm (commit-message one-liner)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran git status and returned a single feat(socials) git commit -m line.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat export, updated as_built.txt, checked context/ files and .gitignore. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

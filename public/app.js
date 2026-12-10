@@ -341,7 +341,7 @@ function renderMarketingSidebar(active) {
     ['overview',       'Overview',          'marketing.html'],
     ['roi',            'ROI',               'roi.html'],
     ['roas',           'ROAS',              'roas.html'],
-    ['email-partners', 'Outreach Campaign', 'email_partners.html'],
+    ['email-partners', 'Outreach Partners', 'email_partners.html'],
     ['website-search',  'Website & Search',  'website_search.html'],
     ['social-platforms','Socials',  'social_platforms.html'],
     ['edm',             'EDM',               'edm.html'],

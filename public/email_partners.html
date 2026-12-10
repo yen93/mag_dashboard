@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Outreach Campaign — MAG Metrics</title>
+  <title>Outreach Partners — MAG Metrics</title>
   <link rel="stylesheet" href="app.css" />
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
   <style>
@@ -260,18 +260,18 @@
       <!-- Top KPI cards (Enquiries / Bookings / Won revenue) -->
       <div class="ep-kpi-grid" id="epKpis"></div>
 
-      <!-- Enquiries vs bookings by month — one stacked bar per month per partner -->
+      <!-- Enquiries vs bookings by month — side-by-side bars per month per partner -->
       <div class="grid" id="chartsGrid">
         <div class="card col-6" id="tailorChartCard">
           <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>The Tailor — enquiries vs bookings <span class="head-info" data-info="Each month for The Tailor: enquiries, with won bookings stacked on top. Hover a month to see that month's outreach campaign. Bookings sit in the month the enquiry came in, so recent months may still climb." data-src="ActiveCampaign (The Tailor deals) + Monday.com campaigns"></span></h3>
+            <h3>The Tailor — enquiries vs bookings <span class="head-info" data-info="Each month for The Tailor: enquiries and won bookings shown side by side. Hover a month to see that month's outreach campaign. Bookings sit in the month the enquiry came in, so recent months may still climb." data-src="ActiveCampaign (The Tailor deals) + Monday.com campaigns"></span></h3>
           </div>
           <div class="chart-box"><canvas id="tailorCanvas"></canvas></div>
           <div class="ai-insight" id="tailorIns"></div>
         </div>
         <div class="card col-6" id="bureauChartCard">
           <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Speaker Bureaus — enquiries vs bookings <span class="head-info" data-info="Each month for the speaker bureaus: enquiries with won bookings stacked on top. Hover a month to see that month's outreach campaign." data-src="ActiveCampaign (Speaker Bureau deals) + Monday.com campaigns"></span></h3>
+            <h3>Speaker Bureaus — enquiries vs bookings <span class="head-info" data-info="Each month for the speaker bureaus: enquiries and won bookings shown side by side. Hover a month to see that month's outreach campaign." data-src="ActiveCampaign (Speaker Bureau deals) + Monday.com campaigns"></span></h3>
           </div>
           <div class="chart-box"><canvas id="bureauCanvas"></canvas></div>
           <div class="ai-insight" id="bureauIns"></div>
@@ -311,7 +311,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=38"></script>
+  <script src="app.js?v=39"></script>
   <script>
     /* Outreach Campaign (Email & Partners) — LIVE.
        Everything on this page derives from the INDIRECT (Speaker Bureaus + The Tailor)
@@ -327,7 +327,7 @@
     var CAMP_TABLE_STATE = {};
     var CUSTOM = false;
 
-    // Enquiries green, bookings blue — stacked, one bar per month.
+    // Enquiries green, bookings blue — side-by-side bars, per month.
     var C_ENQ = '#17a673', C_BOOK = '#3b6ef0';
     var EP_SRC = 'ActiveCampaign indirect deals (public.ac_indirect_deals). Won revenue uses the ' +
       'Xero engagement fee where the deal is invoiced, otherwise the ActiveCampaign deal value.';
@@ -625,16 +625,16 @@
         data: {
           labels: s.months.map(monthSpanLabel),
           datasets: [
-            { label: 'Enquiries', data: s.enq, backgroundColor: C_ENQ, borderRadius: 3, maxBarThickness: 44, stack: 'eb' },
-            { label: 'Bookings',  data: s.book, backgroundColor: C_BOOK, borderRadius: 3, maxBarThickness: 44, stack: 'eb' },
+            { label: 'Enquiries', data: s.enq, backgroundColor: C_ENQ, borderRadius: 3, maxBarThickness: 44 },
+            { label: 'Bookings',  data: s.book, backgroundColor: C_BOOK, borderRadius: 3, maxBarThickness: 44 },
           ],
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 }, autoSkip: true, maxRotation: 0 } },
-            y: { stacked: true, beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, precision: 0 } },
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 }, autoSkip: true, maxRotation: 0 } },
+            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, precision: 0 } },
           },
           plugins: {
             legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 14 } },
@@ -658,7 +658,7 @@
       aiInsightForChart(isTailor ? 'tailorIns' : 'bureauIns', _charts[canvasId], {
         key: isTailor ? 'ep-tailor-enq-bookings' : 'ep-bureau-enq-bookings',
         title: (isTailor ? 'The Tailor' : 'Speaker Bureaus') + ' — enquiries vs bookings by month',
-        context: 'Stacked bars per month: enquiries with won bookings stacked on top, for this outreach partner. Recent months may still climb.'
+        context: 'Side-by-side bars per month: enquiries and won bookings for this outreach partner. Recent months may still climb.'
       });
     }
     function renderCharts() {

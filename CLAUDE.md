@@ -39,6 +39,10 @@ per-page `.txt` the single source of truth for that page.
 - **Design system** — DESIGN_GUIDE.md (repo root; `public/roas.html` is the reference), the
   segmented FY toggle as THE period control, and the MANDATORY one ⓘ info-tool per widget (§6)
   → `context/shared/design-system.txt`. Read it before restyling or building a page.
+- **Per-graph "AI insights:"** — every chart on the visible (non-"More") Marketing tabs gets a
+  one-line AI takeaway via the shared `aiInsightForChart()` (app.js) + `POST /api/marketing/graph-insight`
+  (daily-cached in `graph_ai_insight_cache`). New Marketing charts should reuse it →
+  `context/shared/architecture.txt` ("Per-graph AI insights").
 - **Data pipeline** — the AC deals/contacts mirror syncs, the attribution caches
   (`ac_indirect_deals`, `ac_google_ads_yes_deals`, …), and the GA4 rebuild tables →
   `context/shared/data-pipeline.txt`.
@@ -55,7 +59,7 @@ per-page `.txt` the single source of truth for that page.
 | Website & Search (`website_search.html`) | `context/marketing/website-search.txt` |
 | Monthly Log (`monthly_log.html`) | `context/marketing/monthly-log.txt` |
 | Nurture & Events (`nurture_events.html`) | `context/marketing/nurture-events.txt` |
-| Social Platforms (`social_platforms.html`) | `context/marketing/social-platforms.txt` |
+| Socials (was "Social Platforms"; `social_platforms.html`) | `context/marketing/social-platforms.txt` |
 | EDM (`edm.html`) | `context/marketing/edm.txt` |
 | ROI (`roi.html`) | `context/marketing/roi.txt` |
 | ROAS (`roas.html`) | `context/marketing/roas.txt` |
