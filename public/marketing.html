@@ -147,6 +147,31 @@
       content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none;
       background: var(--mkt-accent-2); opacity: .7;
     }
+
+    /* "Website visits & AI" split: chart + the "AI sources breakdown" side panel
+       (ported from website_search.html's GA4 traffic card). The panel shows only in
+       the "AI sources breakdown" mode; otherwise the chart takes the full width. */
+    .ws-graph-split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr); gap: 16px; align-items: stretch; }
+    .ws-graph-split.no-panel { grid-template-columns: 1fr; }
+    @media (max-width: 1100px) { .ws-graph-split { grid-template-columns: 1fr; } }
+    .ws-ai-panel {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 300px;
+    }
+    .ws-ai-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .ws-ai-panel-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .ws-ai-panel-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .ws-ai-panel-stats { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .ws-ai-stat .k { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .ws-ai-stat .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); margin-top: 2px; }
+    .ws-ai-stat .s { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .ws-ai-bars { display: flex; flex-direction: column; gap: 9px; flex: 1; justify-content: center; }
+    .ws-ai-bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .ws-ai-bar-top { display: flex; justify-content: space-between; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .ws-ai-bar-name { font-weight: 600; color: var(--text); }
+    .ws-ai-bar-val { color: var(--text-muted); }
+    .ws-ai-bar-track { height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--border) 75%, transparent); overflow: hidden; }
+    .ws-ai-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--mkt-accent), var(--mkt-accent-2)); transition: width .25s ease; }
   </style>
 </head>
 <body>
@@ -240,14 +265,31 @@
           <div class="chart-box"><canvas id="edmTrendCanvas"></canvas></div>
         </div>
 
-        <!-- 8 · Website visits & AI (LIVE monthly from the GA4 website-traffic monthly table) -->
+        <!-- 8 · Website visits & AI (LIVE from the GA4 website-traffic tables) — copies the
+             "GA4 Website Traffic & AI Tool Visits" graph from website_search.html, including its
+             By financial year / Monthly / AI sources breakdown toggle. -->
         <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>Website visits &amp; AI <span class="head-info"
-              data-info="Website visits (bars), visits sent from AI tools like ChatGPT and Gemini (faded line), and enquiries (green line), month by month. The dashed line is the benchmark — last year's sessions divided by 12. Follows the financial-year toggle (or a custom date range); starts April 2023 (GA4 go-live)."
-              data-src="GA4 website analytics (monthly) + enquiries"></span></h3>
+          <div class="card-head" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h3 style="margin:0">Website visits &amp; AI <span class="head-info"
+              data-info="Website visits (bars), visits sent from AI tools like ChatGPT and Gemini (faded line), and enquiries (green line). The dashed line is the benchmark — last year's sessions divided by 12. Toggle: By financial year (FY22–FY27), Monthly (month-by-month), or AI sources breakdown (reveals the per-tool panel). Follows the financial-year toggle / custom date range; traffic starts April 2023 (GA4 go-live)."
+              data-src="GA4 website analytics + enquiries"></span></h3>
+            <div class="segmented seg-sm" id="webAiModeSeg" aria-label="Chart view" style="margin-left:auto">
+              <button data-mode="fy">By financial year</button>
+              <button class="active" data-mode="monthly">Monthly</button>
+              <button data-mode="sources">AI sources breakdown</button>
+            </div>
           </div>
-          <div class="chart-box"><canvas id="webAiCanvas"></canvas></div>
+          <div class="ws-graph-split no-panel" id="webAiSplit">
+            <div class="chart-box"><canvas id="webAiCanvas"></canvas></div>
+            <div class="ws-ai-panel" id="webAiPanel" style="display:none">
+              <div class="ws-ai-panel-head">
+                <span class="ws-ai-panel-title">AI tool sources</span>
+                <span class="ws-ai-panel-sub" id="webAiPanelSub"></span>
+              </div>
+              <div class="ws-ai-panel-stats" id="webAiPanelStats"></div>
+              <div class="ws-ai-bars" id="webAiBars"></div>
+            </div>
+          </div>
         </div>
 
         <!-- 10 · Leads by source -->
@@ -854,31 +896,186 @@
         borderColor: color, borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0,
         fill: false, tension: 0, yAxisID: 'ySessions', order: 0 };
     }
+
+    // ----- "By financial year" + "AI sources breakdown" mode helpers (ported from
+    //       website_search.html's GA4 traffic card) -----
+    var WEBAI_FYS = ['FY22', 'FY23', 'FY24', 'FY25', 'FY26', 'FY27'];
+    function selWebAiMode() {
+      var b = document.querySelector('#webAiModeSeg button.active');
+      return b ? b.getAttribute('data-mode') : 'monthly';
+    }
+    function webAiFmtNum(n) { return (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString(); }
+    function webAiFmtPct(num, den, digits) {
+      if (!den || num == null || isNaN(num)) return '0.00%';
+      return ((Number(num) / Number(den)) * 100).toFixed(digits != null ? digits : 2) + '%';
+    }
+    // Aggregate the AI-sources map across the monthly series for one FY ('all' = every month) —
+    // byFy carries no per-FY aiSources, so we roll it up from trafficByMonth (which does).
+    function webAiAggAiSources(fyKey) {
+      var merged = {};
+      (WST.trafficByMonth || []).forEach(function (m) {
+        if (fyKey !== 'all' && String(m.fy || '').toLowerCase() !== fyKey) return;
+        var s = m.aiSources || {};
+        Object.keys(s).forEach(function (k) { merged[k] = (merged[k] || 0) + (Number(s[k]) || 0); });
+      });
+      return merged;
+    }
+    // Per-FY snapshot rows (FY22–FY27) from WST.byFy, with AI sources rolled up from the months.
+    function webAiTrafficRows() {
+      return WEBAI_FYS.map(function (fy) {
+        var live = (WST.byFy || {})[fy] || null;
+        var fyEnd = (live && live.fyEnd != null) ? Number(live.fyEnd) : (2000 + parseInt(fy.slice(2), 10));
+        return {
+          fy: fy, fyKey: fy.toLowerCase(), fyEnd: fyEnd,
+          sessions: (live && live.sessions != null) ? Number(live.sessions) : 0,
+          aiVisits: (live && live.aiVisits != null) ? Number(live.aiVisits) : 0,
+          aiSources: webAiAggAiSources(fy.toLowerCase()),
+        };
+      });
+    }
+    // Enquiries total for an FY key (marketing 3-bucket ENQ, same series as the monthly line).
+    function webAiEnqForFy(fyKey) {
+      if (!ENQ) return 0;
+      if (fyKey === 'all') return (ENQ.total && ENQ.total.total) || 0;
+      var r = (ENQ.byFy || {})[fyEndOf(fyKey)];
+      return r ? (Number(r.total) || 0) : 0;
+    }
+    // FY-view sessions benchmark = total sessions ÷ the number of FYs that actually have sessions.
+    function webAiFyBenchmark(rows) {
+      var withData = (rows || []).filter(function (r) { return Number(r.sessions) > 0; });
+      if (!withData.length) return null;
+      var total = withData.reduce(function (a, r) { return a + (Number(r.sessions) || 0); }, 0);
+      return { value: Math.round(total / withData.length), label: 'Benchmark' };
+    }
+    // Fill the "AI tool sources" side panel for the selected FY row (sources mode only).
+    function webAiFillPanel(sel) {
+      var subEl = document.getElementById('webAiPanelSub');
+      var statsEl = document.getElementById('webAiPanelStats');
+      var barsEl = document.getElementById('webAiBars');
+      if (!statsEl || !barsEl) return;
+      var sourcesList = sortedAiSources(sel.aiSources);
+      var topSrc = sourcesList.length ? (sourcesList[0].source + ' (' + webAiFmtNum(sourcesList[0].visits) + ')') : 'None recorded';
+      if (subEl) subEl.textContent = sel.fy;
+      statsEl.innerHTML =
+        '<div class="ws-ai-stat"><div class="k">Visits from AI Tools</div>' +
+          '<div class="v">' + esc(webAiFmtNum(sel.aiVisits)) + '</div>' +
+          '<div class="s">' + esc(sourcesList.length + (sourcesList.length === 1 ? ' AI source' : ' AI sources')) + '</div></div>' +
+        '<div class="ws-ai-stat"><div class="k">AI Share &amp; Top Source</div>' +
+          '<div class="v">' + esc(webAiFmtPct(sel.aiVisits, sel.sessions, 2)) + '</div>' +
+          '<div class="s">Top: ' + esc(topSrc) + '</div></div>';
+      if (!sourcesList.length) {
+        barsEl.innerHTML = '<div class="muted" style="font-size:13px;text-align:center;padding:24px 8px">' +
+          'No AI-tool referral visits recorded in ' + esc(sel.fy) + '.</div>';
+      } else {
+        var maxVisits = sourcesList[0].visits || 1;
+        barsEl.innerHTML = sourcesList.map(function (item) {
+          var pctOfAi = webAiFmtPct(item.visits, sel.aiVisits, 1);
+          var widthPct = Math.max(4, Math.round((item.visits / maxVisits) * 100));
+          return '<div class="ws-ai-bar-row"><div class="ws-ai-bar-top">' +
+              '<span class="ws-ai-bar-name">' + esc(item.source) + '</span>' +
+              '<span class="ws-ai-bar-val"><strong>' + esc(webAiFmtNum(item.visits)) + '</strong> (' + esc(pctOfAi) + ')</span>' +
+            '</div><div class="ws-ai-bar-track"><div class="ws-ai-bar-fill" style="width:' + widthPct + '%"></div></div></div>';
+        }).join('');
+      }
+    }
     function renderWebAiChart() {
       var el = document.getElementById('webAiCanvas');
       if (!el) return;
       if (_webAiChart) { _webAiChart.destroy(); _webAiChart = null; }
+
+      // A custom date range always forces the Monthly view (the per-FY + AI-sources modes don't
+      // apply to an arbitrary day window — mirrors website_search.html). Show/hide the side panel.
+      var mode = CUSTOM ? 'monthly' : selWebAiMode();
+      var showPanel = (mode === 'sources');
+      var splitEl = document.getElementById('webAiSplit');
+      var panelEl = document.getElementById('webAiPanel');
+      if (panelEl) panelEl.style.display = showPanel ? '' : 'none';
+      if (splitEl) splitEl.classList.toggle('no-panel', !showPanel);
+
       if (!WST.loaded) { setChartNote('webAiCanvas', 'Loading…'); return; }
 
+      var tc = themeColors();
+      var isDark = currentTheme() === 'dark';
+      // Colours mirror website_search.html's "GA4 Website Traffic & AI Tool Visits" chart:
+      // blue session bars (left axis), a FADED AI-visits line + a green Enquiries line sharing the
+      // neutral right axis, and a dashed sessions benchmark on the left axis.
+      var barColor = isDark ? '#5b85ff' : '#3b6ef0';
+      var dimBarColor = isDark ? 'rgba(91, 133, 255, 0.24)' : 'rgba(59, 110, 240, 0.22)';
+      var aiFadedColor = isDark ? 'rgba(245, 185, 95, 0.5)' : 'rgba(224, 139, 26, 0.45)';
+      var enqLineColor = isDark ? '#34d399' : '#0f9d6b';
+      var enqPointIdle = isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(15, 157, 107, 0.35)';
+      var rightAxisColor = isDark ? '#cbd5e1' : '#64748b';
+      var benchColor = isDark ? '#cbd5e1' : '#64748b';
+
+      // ===== By financial year — bars FY22–FY27, spotlighting the selected FY =====
+      if (mode === 'fy') {
+        var fyRows = webAiTrafficRows();
+        var activeKey = selFyKey();   // 'all' | 'fy22'..'fy27'
+        var fyLabels = fyRows.map(function (r) { return r.fy; });
+        var fyBarColors = fyRows.map(function (r) { return (activeKey === 'all' || r.fyKey === activeKey) ? barColor : dimBarColor; });
+        var fyEnqRadii = fyRows.map(function (r) { return (activeKey !== 'all' && r.fyKey === activeKey) ? 7 : 5; });
+        var fyEnqPts = fyRows.map(function (r) { return (activeKey === 'all' || r.fyKey === activeKey) ? enqLineColor : enqPointIdle; });
+        var fyDatasets = [
+          { type: 'bar', label: 'Website sessions', data: fyRows.map(function (r) { return r.sessions; }),
+            backgroundColor: fyBarColors, borderRadius: 6, maxBarThickness: 54, yAxisID: 'ySessions', order: 2 },
+          { type: 'line', label: 'Visits from AI tools', data: fyRows.map(function (r) { return r.aiVisits; }),
+            borderColor: aiFadedColor, backgroundColor: aiFadedColor, pointBackgroundColor: aiFadedColor,
+            pointBorderColor: isDark ? '#141b2d' : '#ffffff', pointBorderWidth: 1,
+            pointRadius: 3, pointHoverRadius: 5, borderWidth: 1.5, tension: 0.28, yAxisID: 'yAi', order: 1 },
+          { type: 'line', label: 'Enquiries', data: fyRows.map(function (r) { return webAiEnqForFy(r.fyKey); }),
+            borderColor: enqLineColor, backgroundColor: enqLineColor, pointBackgroundColor: fyEnqPts,
+            pointBorderColor: isDark ? '#141b2d' : '#ffffff', pointBorderWidth: 2,
+            pointRadius: fyEnqRadii, pointHoverRadius: 8, borderWidth: 2.5, tension: 0.28, yAxisID: 'yAi', order: 0 },
+        ];
+        var fyBench = webAiFyBenchmark(fyRows);
+        if (fyBench) fyDatasets.push(webAiBenchmarkDataset(fyLabels, fyBench, benchColor));
+        setChartNote('webAiCanvas', null);
+        _webAiChart = new Chart(el.getContext('2d'), {
+          type: 'bar',
+          data: { labels: fyLabels, datasets: fyDatasets },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, ticks: {
+                color: function (ctx) { var r = fyRows[ctx.index]; return (activeKey !== 'all' && r && r.fyKey === activeKey) ? tc.text : tc.muted; },
+                font: function (ctx) { var r = fyRows[ctx.index]; var s = activeKey !== 'all' && r && r.fyKey === activeKey; return { size: 12, weight: s ? '700' : '500' }; } } },
+              ySessions: { type: 'linear', position: 'left', beginAtZero: true, grid: { color: tc.grid },
+                title: { display: true, text: 'Website sessions', color: tc.muted, font: { size: 11, weight: '600' } },
+                ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return v >= 1000 ? (v / 1000) + 'k' : v; } } },
+              yAi: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false },
+                title: { display: true, text: 'Enquiries / AI visits', color: rightAxisColor, font: { size: 11, weight: '600' } },
+                ticks: { color: rightAxisColor, font: { size: 11 }, precision: 0 } },
+            },
+            plugins: {
+              legend: { position: 'top', align: 'end', labels: { color: tc.text, usePointStyle: true, boxWidth: 12, font: { size: 12 } } },
+              tooltip: { callbacks: {
+                title: function (items) { var r = fyRows[items[0].dataIndex]; return r ? r.fy : items[0].label; },
+                label: function (ctx) { return ctx.dataset.label + ': ' + webAiFmtNum(ctx.parsed.y); },
+                afterBody: function (items) {
+                  var r = fyRows[items[0].dataIndex]; if (!r) return '';
+                  var srcs = sortedAiSources(r.aiSources);
+                  var lines = ['AI share of sessions: ' + (r.sessions ? (Math.round((r.aiVisits / r.sessions) * 10000) / 100) + '%' : '—')];
+                  if (srcs.length) lines.push('Top AI: ' + srcs.slice(0, 3).map(function (s) { return s.source + ' (' + s.visits + ')'; }).join(', '));
+                  return lines;
+                },
+              } },
+            },
+          },
+        });
+        return;
+      }
+
+      // ===== Monthly + AI sources breakdown (both draw the month-by-month combo chart) =====
       var rows = trafficMonths();   // one point per calendar month, for the current selection
       if (!rows.length) {
         setChartNote('webAiCanvas', (WST.trafficByMonth && WST.trafficByMonth.length)
           ? 'No monthly website traffic recorded for the selected period.'
           : 'Monthly website traffic appears here after the next website-traffic sync.');
+        if (showPanel) webAiFillPanel({ fy: CUSTOM ? 'Selected range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase()), sessions: 0, aiVisits: 0, aiSources: {} });
         return;
       }
       setChartNote('webAiCanvas', null);
-
-      var tc = themeColors();
-      var isDark = currentTheme() === 'dark';
-      // Colours mirror website_search.html's monthly "GA4 Website Traffic & AI Tool Visits" chart:
-      // blue session bars (left axis), a FADED AI-visits line + a green Enquiries line sharing the
-      // neutral right axis, and a dashed sessions benchmark on the left axis.
-      var barColor = isDark ? '#5b85ff' : '#3b6ef0';
-      var aiFadedColor = isDark ? 'rgba(245, 185, 95, 0.5)' : 'rgba(224, 139, 26, 0.45)';
-      var enqLineColor = isDark ? '#34d399' : '#0f9d6b';
-      var rightAxisColor = isDark ? '#cbd5e1' : '#64748b';
-      var benchColor = isDark ? '#cbd5e1' : '#64748b';
 
       var labels = rows.map(function (r) { return webAiMonthLabel(r.month); });
       var datasets = [
@@ -932,6 +1129,28 @@
           },
         },
       });
+
+      // "AI sources breakdown" mode: fill the side panel from the selected view's rolled-up
+      // AI sources (one FY, all years, or the months inside a custom range).
+      if (showPanel) {
+        var selRow;
+        if (CUSTOM) {
+          var agg = { sessions: 0, aiVisits: 0, aiSources: {} };
+          rows.forEach(function (m) {
+            agg.sessions += Number(m.sessions) || 0; agg.aiVisits += Number(m.aiVisits) || 0;
+            var s = m.aiSources || {}; Object.keys(s).forEach(function (k) { agg.aiSources[k] = (agg.aiSources[k] || 0) + (Number(s[k]) || 0); });
+          });
+          selRow = { fy: 'Selected range', sessions: agg.sessions, aiVisits: agg.aiVisits, aiSources: agg.aiSources };
+        } else if (selFyKey() === 'all') {
+          var all = webAiTrafficRows(), ts = 0, ta = 0, tsrc = {};
+          all.forEach(function (r) { ts += r.sessions; ta += r.aiVisits; Object.keys(r.aiSources).forEach(function (k) { tsrc[k] = (tsrc[k] || 0) + r.aiSources[k]; }); });
+          selRow = { fy: 'All years', sessions: ts, aiVisits: ta, aiSources: tsrc };
+        } else {
+          var fk = selFyKey();
+          selRow = webAiTrafficRows().filter(function (r) { return r.fyKey === fk; })[0] || { fy: fk.toUpperCase(), sessions: 0, aiVisits: 0, aiSources: {} };
+        }
+        webAiFillPanel(selRow);
+      }
     }
 
     // "Revenue vs spend by month" — COPIED from roi.html's renderMonthChart(): a combo chart
@@ -1239,6 +1458,9 @@
     wireSeg('chPartnersSeg', function () {   // exclude/include Bureau + Tailor
       renderMktKpis();                       // updates the Marketing revenue card
       try { renderRoasChannelChart(); } catch (e) { console.error('roas-ch chart', e); }
+    });
+    wireSeg('webAiModeSeg', function () {     // Website visits & AI: By financial year / Monthly / AI sources breakdown
+      try { renderWebAiChart(); } catch (e) { console.error('web-ai chart', e); }
     });
     wireSeg('cmpSeg', function () {       // Compare mode only changes the KPI delta lines
       COMPARE = selCmp();

@@ -1,3 +1,8 @@
-## main task: update marketing.html
-- update "Revenue vs spend by month". copy the graph from roi.html
-- update "Website visits & AI". copy "GA4 Website Traffic & AI Tool Visits" graph from website_search.html
+## main_task: update marketing.html
+1. update "Revenue vs spend by month". copy the graph from roi.html
+2. update "Website visits & AI". copy "GA4 Website Traffic & AI Tool Visits" graph from website_search.html. Make sure to also add the graph_toggles
+
+**graph_toggles**
+By financial year
+Monthly
+AI sources breakdown

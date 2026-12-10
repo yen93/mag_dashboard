@@ -1,0 +1,7 @@
+## main task: update social_platforms.html > Platform: All accounts > "Followers per platform"
+- change the 2 divs into new_divs
+- the LinkedIn section on the left should use the imported linkedin data since it has bigger historical coverage. 
+
+**new_divs:**
+LinkedIn
+Meta

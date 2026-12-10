@@ -91,14 +91,20 @@
     Added the `_cents` tooltip branch (benchmark shows cents, others whole dollars) and relabelled the
     left axis "Marketing spend & revenue" to match roi.html. Header ⓘ copy updated.
   • **"Website visits & AI"** (`renderWebAiChart`, `webAiCanvas`) now mirrors website_search.html's
-    monthly "GA4 Website Traffic & AI Tool Visits" graph: the AI-visits line is now **faded**, a green
-    **Enquiries line** was added (off the already-loaded `ENQ.byMonth` via `webAiEnqForMonth`, sharing
-    the right `yAi` axis), plus a dashed sessions **benchmark** (prev FY total sessions ÷ 12 from
-    `WST.byFy['FY..']`, `webAiMonthlyBenchmark`/`webAiBenchmarkDataset`); added left ("Website sessions")
-    + right ("Enquiries / AI visits", neutral gray) axis titles and moved the legend to top/align-end.
-    `loadEnquiries()` now also calls `renderWebAiChart()` so the Enquiries line appears once enquiries
-    load (the chart may draw first). Header ⓘ copy updated. roi.html/website_search.html NOT modified
-    (copy, not move). Needs a Cloud Run redeploy to go live.
+    "GA4 Website Traffic & AI Tool Visits" graph, INCLUDING its **3-mode toggle** (new `#webAiModeSeg`
+    `.segmented.seg-sm`, `selWebAiMode`, wired via `wireSeg`): **By financial year** (bars FY22–FY27
+    from `webAiTrafficRows()` off `WST.byFy`, spotlighting the active `#fySeg` FY, dimmed others, FY
+    benchmark = total sessions ÷ FYs-with-data), **Monthly** (default — month-by-month combo), and
+    **AI sources breakdown** (the Monthly chart PLUS a side panel `#webAiPanel` of per-tool visit bars
+    for the selected FY, rolled up from `trafficByMonth` aiSources via `webAiAggAiSources`/`webAiFillPanel`;
+    panel CSS `.ws-ai-*`/`.ws-graph-split` ported from website_search.html). All modes: AI-visits line
+    **faded**, a green **Enquiries line** (marketing 3-bucket `ENQ.byMonth`/`ENQ.byFy` via
+    `webAiEnqForMonth`/`webAiEnqForFy` — NOT website_search's AC-matched enquiries, kept consistent with
+    the rest of this page), a dashed sessions **benchmark** (`webAiMonthlyBenchmark`/`webAiFyBenchmark`
+    + `webAiBenchmarkDataset`), left ("Website sessions") + right ("Enquiries / AI visits") axis titles,
+    legend top/align-end. A custom date range forces Monthly (panel hidden). `loadEnquiries()` now also
+    calls `renderWebAiChart()` so the Enquiries line appears once enquiries load. Header ⓘ copy updated.
+    roi.html/website_search.html NOT modified (copy, not move). Needs a Cloud Run redeploy to go live.
 
   **2026-12-08 — "Website visits & AI" chart switched from per-FY to MONTHLY (marketing.html frontend
   only, no app.js bump).** Was 6 per-FY bars (FY22–FY27, selected FY spotlighted) off `WST.byFy`; now a
