@@ -617,9 +617,13 @@
     // Spend here is MARKETING spend (Xero marketing accounts, ex-GST) — no owner/director wages
     // to subtract, so these are plain pass-throughs (the old "exclude owner wages" toggle is gone).
     function effSpend(row) { return (row && row.hasSpend) ? row.totalSpend : null; }
+    // ROI = MARKETING revenue ÷ marketing spend — the SAME basis as the "Return on spend"
+    // KPI card (roi = mRev / spend), so the FY-table ROI column and the card now agree (as the
+    // #fyInfo / KPI tooltips state). Previously divided whole-business row.revenue, which read
+    // many times higher and contradicted both the card and the table's own Marketing revenue column.
     function effRoi(row) {
       var s = effSpend(row);
-      return (row && row.hasRevenue && s) ? row.revenue / s : null;
+      return (row && row.marketingRevenue != null && s) ? row.marketingRevenue / s : null;
     }
     function effMonthSpend(m) { return m.spend; }
 
