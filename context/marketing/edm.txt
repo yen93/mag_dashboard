@@ -29,7 +29,10 @@ LAYOUT (top -> bottom) — REDESIGNED 2026-12-10 per prompts/101226_marketing_ed
      geometry (colW=plotW/N; loops over N); value labels/month ticks thin when N>14/18 (showPointLabels,
      monLblStep). Open rate = ΣuOpens/Σsends (left axis, benchmark 35%), Click rate = ΣuClicks/Σsends
      (right axis, benchmark 1.5%), by each campaign's last-send month; nulls = no sends (dotted gap
-     bridges). Honours the type toggle. aiInsightForChart key is per-period+type
+     bridges). **Has its OWN One-off/All toggle #edmTrendCtSeg (selTrendCt(), DEFAULT 'oneoff' on load;
+     2026-12-11), independent of the page-level #ctBar** — filters one-off newsletters (typeGroup==='oneoff')
+     from automated/split; 'all' = no filter. (The #ctBar still drives the KPIs/type-table/camp-table, not
+     this chart.) aiInsightForChart key is per-period+type
      ('edm-engagement-trend:<fyKey|window|range>:<ct>') so the read matches the shown span. Span pill
      #edmTrendSpanPill + caption reflect the period. Replaces the old "Click rate by month" chart.
   2. **Contact segmentation** (moved up) — single horizontal stacked bar, 4 segments

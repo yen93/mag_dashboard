@@ -296,9 +296,13 @@
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
             <div class="edm-trend-head">
-              <h3>EDM engagement trend: open and click rate <span class="head-info" data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, across the period selected above (financial year or custom date range). Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Click any month on the chart to inspect the individual emails behind that month's rate. Re-slices by the campaign type toggle above." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
+              <h3>EDM engagement trend: open and click rate <span class="head-info" data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, across the period selected above (financial year or custom date range). Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Click any month on the chart to inspect the individual emails behind that month's rate. Use this chart's One-off / All toggle to show just one-off newsletters (the default) or every email type." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
               <span class="edm-pill green">ActiveCampaign · monthly</span>
               <span class="edm-pill blue" id="edmTrendSpanPill">Last 12 months</span>
+              <div class="segmented edm-trend-ct" id="edmTrendCtSeg" aria-label="Email type" style="margin-left:auto">
+                <button class="active" data-tct="oneoff">One-off</button>
+                <button data-tct="all">All</button>
+              </div>
             </div>
             <div class="chart-cap" id="edmTrendCap"></div>
           </div>
@@ -415,6 +419,10 @@
 
     /* ---- Campaign type grouping ---- */
     function selCt() { var b = document.querySelector('#ctBar button.active'); return b ? b.getAttribute('data-ct') : 'all'; }
+    // The EDM engagement-trend chart has its OWN One-off/All toggle (defaults to One-off),
+    // independent of the page-level #ctBar, so the trend reads one-off newsletters by default.
+    function selTrendCt() { var b = document.querySelector('#edmTrendCtSeg button.active'); return b ? b.getAttribute('data-tct') : 'oneoff'; }
+    function trendCtLabel() { return selTrendCt() === 'oneoff' ? 'One-off' : 'All campaigns'; }
     function typeGroup(t) {
       if (t === 'split') return 'split';
       if (t === 'single') return 'oneoff';
@@ -888,7 +896,7 @@
       var wrap = document.getElementById('edmTrendWrap');
       if (!host) return;
 
-      var ct = selCt();
+      var ct = selTrendCt();   // chart's own One-off/All toggle (default One-off), not the page #ctBar
       var pool = trendRowPool();
       var typed = ct === 'all' ? pool : pool.filter(function (r) { return typeGroup(r.type) === ct; });
       // Honour the selected filter. Bounds set for a FY (clamped to today) or custom range; null for
@@ -915,7 +923,7 @@
       var rangeStr = TREND_MON[months[0].getMonth()] + ' ' + months[0].getFullYear() +
         ' – ' + TREND_MON[months[N - 1].getMonth()] + ' ' + months[N - 1].getFullYear();
       var prefix = dateRangeActive() ? 'Selected range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
-      var spanTxt = prefix + ', ' + rangeStr + '.' + (ct !== 'all' ? ' · ' + ctLabel() : '');
+      var spanTxt = prefix + ', ' + rangeStr + '.' + (ct !== 'all' ? ' · ' + trendCtLabel() : '');
       if (cap) cap.textContent = spanTxt;
       var pill = document.getElementById('edmTrendSpanPill');
       if (pill) pill.textContent = dateRangeActive() ? 'Custom range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
@@ -1107,7 +1115,7 @@
         }
       }, {
         key: 'edm-engagement-trend:' + insightPeriod + ':' + ct,
-        title: 'EDM engagement trend — open and click rate by month (' + prefix + (ct !== 'all' ? ', ' + ctLabel() : '') + ')',
+        title: 'EDM engagement trend — open and click rate by month (' + prefix + (ct !== 'all' ? ', ' + trendCtLabel() : '') + ')',
         context: 'Two lines across ' + rangeStr + ': send-weighted open rate (left axis, benchmark 35%) and click rate (right axis, benchmark 1.5%). Gaps = months with no newsletter.'
       });
     }
@@ -1376,6 +1384,7 @@
     wireSeg('fySeg', applyControls);      // FY toggle re-renders both sides (gating + campaign windows)
     wireSeg('cmpSeg', function () { CMP = selCmp(); renderKpis(); });   // Compare basis drives KPI deltas
     wireSeg('lhModeSeg', function () { var b = document.querySelector('#lhModeSeg button.active'); LH_MODE = b ? b.getAttribute('data-mode') : 'pct'; renderListHealth(); });
+    wireSeg('edmTrendCtSeg', function () { _edmSelMonthIdx = null; renderEngagementTrend(); });   // chart-local One-off/All toggle (default One-off)
     (function () { var s = document.getElementById('lhList'); if (s) s.addEventListener('change', renderListHealth); })();
     wireDateRange({ onChange: applyControls });   // custom range overrides the FY toggle
     load();
