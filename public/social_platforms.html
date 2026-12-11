@@ -1920,7 +1920,8 @@
       // graph_1 — "Follower growth". Monthly end-of-month followers (purple) vs a green dashed target
       // line where each month = the PREVIOUS month's ACTUAL followers + `benchGrowthPct`% (not a
       // compounding target-on-target). rows = [{ month:'YYYY-MM', followers:int }]
-      function drawFollowersPaceMonthly(canvasId, rows, benchGrowthPct, color) {
+      function drawFollowersPaceMonthly(canvasId, rows, benchGrowthPct, color, opts) {
+        opts = opts || {};
         var el = document.getElementById(canvasId);
         if (!el || !rows || rows.length < 2) return;
         var tc = themeColors();
@@ -1934,7 +1935,7 @@
             labels: rows.map(function (r) { return monthRangeLbl(r.month); }),
             datasets: [
               {
-                label: 'Followers',
+                label: opts.label || 'Followers',
                 data: rows.map(function (r) { return r.followers; }),
                 borderColor: color || PAL[1],
                 backgroundColor: 'color-mix(in srgb, ' + (color || PAL[1]) + ' 14%, transparent)',
@@ -2347,16 +2348,17 @@
         return linkedinMonthlySeries().filter(function (s) { return s.label === "JC's LinkedIn"; });
       }
 
-      // Right "Other platforms" graph — MAG LinkedIn + Facebook + Instagram, from the month
-      // they all have data (their common start, i.e. Nov 2026).
+      // Right "Other platforms" graph — MAG LinkedIn + Facebook + Instagram across all available
+      // months in the selected FY / custom date range (Instagram starts from Nov 2026 when
+      // weekly snapshots began, while MAG LinkedIn and Facebook span earlier months).
       function otherPlatformsSeries() {
         var mag = linkedinMonthlySeries().filter(function (s) { return s.label === 'MAG LinkedIn'; });
-        return clipSeriesToCommonStart(mag.concat(metaMonthlySeries()));
+        return mag.concat(metaMonthlySeries());
       }
 
       // "Followers per platform" card (All accounts tab) — two graphs: Platform leader
-      // (JC's LinkedIn only, full FY history) and Other platforms (MAG LinkedIn + Facebook +
-      // Instagram, from their common start month).
+      // (JC's LinkedIn only, full FY/range history) and Other platforms (MAG LinkedIn + Facebook +
+      // Instagram across all available months in the selected FY/range).
       function followersByPlatformCard(title, leaderSeries, othersSeries) {
         var leaderPts = (leaderSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
         var otherPts = (othersSeries || []).reduce(function (n, s) { return n + ((s.points && s.points.length) || 0); }, 0);
@@ -2366,20 +2368,14 @@
         // Facebook's earliest reconstructed month, for the footnote.
         var fbPts = fbReconstructedMonths();
         var fbFrom = (fbPts && fbPts.length) ? monthLbl(fbPts[0].month) : null;
-        // The common start month shown on the "Other platforms" graph.
-        var otherFrom = null;
-        (othersSeries || []).forEach(function (s) {
-          if (s.points && s.points.length && (otherFrom == null || s.points[0].month < otherFrom)) otherFrom = s.points[0].month;
-        });
         var note =
           '<p class="sp-why-note">' +
             '<strong>Where each line comes from:</strong> <em>Platform leader</em> is JC\'s LinkedIn, drawn from the ' +
             'imported LinkedIn Analytics follower export, which reaches back across the whole financial year. ' +
-            '<em>Other platforms</em> groups MAG LinkedIn, Facebook and Instagram together' +
-            (otherFrom ? ' from ' + esc(monthLbl(otherFrom)) : '') + ' — the month they all have data. ' +
+            '<em>Other platforms</em> plots MAG LinkedIn, Facebook and Instagram across all available months in the selected period. ' +
             'Facebook is reconstructed from Meta\'s monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '; ' +
             'Instagram only has the weekly snapshots we began recording in Nov 2026 (Meta exposes no Instagram ' +
-            'follower history), so its line lengthens one month at a time from here.' +
+            'follower history), so its line starts in Nov 2026 and lengthens one month at a time from here.' +
           '</p>';
 
         var leaderHasData = (leaderSeries || []).some(function (s) { return s.points && s.points.length; });
@@ -2408,7 +2404,7 @@
         }
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count. Platform leader is JC\'s LinkedIn only (from the imported LinkedIn Analytics history, across the full financial year). Other platforms groups MAG LinkedIn, Facebook and Instagram from the month they all have data (Nov 2026). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots. Respects the Financial year toggle.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count. Platform leader is JC\'s LinkedIn only (from the imported LinkedIn Analytics history, against a 1%/mo target). Other platforms plots MAG LinkedIn, Facebook and Instagram across all available months in the selected period (Instagram starts in Nov 2026). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots. Respects the Financial year and Custom date range filters.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
             chip +
           '</div>' +
           body +
@@ -2666,11 +2662,17 @@
             '</div>' +
           '</div>';
 
-        drawFollowersByPlatformMonthly('allPlatLeaderChart', leaderFollowerSeries);
+        var leaderPts = (leaderFollowerSeries[0] && leaderFollowerSeries[0].points) || [];
+        if (leaderPts.length >= 2) {
+          drawFollowersPaceMonthly('allPlatLeaderChart', leaderPts, 1, ACC_COLORS.james_linkedin, { label: "JC's LinkedIn" });
+        } else {
+          drawFollowersByPlatformMonthly('allPlatLeaderChart', leaderFollowerSeries);
+        }
         aiInsightForChart('allPlatLeaderChartIns', _charts['allPlatLeaderChart'], {
           key: 'sp-all-followers-leader',
-          title: 'Platform leader — followers per month',
-          context: 'End-of-month followers for the leading account (JC’s LinkedIn), full financial-year history from imported LinkedIn Analytics.'
+          title: 'Platform leader — follower growth vs 1%/mo target',
+          context: 'End-of-month followers for the leading account (JC’s LinkedIn) against each month’s 1%-growth target (green dashed line), from imported LinkedIn Analytics.',
+          benchmarks: { monthly_growth_pct: 1 }
         });
         drawFollowersByPlatformMonthly('allPlatOthersChart', otherFollowerSeries);
         aiInsightForChart('allPlatOthersChartIns', _charts['allPlatOthersChart'], {
