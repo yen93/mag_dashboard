@@ -64,8 +64,14 @@
   by any KPI card (still used by `rangeRowForMonths`). **ALIGNED 2026-12-11 (was a divergence):** the
   KPI "Return on spend" card and the "ROI by FY" table's ROI column now BOTH use marketing revenue ÷
   marketing spend (`effRoi()` fixed — see above), so they agree; the revenue-vs-spend month chart's
-  ROI pair was already on that basis. (The table's **Deals won** column still = ALL-AC won `dealsWon`,
-  a different population from the marketing-only **Inbound bookings** card — that gap is by design.)
+  ROI pair was already on that basis. **Also 2026-12-11: the FY table's "Deals won" column now renders
+  `bookingsForFy(r.fyEnd)` (leads-by-source won bookings per FY, null until `BK` loads) INSTEAD of the
+  all-AC `row.dealsWon`, so each row's Deals won matches the "Inbound bookings" card when that FY is
+  selected** (`bookingsForFy()` sits beside `inboundBookings()`; `loadBookings()` already calls
+  `render()` so the table refills once `BK` arrives). NB the table's **Open/Lost** columns still come
+  from the all-AC `pipelineMonths` (`dealsOpen`/`dealsLost`), so Won is marketing-sourced while
+  Open/Lost are whole-pipeline — the `#fyInfo` tooltip spells this out. `row.dealsWon` is now unused by
+  the table too (still used by `rangeRowForMonths` + KPI deltas).
   "Total company revenue" card is display-only (whole-business, feeds no ratio). "Marketing revenue" is the FIRST card
   so it gets the `.kpi-grid .kpi:first-child` highlight (gradient bg + accent value).
   **MARKETING REVENUE card (new 2026-11-04):** marketing-ATTRIBUTED **won** revenue per FY, the sum of

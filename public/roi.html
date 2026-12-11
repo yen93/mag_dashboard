@@ -277,7 +277,7 @@
       </div>
 
       <div class="card col-12">
-        <div class="card-head"><h3>ROI by financial year</h3><span class="head-info" id="fyInfo" data-info="Each year&#39;s revenue, marketing spend, deals and ROI. The ROI column is marketing revenue ÷ marketing spend — the same basis as &#39;Return on spend&#39; above, so the two now agree."></span><div class="spacer"></div><span class="muted" id="roiFyNote">Click a row to filter the page to that FY.</span><span class="chips" id="fyTableChips"></span></div>
+        <div class="card-head"><h3>ROI by financial year</h3><span class="head-info" id="fyInfo" data-info="Each year&#39;s revenue, marketing spend, deals and ROI. Deals won = inbound bookings (won deals from marketing sources — paid ads, organic search, bureau/Tailor), so each row matches the &#39;Inbound bookings&#39; card when that year is selected; Open and Lost are counts across all ActiveCampaign deals. The ROI column is marketing revenue ÷ marketing spend — the same basis as &#39;Return on spend&#39; above, so the two now agree."></span><div class="spacer"></div><span class="muted" id="roiFyNote">Click a row to filter the page to that FY.</span><span class="chips" id="fyTableChips"></span></div>
         <div id="roiFyTable"></div>
       </div>
 
@@ -454,6 +454,14 @@
       return BK.byMonth.reduce(function (a, m) {
         var ok = CUSTOM ? monthInRange(m.month) : (SEL === 'all' || SEL == null || m.fyEnd === SEL);
         return a + (ok ? m.total : 0);
+      }, 0);
+    }
+    // Inbound bookings for ONE financial year (fyEnd=null → all years), for the "ROI by FY" table's
+    // Deals won column — so each row matches the "Inbound bookings" card when that FY is selected.
+    function bookingsForFy(fyEnd) {
+      if (!BK.loaded) return null;
+      return BK.byMonth.reduce(function (a, m) {
+        return a + ((fyEnd == null || m.fyEnd === fyEnd) ? m.total : 0);
       }, 0);
     }
     // A KPI card's OWN label text, excluding the ⓘ info icon that tuckKpiSubs() appends
@@ -1022,7 +1030,8 @@
           render: function (v, r) { return r.marketingRevenue != null ? fmt(r.marketingRevenue, 'currency') : '<span class="muted">—</span>'; } },
         { key: 'totalSpend', label: 'Total spend', unit: 'currency',
           render: function (v, r) { return r.hasSpend ? fmt(effSpend(r), 'currency') : '<span class="muted">—</span>'; } },
-        { key: 'dealsWon', label: 'Deals won', unit: 'count' },
+        { key: 'dealsWon', label: 'Deals won', unit: 'count',
+          render: function (v, r) { var b = bookingsForFy(r.fyEnd); return b != null ? fmt(b, 'count') : '<span class="muted">—</span>'; } },
         { key: 'dealsOpen', label: 'Open', unit: 'count' },
         { key: 'dealsLost', label: 'Lost', unit: 'count' },
         { key: 'roi', label: 'ROI', unit: 'text',
