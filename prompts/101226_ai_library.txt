@@ -1,0 +1,4 @@
+## main_task: update mag_systems.html
+1. rename tab to "Library"
+2. move tab to the last before "More"
+3. make sure to only touch the html pages under "AI & Automation" and never ever update the rest.

@@ -1,0 +1,4 @@
+## main_task: update ticketing.html
+1. beside the "+ New ticket" add "+ Team Checkin"
+2. rename "+ New ticket" to "+ Request"
+3. hide "Team Check-in" from the tabs since we now access this via ticketing.html
