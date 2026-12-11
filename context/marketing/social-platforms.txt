@@ -119,7 +119,10 @@
   hours" — stacked** in a `.sp-kpi-col` on the right. REMOVED from this view: the four other KPI tiles
   (Followers, Posts delivered, Engagements, Engagement rate) and the "Followers over time" chart
   (`allFollowersChart` + its `drawFollowersLine` call — both helpers KEPT, still used by the four per-platform
-  views). KEPT below: the "By account" table, "Video hours vs engagement" (pending) and "Top posts".
+  views). KEPT below: "Video hours vs engagement" (pending) and "Top posts". **The "By account" summary
+  table was REMOVED 2026-12-11** (its row-builder + `BENCH_GROWTH_PCT`/`benchNewFollowers`/`fmtBenchCell`
+  helpers + the `tr.clickrow[data-jump]`→`setPlatform` click-to-jump wiring all deleted; `setPlatform` and
+  the per-platform score cards are unaffected).
   **new_graph** = the existing "Followers per month, by platform" card (`followersByPlatformCard` /
   `drawFollowersByPlatformMonthly`, canvas `allPlatFollowersChart`) relocated to directly BELOW the score
   section; its y-axis now steps every **500 followers** (`ticks.stepSize=500, maxTicksLimit=40`).
@@ -315,6 +318,12 @@
   "N /mo"; same `benchGrowth:1` the score-card meters mark; total row = 1% of total followers), and
   the **"Net new (rate)"** header was renamed **"New followers (rate)"** (cell still `fmtNetNewCell`).
   Frontend-only; needs a Cloud Run redeploy.
+  **By account table REMOVED (2026-12-11).** The whole "By account" summary table card (incl. the
+  Benchmark column added above) was deleted from the "All accounts" view, along with its row-builder,
+  the `BENCH_GROWTH_PCT`/`benchNewFollowers()`/`fmtBenchCell()` helpers and the `tr.clickrow[data-jump]`
+  click-to-jump wiring. The `.sp-grid` now holds only "Editing hours vs no of outputs" (pending) +
+  "Top posts"; `setPlatform`, the score cards and the per-platform views are unaffected. Frontend-only;
+  needs a Cloud Run redeploy.
 
 - **All-accounts intro line removed (2026-12-10).** Dropped the `<p class="sp-context-line">Showing all
   accounts …</p>` sentence that sat above the 4 colored score cards in the "All accounts" view
