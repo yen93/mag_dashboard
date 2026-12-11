@@ -21,8 +21,8 @@ const SRC =
   'Live (Supabase): public.ac_new_contacts_src — new ActiveCampaign contacts whose captured ' +
   "UTM source is linkedin / facebook / instagram, counted by the contact's creation financial year.";
 
-// One row per (platform, FY). fy_end is NULL for the rare contact with no cdate — those still
-// count toward the platform total but not toward any single financial year.
+// One row per (platform, day, FY). fy_end / day are NULL for the rare contact with no cdate —
+// those still count toward the platform total but not toward any single FY or custom date range.
 const SQL = `
   SELECT
     CASE
@@ -30,6 +30,7 @@ const SQL = `
       WHEN lower(src_utm_source) = 'facebook'  THEN 'facebook'
       WHEN lower(src_utm_source) = 'instagram' THEN 'instagram'
     END AS platform,
+    to_char(cdate, 'YYYY-MM-DD') AS day,
     (CASE WHEN cdate IS NULL THEN NULL
           ELSE extract(year from cdate)::int
                + CASE WHEN extract(month from cdate) >= 7 THEN 1 ELSE 0 END
@@ -37,12 +38,13 @@ const SQL = `
     count(*)::int AS n
   FROM public.ac_new_contacts_src
   WHERE lower(src_utm_source) IN ('linkedin', 'facebook', 'instagram')
-  GROUP BY 1, 2`;
+  GROUP BY 1, 2, 3
+  ORDER BY 2 ASC NULLS FIRST`;
 
 const PLATFORMS = ['linkedin', 'facebook', 'instagram'];
 
 export async function getSocialEnquiries() {
-  const empty = () => ({ total: 0, byFy: {} });
+  const empty = () => ({ total: 0, byFy: {}, byDay: [] });
 
   if (!supabaseConfigured()) {
     const byPlatform = {};
@@ -68,6 +70,9 @@ export async function getSocialEnquiries() {
       const fy = Number(r.fy_end);
       byPlatform[p].byFy[fy] = (byPlatform[p].byFy[fy] || 0) + n;
       fyEnds.add(fy);
+    }
+    if (r.day) {
+      byPlatform[p].byDay.push({ d: r.day, n });
     }
   }
 

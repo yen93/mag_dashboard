@@ -967,14 +967,81 @@
         return fmt(n, 'count');
       }
 
-      // ── Data accessors (FY-aware) ───────────────────────────────────────────
+      // ── Data accessors (FY & custom date-range aware) ───────────────────────
       function selectedFyEnd() {
         if (!CURRENT_FY || CURRENT_FY === 'all') return null;
         var m = CURRENT_FY.match(/^fy(\d{2})$/i);
         return m ? 2000 + parseInt(m[1], 10) : null;
       }
 
+      function isCustomRange() {
+        return typeof dateRangeActive === 'function' && dateRangeActive();
+      }
+
+      function isUnfilteredAll() {
+        return !isCustomRange() && selectedFyEnd() == null;
+      }
+
+      function selectedBounds() {
+        if (isCustomRange()) {
+          var r = getDateRange();
+          var from = r.from || null;
+          var to = r.to || null;
+          if (from && to && from > to) { var tmp = from; from = to; to = tmp; }
+          return { from: from, to: to, isCustom: true };
+        }
+        var fy = selectedFyEnd();
+        if (fy == null) return { from: null, to: null, isCustom: false };
+        return { from: (fy - 1) + '-07-01', to: fy + '-06-30', isCustom: false };
+      }
+
+      function rangeLabelText() {
+        var b = selectedBounds();
+        if (!b.isCustom) return CURRENT_FY === 'all' ? 'All financial years' : CURRENT_FY.toUpperCase();
+        if (b.from && b.to) return snapFmt(b.from) + ' – ' + snapFmt(b.to);
+        if (b.from) return 'From ' + snapFmt(b.from);
+        if (b.to) return 'Until ' + snapFmt(b.to);
+        return 'Custom range';
+      }
+
+      function shiftIsoDays(iso, deltaDays) {
+        var dt = new Date(iso + 'T00:00:00Z');
+        dt.setUTCDate(dt.getUTCDate() + deltaDays);
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function shiftIsoYears(iso, deltaYears) {
+        var p = iso.split('-');
+        var y = parseInt(p[0], 10) + deltaYears;
+        var m = parseInt(p[1], 10) - 1;
+        var d = parseInt(p[2], 10);
+        var maxD = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(Math.min(d, maxD)).padStart(2, '0');
+      }
+
       function platformRow(key) {
+        if (isCustomRange()) {
+          var hist = platformHistory(key);
+          var inRange = ((hist && hist.snaps) || []).filter(function (s) { return inSelectedRange(s.d); });
+          if (inRange.length) {
+            var s = inRange[inRange.length - 1];
+            return {
+              platformKey: key,
+              snapshotDate: s.d,
+              followers: s.followers,
+              posts: s.posts,
+              totalEngagement: s.engagement,
+              engagementRate: s.engagementRate
+            };
+          }
+          var pRows = (LIVE.platforms || []).filter(function (r) {
+            return r.platformKey === key && inSelectedRange(r.snapshotDate);
+          });
+          if (!pRows.length) return null;
+          return pRows.slice().sort(function (a, b) {
+            return String(b.snapshotDate).localeCompare(String(a.snapshotDate));
+          })[0];
+        }
         var fy = selectedFyEnd();
         var rows = (LIVE.platforms || []).filter(function (r) { return r.platformKey === key; });
         if (fy != null) {
@@ -992,18 +1059,50 @@
         return bp || null;
       }
 
-      // Is the selected FY the current live FY or All? (Meta Graph API endpoints are live current-window)
+      // Is the selected window overlapping the current live 28-day Meta window?
       function isLiveWindowFy() {
-        return CURRENT_FY === 'all' || CURRENT_FY === 'fy27';
+        var b = selectedBounds();
+        if (!b.isCustom) return CURRENT_FY === 'all' || CURRENT_FY === 'fy27';
+        var today = new Date().toISOString().slice(0, 10);
+        var d28 = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
+        if (b.from && b.from > today) return false;
+        if (b.to && b.to < d28) return false;
+        return true;
       }
 
-      // Check if an ISO date ('YYYY-MM-DD') falls inside the selected Australian Financial Year
-      function inSelectedFy(isoDate) {
-        var fy = selectedFyEnd();
-        if (fy == null || !isoDate) return true;
-        var start = (fy - 1) + '-07-01';
-        var end = fy + '-06-30';
-        return isoDate >= start && isoDate <= end;
+      // Check if an ISO date ('YYYY-MM-DD') falls inside the active FY or custom date range
+      function inSelectedRange(isoDate) {
+        if (!isoDate) return true;
+        var d = String(isoDate).slice(0, 10);
+        var b = selectedBounds();
+        if (b.from && d < b.from) return false;
+        if (b.to && d > b.to) return false;
+        return true;
+      }
+      function inSelectedFy(isoDate) { return inSelectedRange(isoDate); }
+
+      // Check if a month ('YYYY-MM' or 'YYYY-MM-01') overlaps the active FY or custom date range
+      function monthInSelectedRange(monthStr) {
+        if (!monthStr) return true;
+        var ym = String(monthStr).slice(0, 7);
+        var b = selectedBounds();
+        if (b.from && ym < b.from.slice(0, 7)) return false;
+        if (b.to && ym > b.to.slice(0, 7)) return false;
+        return true;
+      }
+
+      // Filter Instagram / Facebook Meta posts by publish date and append formatted date to type
+      function filterMetaPosts(posts) {
+        return (posts || [])
+          .filter(function (p) {
+            return p.date ? inSelectedRange(p.date) : isUnfilteredAll();
+          })
+          .map(function (p) {
+            var typeDisplay = p.type
+              ? (p.date ? p.type + ' · ' + snapFmt(p.date) : p.type)
+              : (p.date ? snapFmt(p.date) : 'Post');
+            return Object.assign({}, p, { type: typeDisplay });
+          });
       }
 
       // Slice imported LinkedIn Analytics for a platform_key ('james_linkedin' | 'mag_linkedin')
@@ -1062,7 +1161,7 @@
           if (dailyEng.some(function (d) { return d.uniqueImpressions != null; })) {
             uniqueImpressions = dailyEng.reduce(function (s, d) { return s + (d.uniqueImpressions || 0); }, 0);
           }
-        } else if (CURRENT_FY === 'all' && raw.discovery && raw.discovery.impressions != null) {
+        } else if (isUnfilteredAll() && raw.discovery && raw.discovery.impressions != null) {
           impressions = raw.discovery.impressions;
           engagements = raw.discovery.engagements != null ? raw.discovery.engagements : null;
         }
@@ -1080,7 +1179,7 @@
           if (dailyVis.some(function (d) { return d.customButtonClicks != null; })) {
             customButtonClicks = dailyVis.reduce(function (s, d) { return s + (d.customButtonClicks || 0); }, 0);
           }
-        } else if (CURRENT_FY === 'all' && raw.pageMetrics) {
+        } else if (isUnfilteredAll() && raw.pageMetrics) {
           if (raw.pageMetrics.pageViews != null) pageViews = raw.pageMetrics.pageViews;
           if (raw.pageMetrics.uniqueVisitors != null) uniqueVisitors = raw.pageMetrics.uniqueVisitors;
           if (raw.pageMetrics.desktopViews != null) desktopViews = raw.pageMetrics.desktopViews;
@@ -1122,10 +1221,10 @@
           ? Math.round((netNew / startFollowers) * 1000) / 10
           : null;
 
-        // Top posts filtered by publishDate (keep undated posts when FY === 'all')
+        // Top posts filtered by publishDate (keep undated posts only when unfiltered All)
         var label = key === 'james_linkedin' ? "JC's LinkedIn" : 'MAG LinkedIn';
         var filteredRawPosts = (raw.topPosts || []).filter(function (p) {
-          return p.publishDate ? inSelectedFy(p.publishDate) : (CURRENT_FY === 'all');
+          return p.publishDate ? inSelectedRange(p.publishDate) : isUnfilteredAll();
         });
         var topPosts = filteredRawPosts.map(function (p) {
           var typeDisplay = p.contentType
@@ -1162,12 +1261,14 @@
           };
         }).sort(function (a, b) { return b.avgImpressions - a.avgImpressions; });
 
-        var hasPeriodData = dailyEng.length > 0 || dailyFol.length > 0 || dailyVis.length > 0 || topPosts.length > 0 || CURRENT_FY === 'all';
+        var hasPeriodData = dailyEng.length > 0 || dailyFol.length > 0 || dailyVis.length > 0 || topPosts.length > 0 || isUnfilteredAll();
         var rangeStart = dailyEng.length ? dailyEng[0].date : (dailyFol.length ? dailyFol[0].date : (dailyVis.length ? dailyVis[0].date : raw.dateStart));
         var rangeEnd = dailyEng.length ? dailyEng[dailyEng.length - 1].date : (dailyFol.length ? dailyFol[dailyFol.length - 1].date : (dailyVis.length ? dailyVis[dailyVis.length - 1].date : raw.dateEnd));
-        var membersReached = (raw.discovery && raw.discovery.membersReached != null)
-          ? raw.discovery.membersReached
-          : uniqueImpressions;
+        var membersReached = uniqueImpressions != null
+          ? uniqueImpressions
+          : ((raw.discovery && raw.discovery.membersReached != null && (isUnfilteredAll() || dailyEng.length === dailyEngAll.length))
+              ? raw.discovery.membersReached
+              : null);
 
         return {
           raw: raw,
@@ -1236,24 +1337,52 @@
           if (li.snaps && li.snaps.length >= 2) {
             snaps = li.snaps;
           }
-        } else if (key === 'mag_facebook' && fb) {
-          if (fb.followers != null) followers = fb.followers;
-          if (fb.views28d != null) seen = fb.views28d;
-          if (fb.postEngagements28d != null) engagements = fb.postEngagements28d;
-          if (fb.newFollows28d != null && netNew == null) {
-            netNew = fb.newFollows28d;
-            netNewRate = followers > 0 ? Math.round((netNew / followers) * 1000) / 10 : null;
+        } else if (key === 'mag_facebook') {
+          if (isCustomRange()) {
+            var fbFolPts = fbReconstructedMonths();
+            if (followers == null && fbFolPts && fbFolPts.length) followers = fbFolPts[fbFolPts.length - 1].followers;
+            var fbTrendIn = (LIVE.fbTrend || []).filter(function (r) { return monthInSelectedRange(r.month); });
+            if (fbTrendIn.some(function (r) { return r.views != null; })) {
+              seen = fbTrendIn.reduce(function (s, r) { return s + (r.views || 0); }, 0);
+            }
+            if (fbTrendIn.some(function (r) { return r.interactions != null; })) {
+              engagements = fbTrendIn.reduce(function (s, r) { return s + (r.interactions || 0); }, 0);
+            }
+            if (engagements != null && seen > 0) {
+              engRate = Math.round((engagements / seen) * 1000) / 10;
+            }
+          } else if (fb) {
+            if (fb.followers != null) followers = fb.followers;
+            if (fb.views28d != null) seen = fb.views28d;
+            if (fb.postEngagements28d != null) engagements = fb.postEngagements28d;
+            if (fb.newFollows28d != null && netNew == null) {
+              netNew = fb.newFollows28d;
+              netNewRate = followers > 0 ? Math.round((netNew / followers) * 1000) / 10 : null;
+            }
+            if (engagements != null && seen > 0) {
+              engRate = Math.round((engagements / seen) * 1000) / 10;
+            }
           }
-          if (engagements != null && seen > 0) {
-            engRate = Math.round((engagements / seen) * 1000) / 10;
-          }
-        } else if (key === 'mag_instagram' && ig) {
-          if (ig.followers != null) followers = ig.followers;
-          if (ig.reach28d != null) seen = ig.reach28d;
-          if (ig.recentEngagement != null) engagements = ig.recentEngagement;
-          if (ig.recentPosts != null && posts == null) posts = ig.recentPosts;
-          if (engagements != null && seen > 0) {
-            engRate = Math.round((engagements / seen) * 1000) / 10;
+        } else if (key === 'mag_instagram') {
+          if (isCustomRange()) {
+            var igTrendIn = (LIVE.igTrend || []).filter(function (r) { return monthInSelectedRange(r.month); });
+            if (igTrendIn.some(function (r) { return r.reach != null; })) {
+              seen = igTrendIn.reduce(function (s, r) { return s + (r.reach || 0); }, 0);
+            }
+            if (igTrendIn.some(function (r) { return r.interactions != null; })) {
+              engagements = igTrendIn.reduce(function (s, r) { return s + (r.interactions || 0); }, 0);
+            }
+            if (engagements != null && seen > 0) {
+              engRate = Math.round((engagements / seen) * 1000) / 10;
+            }
+          } else if (ig) {
+            if (ig.followers != null) followers = ig.followers;
+            if (ig.reach28d != null) seen = ig.reach28d;
+            if (ig.recentEngagement != null) engagements = ig.recentEngagement;
+            if (ig.recentPosts != null && posts == null) posts = ig.recentPosts;
+            if (engagements != null && seen > 0) {
+              engRate = Math.round((engagements / seen) * 1000) / 10;
+            }
           }
         }
 
@@ -1283,10 +1412,29 @@
         return best;
       }
 
+      function pickPriorSnap(snaps, latest) {
+        if (!latest || !snaps || !snaps.length) return null;
+        var lt = snapT(latest.d);
+        var older = snaps.filter(function (s) { return snapT(s.d) < lt; });
+        if (!older.length) return null;
+        var far = older.filter(function (s) { return snapT(s.d) <= lt - 28 * 86400000; });
+        return far.length ? far[far.length - 1] : older[0];
+      }
+
       function snapPair(snaps, latest, prior) {
         if (!latest) return { latest: null, base: null };
         if (CURRENT_CMP === 'prev') return { latest: latest, base: prior || null };
         return { latest: latest, base: yearAgoSnap(snaps, latest.d) };
+      }
+
+      // Pick the latest snapshot within the active date filter, compared against the full history
+      function snapPairInRange(allSnaps) {
+        var list = allSnaps || [];
+        var inRange = list.filter(function (s) { return inSelectedRange(s.d); });
+        if (!inRange.length) return { latest: null, base: null };
+        var latest = inRange[inRange.length - 1];
+        var prior = pickPriorSnap(list, latest);
+        return snapPair(list, latest, prior);
       }
 
       function cmpLabel() {
@@ -1297,11 +1445,15 @@
         var el = document.getElementById('cmpRange');
         if (!el) return;
         var aud = LIVE.audience;
-        if (!aud || !aud.latest) {
-          el.textContent = '';
+        if (!aud || !aud.snaps || !aud.snaps.length) {
+          el.textContent = isCustomRange() ? 'Filter: ' + rangeLabelText() : '';
           return;
         }
-        var p = snapPair(aud.snaps, aud.latest, aud.prior);
+        var p = snapPairInRange(aud.snaps);
+        if (!p.latest) {
+          el.textContent = 'No snapshots in ' + rangeLabelText();
+          return;
+        }
         if (!p.base) {
           el.textContent = 'Latest snapshot ' + snapFmt(p.latest.d) + ' · no ' + (CURRENT_CMP === 'prev' ? 'earlier' : 'year-ago') + ' snapshot yet';
         } else {
@@ -1331,8 +1483,11 @@
           .filter(function (h) { return h && h.value != null && h.asOf; })
           .map(function (h) { return { d: h.asOf, value: h.value }; });
         if (!snaps.length) return { latest: null, base: null };
-        var latest = snaps[snaps.length - 1];
-        var prior = snaps.length >= 2 ? snaps[snaps.length - 2] : null;
+        var inRange = snaps.filter(function (s) { return inSelectedRange(s.d); });
+        if (!inRange.length) return { latest: null, base: null };
+        var latest = inRange[inRange.length - 1];
+        var idx = snaps.indexOf(latest);
+        var prior = idx > 0 ? snaps[idx - 1] : null;
         return snapPair(snaps, latest, prior);
       }
 
@@ -1409,37 +1564,67 @@
       }
 
       // "Enquiries traced to social" KPI tile — live from /api/marketing/social-enquiries
-      // (new CRM contacts whose UTM source is a social channel, per financial year).
-      // platformKeys ⊆ ['linkedin','facebook','instagram']; the value respects the selected FY
-      // (all-FY total when CURRENT_FY === 'all'), with a FY-over-FY delta otherwise.
+      // (new CRM contacts whose UTM source is a social channel, per financial year or custom range).
+      // platformKeys ⊆ ['linkedin','facebook','instagram']; respects both FY toggle and custom date range.
       function enquiriesTile(platformKeys, info) {
         var se = LIVE.socialEnq;
+        var custom = isCustomRange();
+        var b = selectedBounds();
         var fy = selectedFyEnd();                 // null when CURRENT_FY === 'all'
         var haveData = !!(se && se.byPlatform);
         var val = null, prior = null;
+        var subHtml = '';
+
         if (haveData) {
-          val = 0;
-          if (fy != null) prior = 0;
-          platformKeys.forEach(function (k) {
-            var p = se.byPlatform[k];
-            if (!p) return;
-            if (fy == null) {
-              val += p.total || 0;
-            } else {
-              val += (p.byFy && p.byFy[fy]) || 0;
-              prior += (p.byFy && p.byFy[fy - 1]) || 0;
+          if (custom) {
+            val = 0;
+            var canCmp = !!(b.from && b.to);
+            var pFrom = null, pTo = null;
+            if (canCmp) {
+              prior = 0;
+              if (CURRENT_CMP === 'yoy') {
+                pFrom = shiftIsoYears(b.from, -1);
+                pTo = shiftIsoYears(b.to, -1);
+              } else {
+                var spanDays = Math.round((snapT(b.to) - snapT(b.from)) / 86400000) + 1;
+                pTo = shiftIsoDays(b.from, -1);
+                pFrom = shiftIsoDays(pTo, -(spanDays - 1));
+              }
             }
-          });
+            platformKeys.forEach(function (k) {
+              var p = se.byPlatform[k];
+              if (!p || !p.byDay) return;
+              p.byDay.forEach(function (row) {
+                if (inSelectedRange(row.d)) val += row.n || 0;
+                if (canCmp && row.d >= pFrom && row.d <= pTo) prior += row.n || 0;
+              });
+            });
+            subHtml = canCmp
+              ? deltaHtmlFromPair(val, prior)
+              : '<div class="delta">' + esc(rangeLabelText()) + ' · traceable minimum</div>';
+          } else {
+            val = 0;
+            if (fy != null) prior = 0;
+            platformKeys.forEach(function (k) {
+              var p = se.byPlatform[k];
+              if (!p) return;
+              if (fy == null) {
+                val += p.total || 0;
+              } else {
+                val += (p.byFy && p.byFy[fy]) || 0;
+                prior += (p.byFy && p.byFy[fy - 1]) || 0;
+              }
+            });
+            subHtml = fy == null
+              ? '<div class="delta">All financial years · traceable minimum</div>'
+              : deltaHtmlFromPair(val, prior);
+          }
         }
         var src = 'New enquiries (ActiveCampaign), grouped by the social channel each one came from.';
         return kpiTile(
           'Enquiries traced to social',
           val == null ? PENDING_CHIP : fmt(val, 'count'),
-          val == null
-            ? '<div class="delta">Not available yet</div>'
-            : (fy == null
-                ? '<div class="delta">All financial years · traceable minimum</div>'
-                : deltaHtmlFromPair(val, prior)),
+          val == null ? '<div class="delta">Not available yet</div>' : subHtml,
           info,
           src
         );
@@ -2003,7 +2188,11 @@
         var host = document.getElementById(hostId);
         if (!host) return;
         if (!posts || !posts.length) {
-          host.innerHTML = pendingBox('Top posts not connected for this view', 'Individual post metrics will appear here once this platform\'s post-level feed is connected.');
+          if (opts.hasUnfilteredPosts || isCustomRange()) {
+            host.innerHTML = '<div class="sp-pending-box"><strong>No posts in ' + esc(rangeLabelText()) + '</strong><span>Try widening the date range or switching financial years to view posts from other periods.</span></div>';
+          } else {
+            host.innerHTML = pendingBox('Top posts not connected for this view', 'Individual post metrics will appear here once this platform\'s post-level feed is connected.');
+          }
           return;
         }
         var rows = posts.map(function (p) {
@@ -2075,7 +2264,7 @@
         var fr = LIVE.fbFollowers;
         if (!fr || !fr.data || !fr.data.length) return null;
         return fr.data
-          .filter(function (r) { return r.followers != null && inSelectedFy(r.month + '-01'); })
+          .filter(function (r) { return r.followers != null && monthInSelectedRange(r.month); })
           .map(function (r) { return { month: r.month, followers: r.followers }; });
       }
 
@@ -2118,10 +2307,10 @@
           var raw = LIVE.linkedin && LIVE.linkedin[pm.key];
           var daily = raw && raw.latestFollowerDaily;
           // Patch ONLY the current month, and only when: the daily reading falls in the current
-          // month, that month is within the FY in view, and the import hasn't already covered it.
+          // month, that month overlaps the active date filter, and the import hasn't already covered it.
           if (daily && daily.followers != null && daily.date &&
               daily.date.slice(0, 7) === nowMonth &&
-              inSelectedFy(nowMonth + '-01') &&
+              monthInSelectedRange(nowMonth) &&
               !pts.some(function (p) { return p.month === nowMonth; })) {
             pts = pts.concat([{ month: nowMonth, followers: daily.followers }]);
           }
@@ -2288,11 +2477,7 @@
         // chips use), so it updates when the Compare toggle flips. When a comparison point
         // is missing it says so plainly instead of showing a stale "since FY start" figure.
         var snaps = (stats && stats.snaps) || [];
-        var cmpPair = snapPair(
-          snaps,
-          snaps.length ? snaps[snaps.length - 1] : null,
-          snaps.length >= 2 ? snaps[snaps.length - 2] : null
-        );
+        var cmpPair = snapPairInRange(snaps);
         var deltaHtml;
         if (!cmpPair.latest || cmpPair.latest.followers == null) {
           deltaHtml = '<div class="sp-acct-delta">Not enough data to compare yet</div>';
@@ -2435,17 +2620,24 @@
             kpiColHtml +
           '</div>';
 
-        var allTopPosts = (isLiveWindowFy() ? LIVE.topPosts : []).slice();
-        if (isLiveWindowFy() && LIVE.fbTopPosts && LIVE.fbTopPosts.length) allTopPosts = allTopPosts.concat(LIVE.fbTopPosts);
+        var allTopPosts = filterMetaPosts(LIVE.topPosts);
+        var filteredFbPosts = filterMetaPosts(LIVE.fbTopPosts);
+        if (filteredFbPosts.length) allTopPosts = allTopPosts.concat(filteredFbPosts);
         var jlLi = liDataForFy('james_linkedin');
         var mlLi = liDataForFy('mag_linkedin');
         if (jlLi && jlLi.topPosts && jlLi.topPosts.length) allTopPosts = allTopPosts.concat(jlLi.topPosts);
         if (mlLi && mlLi.topPosts && mlLi.topPosts.length) allTopPosts = allTopPosts.concat(mlLi.topPosts);
         var topSources = [];
-        if (isLiveWindowFy() && LIVE.topPosts.length) topSources.push('Instagram');
-        if (isLiveWindowFy() && LIVE.fbTopPosts && LIVE.fbTopPosts.length) topSources.push('Facebook');
+        if (filterMetaPosts(LIVE.topPosts).length) topSources.push('Instagram');
+        if (filteredFbPosts.length) topSources.push('Facebook');
         if (jlLi && jlLi.topPosts && jlLi.topPosts.length) topSources.push("JC's LinkedIn");
         if (mlLi && mlLi.topPosts && mlLi.topPosts.length) topSources.push('MAG LinkedIn');
+        var hasAnyUnfilteredPosts = !!(
+          (LIVE.topPosts && LIVE.topPosts.length) ||
+          (LIVE.fbTopPosts && LIVE.fbTopPosts.length) ||
+          (LIVE.linkedin && LIVE.linkedin.james_linkedin && LIVE.linkedin.james_linkedin.topPosts && LIVE.linkedin.james_linkedin.topPosts.length) ||
+          (LIVE.linkedin && LIVE.linkedin.mag_linkedin && LIVE.linkedin.mag_linkedin.topPosts && LIVE.linkedin.mag_linkedin.topPosts.length)
+        );
 
         root.innerHTML =
           scoreLayoutHtml +
@@ -2486,7 +2678,7 @@
           title: 'Other platforms — followers per month',
           context: 'End-of-month followers for MAG LinkedIn, Facebook and Instagram (one line each), from weekly snapshots / reconstruction.'
         });
-        mountTopPostsTable('allTopPostsHost', allTopPosts);
+        mountTopPostsTable('allTopPostsHost', allTopPosts, { hasUnfilteredPosts: hasAnyUnfilteredPosts });
       }
 
       // Shared LinkedIn helpers (Audience demographics + Follows card + Import pill)
@@ -2560,20 +2752,22 @@
         var li = liDataForFy('james_linkedin');
         var hasLi = !!(li && li.hasPeriodData);
         var hist = platformHistory('james_linkedin');
-        var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
+        var pair = hist ? snapPairInRange(hist.snaps) : { latest: null, base: null };
         var nl = LIVE.content && LIVE.content.li_newsletter_subscribers_james;
-        var nlVal = (nl && nl.value != null) ? nl.value : null;
+        var nlPair = contentMetricPair('li_newsletter_subscribers_james');
+        var nlVal = (nlPair.latest && nlPair.latest.value != null)
+          ? nlPair.latest.value
+          : ((isLiveWindowFy() && nl && nl.value != null) ? nl.value : null);
 
-        // All compare-driven delta chips read the snapshot pair (latest vs the chosen
+        // All compare-driven delta chips read the snapshot pair (latest in range vs the chosen
         // comparison basis), so every card honours the Compare toggle uniformly — and
         // the same pair feeds the Δ Compare modal rows below.
         var folDeltaHtml = deltaHtmlFromPair(pair.latest && pair.latest.followers, pair.base && pair.base.followers);
 
         // Newsletter subscribers now carry a weekly history (content_social_metrics_history),
         // so they get a compare-driven chip just like the follower-snapshot cards.
-        var nlPair = contentMetricPair('li_newsletter_subscribers_james');
         var nlDelta = nlVal == null
-          ? '<div class="delta">Not available yet</div>'
+          ? '<div class="delta">' + (isCustomRange() ? 'No snapshot in ' + esc(rangeLabelText()) : 'Not available yet') + '</div>'
           : deltaHtmlFromPair(nlPair.latest ? nlPair.latest.value : nlVal, nlPair.base && nlPair.base.value);
 
         // Δ Compare modal rows — the comparable (snapshot-backed) metrics, taken from the
@@ -2729,7 +2923,11 @@
         if (hasEngMonthly) {
           drawMonthlyMetricBar('jlEngMonthlyChart', monthlyEng, 'engagements', { benchmark: 30, benchLabel: 'Benchmark', label: 'Engagements', color: jcColor, valueLabels: true });
         }
-        mountTopPostsTable('jlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Published', seenLabel: 'Impressions' });
+        mountTopPostsTable('jlTopPostsHost', hasLi ? li.topPosts : [], {
+          typeLabel: 'Published',
+          seenLabel: 'Impressions',
+          hasUnfilteredPosts: !!(li && li.raw && li.raw.topPosts && li.raw.topPosts.length)
+        });
         drawLiDemographics('jl', li && li.demographics);
 
         // The Δ Compare button is live on this tab whenever a follower snapshot exists.
@@ -2749,7 +2947,7 @@
         var li = liDataForFy('mag_linkedin');
         var hasLi = !!(li && li.hasPeriodData);
         var hist = platformHistory('mag_linkedin');
-        var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
+        var pair = hist ? snapPairInRange(hist.snaps) : { latest: null, base: null };
 
         // Every card honours the Compare toggle via the same latest-vs-base snapshot pair, which
         // also feeds the Δ Compare modal rows below.
@@ -2914,7 +3112,11 @@
             benchmarks: { engagements_per_month: 25 }
           });
         }
-        mountTopPostsTable('mlTopPostsHost', hasLi ? li.topPosts : [], { typeLabel: 'Type / Published', seenLabel: 'Impressions' });
+        mountTopPostsTable('mlTopPostsHost', hasLi ? li.topPosts : [], {
+          typeLabel: 'Type / Published',
+          seenLabel: 'Impressions',
+          hasUnfilteredPosts: !!(li && li.raw && li.raw.topPosts && li.raw.topPosts.length)
+        });
         drawLiDemographics('ml', li && li.demographics);
 
         // The Δ Compare button is live on this tab whenever a follower snapshot exists (mirrors JC).
@@ -2927,10 +3129,11 @@
         var root = document.getElementById('spViewRoot');
         var st = accountStats('mag_facebook');
         var hist = platformHistory('mag_facebook');
-        var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
+        var pair = hist ? snapPairInRange(hist.snaps) : { latest: null, base: null };
+        var custom = isCustomRange();
         var fb = isLiveWindowFy() && LIVE.metaFb && LIVE.metaFb.facebook;
         var fbTrend = LIVE.fbTrend || [];
-        var fbPosts = isLiveWindowFy() ? (LIVE.fbTopPosts || []) : [];
+        var fbPosts = filterMetaPosts(LIVE.fbTopPosts);
         var fbColor = ACC_COLORS.mag_facebook;
 
         // Imported Facebook Audience CSV (age & gender, top cities, top countries).
@@ -2940,29 +3143,40 @@
         var hasFbCtry = !!(fbAud && fbAud.countries && fbAud.countries.length);
         var hasFbAud = hasFbAg || hasFbLoc || hasFbCtry;
 
-        // Live 28-day Meta figures behind the KPI cards.
-        var fbViewsVal = fb ? (fb.mediaViews28d != null ? fb.mediaViews28d : fb.views28d) : null;
-        var fbVisitsVal = fb ? (fb.pageVisits28d != null ? fb.pageVisits28d : fb.views28d) : null;
-        var fbVideoViewsVal = fb && fb.videoViews28d != null ? fb.videoViews28d : null;
-        var fbInteractionsVal = fb && fb.postEngagements28d != null ? fb.postEngagements28d : null;
-        var fbClicksVal = fb && fb.linkClicks28d != null ? fb.linkClicks28d : null;
-        if (fbClicksVal == null && fbPosts.some(function (p) { return p.linkClicks != null; })) {
-          fbClicksVal = fbPosts.reduce(function (s, p) { return s + (p.linkClicks || 0); }, 0);
-        }
-
-        // ── Monthly series for the sparklines + the three headline graphs (all FY-aware) ──
+        // ── Monthly series for the sparklines + the three headline graphs (FY & custom-range aware) ──
         // graph_1 followers = Meta-reconstructed end-of-month history; graph_2 views +
         // graph_3 interactions = per-month sums from public.meta_fb_monthly (fbTrend).
         var fbFollowersMonthly = fbReconstructedMonths();
         var hasFolMonthly = !!(fbFollowersMonthly && fbFollowersMonthly.length >= 2);
         var fbViewsMonthly = fbTrend
-          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
+          .filter(function (r) { return r.views != null && monthInSelectedRange(r.month); })
           .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
         var hasViewsMonthly = fbViewsMonthly.length >= 1;
         var fbInterMonthly = fbTrend
-          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
+          .filter(function (r) { return r.interactions != null && monthInSelectedRange(r.month); })
           .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
         var hasInterMonthly = fbInterMonthly.length >= 1;
+
+        // KPI figures: under a custom range, Views & Interactions sum the filtered monthly series;
+        // in FY mode, use the live 28-day Meta figures.
+        var fbViewsVal = custom
+          ? (hasViewsMonthly ? fbViewsMonthly.reduce(function (s, r) { return s + (r.views || 0); }, 0) : null)
+          : (fb ? (fb.mediaViews28d != null ? fb.mediaViews28d : fb.views28d) : null);
+        var fbVisitsVal = fb ? (fb.pageVisits28d != null ? fb.pageVisits28d : fb.views28d) : null;
+        var fbVideoViewsVal = fb && fb.videoViews28d != null ? fb.videoViews28d : null;
+        var fbInteractionsVal = custom
+          ? (hasInterMonthly ? fbInterMonthly.reduce(function (s, r) { return s + (r.interactions || 0); }, 0) : null)
+          : (fb && fb.postEngagements28d != null ? fb.postEngagements28d : null);
+        var fbClicksVal = (!custom && fb && fb.linkClicks28d != null) ? fb.linkClicks28d : null;
+        if (fbClicksVal == null && fbPosts.some(function (p) { return p.linkClicks != null; })) {
+          fbClicksVal = fbPosts.reduce(function (s, p) { return s + (p.linkClicks || 0); }, 0);
+        }
+        var fbEngRate = custom
+          ? ((fbViewsVal && fbViewsVal > 0 && fbInteractionsVal != null) ? Math.round((fbInteractionsVal / fbViewsVal) * 1000) / 10 : null)
+          : st.engRate;
+        var fbViewsSub = custom ? ('Monthly sum · ' + esc(rangeLabelText())) : 'Last 28 days';
+        var fbInterSub = custom ? ('Monthly sum · ' + esc(rangeLabelText())) : 'Last 28 days · post interactions';
+        var fbEngSub = custom ? 'Interactions ÷ views (range)' : 'Engagements ÷ page views (28d)';
 
         // Latest 28-day-window snapshot (meta_fb_metric_daily, captured daily) — supplies the
         // Followers card's Follows / Unfollows / Net follows and the Video views card's Watch time.
@@ -3008,10 +3222,10 @@
           }) +
           metaKpiCard({
             title: 'Views',
-            info: 'Total Facebook content views in the last 28 days (page_media_view, falling back to page_views_total).',
+            info: 'Total Facebook content views in the last 28 days (page_media_view, falling back to page_views_total), or monthly sum when a custom date range is active.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbViewsVal != null ? fmt(fbViewsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days</div>'
+            deltaHtml: '<div class="delta">' + fbViewsSub + '</div>'
           }) +
           metaKpiCard({
             title: 'Visits',
@@ -3022,10 +3236,10 @@
           }) +
           metaKpiCard({
             title: 'Interactions',
-            info: 'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days.',
+            info: 'Post interactions (reactions, comments, shares and clicks) on the Facebook Page over the last 28 days, or monthly sum when a custom date range is active.',
             src: 'Facebook Page Insights (Meta)',
             valHtml: fbInteractionsVal != null ? fmt(fbInteractionsVal, 'count') : PENDING_CHIP,
-            deltaHtml: '<div class="delta">Last 28 days · post interactions</div>'
+            deltaHtml: '<div class="delta">' + fbInterSub + '</div>'
           }) +
           metaKpiCard({
             title: 'Video views',
@@ -3041,16 +3255,16 @@
         var restKpisHtml = '<div class="sp-kpi-grid">' +
           kpiTile(
             'Engagement rate',
-            st.engRate == null ? PENDING_CHIP : fmtPct(st.engRate, 1),
-            '<div class="delta">Engagements ÷ page views (28d)</div>',
-            '28-day Facebook post engagements divided by 28-day page views.',
+            fbEngRate == null ? PENDING_CHIP : fmtPct(fbEngRate, 1),
+            '<div class="delta">' + fbEngSub + '</div>',
+            'Facebook post engagements divided by page views for the selected period.',
             'Facebook Page Insights (Meta)'
           ) +
           kpiTile(
             'Link clicks',
             fbClicksVal != null ? fmt(fbClicksVal, 'count') : PENDING_CHIP,
-            '<div class="delta">' + (fb && fb.linkClicks28d != null ? 'Last 28 days' : 'Recent posts') + '</div>',
-            'Outbound / post clicks from Facebook Page insights or recent posts.',
+            '<div class="delta">' + (!custom && fb && fb.linkClicks28d != null ? 'Last 28 days' : 'Posts in range') + '</div>',
+            'Outbound / post clicks from Facebook Page insights or posts in the selected range.',
             'Facebook Page Insights (Meta)'
           ) +
           kpiTile(
@@ -3188,7 +3402,10 @@
             fbAud.countries.map(function (r) { return r.share; }),
             { color: PAL[2], pct: true });
         }
-        mountTopPostsTable('fbTopPostsHost', fbPosts, { seenLabel: 'Views' });
+        mountTopPostsTable('fbTopPostsHost', fbPosts, {
+          seenLabel: 'Views',
+          hasUnfilteredPosts: !!(LIVE.fbTopPosts && LIVE.fbTopPosts.length)
+        });
       }
 
       // ── 5. INSTAGRAM VIEW ───────────────────────────────────────────────────
@@ -3199,7 +3416,8 @@
         var root = document.getElementById('spViewRoot');
         var st = accountStats('mag_instagram');
         var hist = platformHistory('mag_instagram');
-        var pair = hist ? snapPair(hist.snaps, hist.latest, hist.prior) : { latest: null, base: null };
+        var pair = hist ? snapPairInRange(hist.snaps) : { latest: null, base: null };
+        var custom = isCustomRange();
         var ig = isLiveWindowFy() && LIVE.metaFb && LIVE.metaFb.instagram;
         var igTrend = LIVE.igTrend || [];
         var demo = LIVE.igDemo;
@@ -3208,11 +3426,38 @@
         var hasIgAud = hasAgeGender || hasLocations;
         var igColor = ACC_COLORS.mag_instagram;
 
-        // Live 28-day Meta figures behind the KPI cards.
-        var igViewsVal = ig && ig.views28d != null ? ig.views28d : null;
+        // ── Monthly series for the four headline graphs (FY & custom-range aware) ──
+        // Followers = end-of-month from weekly Apify snapshots (Meta exposes no IG follower
+        // history). Views / Reach / Interactions = per-month totals from public.meta_ig_monthly.
+        var igFollowersMonthly = monthlyFollowersFromSnaps(st.snaps);
+        var hasFolMonthly = igFollowersMonthly.length >= 2;
+        var igViewsMonthly = igTrend
+          .filter(function (r) { return r.views != null && monthInSelectedRange(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
+        var hasViewsMonthly = igViewsMonthly.length >= 1;
+        var igReachMonthly = igTrend
+          .filter(function (r) { return r.reach != null && monthInSelectedRange(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), reach: r.reach }; });
+        var hasReachMonthly = igReachMonthly.length >= 1;
+        var igInterMonthly = igTrend
+          .filter(function (r) { return r.interactions != null && monthInSelectedRange(r.month); })
+          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
+        var hasInterMonthly = igInterMonthly.length >= 1;
+
+        // KPI figures: under a custom range, sum the filtered monthly series; in FY mode, use live 28d Meta figures.
+        var igViewsVal = custom
+          ? (hasViewsMonthly ? igViewsMonthly.reduce(function (s, r) { return s + (r.views || 0); }, 0) : null)
+          : (ig && ig.views28d != null ? ig.views28d : null);
         var igVisitsVal = ig && ig.profileViews28d != null ? ig.profileViews28d : null;
-        var igReachVal = ig && ig.reach28d != null ? ig.reach28d : null;
-        var igInterVal = ig && ig.recentEngagement != null ? ig.recentEngagement : null;
+        var igReachVal = custom
+          ? (hasReachMonthly ? igReachMonthly.reduce(function (s, r) { return s + (r.reach || 0); }, 0) : null)
+          : (ig && ig.reach28d != null ? ig.reach28d : null);
+        var igInterVal = custom
+          ? (hasInterMonthly ? igInterMonthly.reduce(function (s, r) { return s + (r.interactions || 0); }, 0) : null)
+          : (ig && ig.recentEngagement != null ? ig.recentEngagement : null);
+        var igEngRate = custom
+          ? ((igReachVal && igReachVal > 0 && igInterVal != null) ? Math.round((igInterVal / igReachVal) * 1000) / 10 : null)
+          : st.engRate;
 
         // KPI cards follow kpi_cards_order: Followers, Views, Visits, Reach, Interactions,
         // Engagement rate, Posts, Enquiries traced to social.
@@ -3227,8 +3472,8 @@
           kpiTile(
             'Views',
             igViewsVal != null ? fmt(igViewsVal, 'count') : PENDING_CHIP,
-            '<div class="delta">Last 28 days · reels + posts + stories</div>',
-            'Total Instagram views across reels, posts and stories in the last 28 days.',
+            '<div class="delta">' + (custom ? ('Monthly sum · ' + esc(rangeLabelText())) : 'Last 28 days · reels + posts + stories') + '</div>',
+            'Total Instagram views across reels, posts and stories in the selected period.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
@@ -3241,24 +3486,28 @@
           kpiTile(
             'Reach',
             igReachVal != null ? fmt(igReachVal, 'count') : PENDING_CHIP,
-            (ig && ig.nonFollowerReachPct != null)
-              ? '<div class="delta">' + fmtPct(ig.nonFollowerReachPct, 1) + ' from non-followers (28d)</div>'
-              : '<div class="delta">Last 28 days · unique accounts</div>',
-            'Unique Instagram accounts reached in the last 28 days.',
+            custom
+              ? '<div class="delta">Monthly sum · ' + esc(rangeLabelText()) + '</div>'
+              : ((ig && ig.nonFollowerReachPct != null)
+                  ? '<div class="delta">' + fmtPct(ig.nonFollowerReachPct, 1) + ' from non-followers (28d)</div>'
+                  : '<div class="delta">Last 28 days · unique accounts</div>'),
+            'Unique Instagram accounts reached in the selected period.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
             'Interactions',
             igInterVal != null ? fmt(igInterVal, 'count') : PENDING_CHIP,
-            (ig && ig.recentPosts) ? '<div class="delta">Last ' + ig.recentPosts + ' posts (likes + comments)</div>' : '<div class="delta">Recent posts</div>',
-            'Likes and comments across recent Instagram posts.',
+            custom
+              ? '<div class="delta">Monthly sum · ' + esc(rangeLabelText()) + '</div>'
+              : ((ig && ig.recentPosts) ? '<div class="delta">Last ' + ig.recentPosts + ' posts (likes + comments)</div>' : '<div class="delta">Recent posts</div>'),
+            'Instagram content interactions in the selected period.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
             'Engagement rate',
-            st.engRate == null ? PENDING_CHIP : '≈' + fmtPct(st.engRate, 1),
-            '<div class="delta">Recent engagement ÷ 28d reach</div>',
-            'Recent Instagram post engagement divided by 28-day account reach.',
+            igEngRate == null ? PENDING_CHIP : '≈' + fmtPct(igEngRate, 1),
+            '<div class="delta">' + (custom ? 'Interactions ÷ reach (range)' : 'Recent engagement ÷ 28d reach') + '</div>',
+            'Instagram engagement divided by reach for the selected period.',
             'Instagram Business Insights (Meta)'
           ) +
           kpiTile(
@@ -3273,24 +3522,6 @@
             'People who reached us through Instagram and then enquired, counted in the financial year they first came in. It\'s a traceable minimum, so the real number is usually higher.'
           ) +
         '</div>';
-
-        // ── Monthly series for the four headline graphs (all FY-aware) ──
-        // Followers = end-of-month from weekly Apify snapshots (Meta exposes no IG follower
-        // history). Views / Reach / Interactions = per-month totals from public.meta_ig_monthly.
-        var igFollowersMonthly = monthlyFollowersFromSnaps(st.snaps);
-        var hasFolMonthly = igFollowersMonthly.length >= 2;
-        var igViewsMonthly = igTrend
-          .filter(function (r) { return r.views != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), views: r.views }; });
-        var hasViewsMonthly = igViewsMonthly.length >= 1;
-        var igReachMonthly = igTrend
-          .filter(function (r) { return r.reach != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), reach: r.reach }; });
-        var hasReachMonthly = igReachMonthly.length >= 1;
-        var igInterMonthly = igTrend
-          .filter(function (r) { return r.interactions != null && inSelectedFy(r.month); })
-          .map(function (r) { return { month: r.month.slice(0, 7), interactions: r.interactions }; });
-        var hasInterMonthly = igInterMonthly.length >= 1;
 
         // graph_1 — Follower growth (followers line + green dashed per-month 0.5% target).
         var followerGrowthCard =
@@ -3361,8 +3592,8 @@
             '</div>' +
           '</div>';
 
-        // Top posts — recent Instagram posts ranked by engagement (mirrors JC's LinkedIn).
-        var igPosts = isLiveWindowFy() ? LIVE.topPosts : [];
+        // Top posts — Instagram posts ranked by engagement, filtered by active date range
+        var igPosts = filterMetaPosts(LIVE.topPosts);
         var topPostsCard =
           '<div class="sp-card wide">' +
             '<div class="sp-card-head">' +
@@ -3419,7 +3650,9 @@
             benchmarks: { interactions_per_month: 70 }
           });
         }
-        mountTopPostsTable('igTopPostsHost', igPosts);
+        mountTopPostsTable('igTopPostsHost', igPosts, {
+          hasUnfilteredPosts: !!(LIVE.topPosts && LIVE.topPosts.length)
+        });
         if (hasAgeGender) drawAgeGenderPyramid('igAgeGenderChart', demo.ageGender);
         if (hasLocations) {
           drawHbar(
@@ -3851,7 +4084,9 @@
       initPage('marketing');
       renderMarketingHead(true);          // No "Sample data — layout only" chip on any toggle
       renderMarketingSidebar('social-platforms');
+      renderDateRange();                  // Shared custom date-range popover right beside #fySeg
       wireControls();
+      wireDateRange({ onChange: renderActiveView });
       wireImportModal();
       wireFbAudImportModal();
       renderActiveView();                 // Initial render (shows pending chips cleanly until live calls resolve)
