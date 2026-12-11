@@ -22,8 +22,8 @@ only ever `SELECT`s the latest row.
 | `nonactive_contacts` | `total_contacts − active_contacts` |
 | `top_lists` (List health) | `list_lists { limit:30 }`, sort by **`non_deleted_subscribers` (total) DESC**, take top 5 → `[{name, active, total, engaged, quiet, dormant, notTagged}]` where `active`=`active_subscribers`, `total`=`non_deleted_subscribers`, and the four bands are the per-list engagement split (see **Step 1c**) that sum to `active`. Omit the four band keys (leave them out) for a list you couldn't band-count this run — the page falls back to a subscribed-vs-total bar for it. |
 | `segmentation` | `list_tags { limit:100 }` + `{ limit:100, offset:100 }`; pick the three engagement tags by exact name (below) and read each `subscriber_count` → `[{key,label,count,tag,desc}]`. These are **account-wide** band totals (also the All-lists bar on List health). |
-| `camp_*` summary | `run_campaign_performance_report` → `summaryData` (see Step 1) |
-| `campaigns` | same report → `data[]`, one object per campaign (see shape) |
+| `camp_*` summary | all-time `run_campaign_performance_report` → `summaryData` (see Step 1a) |
+| `campaigns` | **the FULL last-12-month set** — every campaign from the `12m` windowed report `data[]` (see Step 1b), one object per campaign (see shape), **persisted in full with NO top-N trim**. This column feeds the rolling-12-month **EDM engagement trend** chart, which buckets each campaign by its `lastSent` month, so a missing campaign = a blank month. It is NOT the all-time list. |
 
 > `list_contacts` is capped at **one call per turn** by the MCP — run the two
 > status counts across two turns. Statuses: ANY=-1, UNCONFIRMED=0, ACTIVE=1,
@@ -104,16 +104,24 @@ run_campaign_performance_report({
 })
 ```
 
-From `summaryData`: `number_of_campaigns`→`camp_count`, `total_sends`,
-`open_rate`, `click_rate`, `click_to_open_rate`, `bounce_rate`,
+From `summaryData` (feeds the `camp_*` columns only): `number_of_campaigns`→`camp_count`,
+`total_sends`, `open_rate`, `click_rate`, `click_to_open_rate`, `bounce_rate`,
 `unsubscribe_rate`, `total_unique_opens`, `total_unique_clicks`, `total_bounces`,
 `total_unsubscribes`.
 
-Map each `data[]` row to this campaign object (keep these keys exactly — the page
-reads them): `{ id, name, type, lastSent, sends, uOpens, openRate, uClicks,
-clickRate, cto, bounces, bounceRate, unsubs, unsubRate }` (`lastSent` =
+The all-time `data[]` feeds **only** the `campaign_windows.all` key (keep its top 50 by
+sends — see Step 1b). It does **NOT** feed the legacy `campaigns` column: that column is
+now the full last-12-month set from the `12m` window (Step 1b).
+
+**Campaign object shape** (used for every `data[]` → stored campaign; keep these keys
+exactly — the page reads them): `{ id, name, type, lastSent, sends, uOpens, openRate,
+uClicks, clickRate, cto, bounces, bounceRate, unsubs, unsubRate }` (`lastSent` =
 `last_sent_date` truncated to `YYYY-MM-DD`; `uOpens`=unique_total_opens,
 `uClicks`=unique_subscriber_clicks, `cto`=click_to_open_rate; the rest map by name).
+When a windowed call drops the rate columns to save payload (Step 1b), derive them:
+`openRate = uOpens/sends·100`, `clickRate = uClicks/sends·100`, `cto = uClicks/uOpens·100`,
+`bounceRate = bounces/sends·100`, `unsubRate = unsubs/sends·100` (round to 2 dp; null when
+the denominator is 0).
 
 ### 1b — per-window reports (feeds campaign_windows JSONB)
 Run `run_campaign_performance_report` **once per window** with `params` to get
@@ -141,7 +149,7 @@ Windows to compute (all dates use the routine run date as "today"):
 | `qtd` | first day of the current calendar quarter (e.g. 2026-10-01) | today |
 | `30d` | today − 30 days    | today                 |
 | `90d` | today − 90 days    | today                 |
-| `12m` | today − 365 days   | today                 |
+| `12m` | today − 365 days   | today                 | ← **persist ALL campaigns** (no trim) |
 
 For each window, from the response extract:
 - `summaryData` → `summary` object with these keys: `{ count, totalSends,
@@ -150,6 +158,14 @@ For each window, from the response extract:
   (map `number_of_campaigns` → `count`, the rest by name).
 - `data[]` → `campaigns` array, same shape as step 1a.
 - Store each as `{ summary, campaigns, from: "<start>", to: "<end>" }`.
+
+**The `12m` window is special — persist EVERY campaign it returns (no top-N trim).** Use
+`limit: 200` on the `12m` call (an account sends ~100/year, so this captures them all). Then
+**copy the full `12m` `campaigns` array into the legacy `campaigns` column** (the same rows,
+not a trimmed subset). That column is what the rolling-12-month EDM engagement trend chart
+reads, so every month in the last year must be represented — a dropped campaign shows up as a
+blank month on the chart. All OTHER windows (`fy22`–`fy26`, `qtd`, `30d`, `90d`, `all`) stay
+trimmed to the top 50 by sends.
 
 Build a JSON object keyed by window name. Also insert the `all` key using the
 all-time `summaryData`/`data[]` from step 1a:
@@ -163,16 +179,24 @@ all-time `summaryData`/`data[]` from step 1a:
 ```
 
 > **Payload size (MANDATORY - a full run failed on this 2026-11-25):** inline
-> reports of 300+ campaigns can't be retyped into one SQL string. So for every
-> WINDOWED call use `limit: 50` (sorted `total_sends DESC`) and only these columns:
+> reports of 300+ campaigns can't be retyped into one SQL string. Keep the JSON small
+> with only these columns on every WINDOWED call:
 > `campaign_id, campaign_name, campaign_type, last_sent_date, total_sends,
 > unique_total_opens, unique_subscriber_clicks, total_bounces, total_unsubscribes`
-> (derive the rates client-side or drop them). `summaryData` is always account-level
-> for the whole window, so the KPIs stay exact even when `campaigns[]` is trimmed.
-> For the `all` key and the legacy `campaigns` column also keep only the top 50.
-> Build the INSERT from **compact JSON** (no whitespace). If the combined statement
-> is still too large, drop `campaigns[]` for the `fy22`-`fy24` windows (keep their
-> `summary`) rather than abandoning the run.
+> (derive the five rates per the Step 1a formulas, or drop them). `summaryData` is
+> always account-level for the whole window, so the KPIs stay exact even when a
+> `campaigns[]` array is trimmed. Then:
+> - **`12m` window + the legacy `campaigns` column — keep EVERY campaign (no trim).**
+>   ~100 rows of the 9 minimal columns is a few KB of compact JSON, well within one
+>   INSERT. This is the one array that must stay complete (the engagement-trend chart
+>   needs an unbroken 12 months). NEVER sort-and-cap it.
+> - **All other windows** (`all`, `fy22`–`fy26`, `qtd`, `30d`, `90d`) — keep only the
+>   **top 50 by `total_sends`** (`sorts: [{column:"total_sends", order:"DESC"}]`).
+>
+> Build the INSERT from **compact JSON** (no whitespace). If the combined statement is
+> still too large, shed payload from the historical windows FIRST (drop `campaigns[]`
+> for `fy22`–`fy24`, keeping their `summary`) — **never** at the expense of the `12m`
+> array or the `campaigns` column, which must stay complete.
 
 > **Rate limit:** AC MCP allows ~5 req/s. Run at most 2–3 window calls per turn
 > to stay safe. This means spreading the 9 windowed calls across 3–5 turns.
@@ -219,6 +243,19 @@ from public.edm_report_metrics
 order by captured_at desc limit 1;
 ```
 
+**Completeness check (the whole point of the full-12m change) — these three must agree.**
+`n_campaigns` and `twelve_m_rows` must each equal the `12m` summary `count` (every last-12-month
+campaign persisted, nothing trimmed). If `campaigns` is short, the engagement-trend chart will
+have blank months:
+```sql
+select jsonb_array_length(campaigns)                              as n_campaigns,
+       (campaign_windows->'12m'->'summary'->>'count')::int        as twelve_m_count,
+       jsonb_array_length(campaign_windows->'12m'->'campaigns')   as twelve_m_rows
+from public.edm_report_metrics
+order by captured_at desc limit 1;
+-- expect: n_campaigns = twelve_m_count = twelve_m_rows
+```
+
 ## Notes & gotchas
 - **Schedule is DAILY** (`0 22 * * *` UTC = 06:00 Manila every day) so rolling
   windows (30d/90d/12m) stay fresh and campaigns sent today appear tomorrow.
@@ -228,8 +265,12 @@ order by captured_at desc limit 1;
   scope both `summaryData` and `data[]` to the window (the same way the AC UI's
   "Campaigns Performance" date filter works). Do **not** sum `list_campaigns` rows
   by hand (the MCP rejects that).
-- **campaign_windows is the primary data path.** The camp_* columns and campaigns
-  JSONB are kept for backward compatibility but the page prefers campaign_windows.
+- **campaign_windows is the primary data path** for the KPI cards and campaign tables
+  (the page reads the matching window). The `camp_*` columns stay for backward
+  compatibility. **The `campaigns` JSONB column is NOT all-time** — since 2026-12-11 it
+  holds the full last-12-month set (= `campaign_windows.12m.campaigns`), because the
+  rolling EDM engagement-trend chart reads that column directly and needs an unbroken 12
+  months. Do not revert it to a top-50 all-time list.
 - **List health** needs each list's **total** (`non_deleted_subscribers`), which
   `list_lists` can't sort by — fetch all (~23) and sort client-side by total DESC.
 - **Segmentation tags may read 0** (quiet/dormant) when the AC engagement

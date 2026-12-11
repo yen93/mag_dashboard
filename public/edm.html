@@ -296,9 +296,9 @@
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
             <div class="edm-trend-head">
-              <h3>EDM engagement trend: open and click rate <span class="head-info" data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, over the last 12 months. Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Click any month on the chart to inspect the individual emails behind that month's rate. Re-slices by the campaign type toggle above." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
+              <h3>EDM engagement trend: open and click rate <span class="head-info" data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, across the period selected above (financial year or custom date range). Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Click any month on the chart to inspect the individual emails behind that month's rate. Re-slices by the campaign type toggle above." data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
               <span class="edm-pill green">ActiveCampaign · monthly</span>
-              <span class="edm-pill blue">12 rolling months</span>
+              <span class="edm-pill blue" id="edmTrendSpanPill">Last 12 months</span>
             </div>
             <div class="chart-cap" id="edmTrendCap"></div>
           </div>
@@ -715,6 +715,46 @@
       for (var i = 11; i >= 0; i--) arr.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
       return arr;   // 12 first-of-month dates, oldest → newest
     }
+    // First-of-month Date from a YYYY-MM(-DD) string.
+    function fomDate(iso) { return new Date(+iso.slice(0, 4), (+iso.slice(5, 7)) - 1, 1); }
+    // Inclusive list of first-of-month Dates from `a` to `b` (oldest → newest), capped so a
+    // pathological range can't blow up the SVG.
+    function monthsBetween(a, b) {
+      if (b < a) { var t = a; a = b; b = t; }
+      var arr = [], y = a.getFullYear(), m = a.getMonth(), guard = 0;
+      while ((y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth())) && guard < 120) {
+        arr.push(new Date(y, m, 1)); m++; if (m > 11) { m = 0; y++; } guard++;
+      }
+      return arr.length ? arr : [new Date(a.getFullYear(), a.getMonth(), 1)];
+    }
+    // Every campaign we can draw, de-duplicated across the full last-12-month `campaigns`
+    // column AND every precomputed window (so older financial years still have rows). The 12m
+    // column is complete; historical windows are top-N by sends, so older months may be sparse.
+    function trendRowPool() {
+      var pool = {}, order = [];
+      function add(arr) {
+        (arr || []).forEach(function (r) {
+          if (!r) return;
+          var k = (r.id != null ? '#' + r.id : (r.name || '') + '|' + (r.lastSent || ''));
+          if (!(k in pool)) { pool[k] = r; order.push(k); }
+        });
+      }
+      add((EDM && EDM.campaigns && EDM.campaigns.rows) || []);
+      var cw = (EDM && EDM.campaignWindows) || {};
+      for (var wk in cw) { if (cw[wk]) add(cw[wk].campaigns); }
+      return order.map(function (k) { return pool[k]; });
+    }
+    // Months the chart spans for the current filter: the selected FY (clamped to today) or the
+    // custom date range; for "All years" (no bounds) it spans the data we actually hold.
+    function trendSpanMonths(rows) {
+      var b = currentPeriodBounds();   // {from,to} for a FY/custom range, null for "All years"
+      if (b && b.from && b.to) return monthsBetween(fomDate(b.from), fomDate(b.to));
+      var ds = rows.map(function (r) { return r && r.lastSent; })
+                   .filter(function (d) { return d && d.length >= 7; }).sort();
+      if (!ds.length) return rolling12Months();
+      return monthsBetween(fomDate(ds[0]), fomDate(ds[ds.length - 1]));
+    }
+    var _edmTrendSpanKey = null;   // signature of the last span, to reset the month pick on change
     function monthlyOpenClick(rows, months) {
       var idx = {}; months.forEach(function (m, i) { idx[m.getFullYear() + '-' + (m.getMonth() + 1)] = i; });
       var slots = months.map(function () { return { s: 0, o: 0, c: 0, n: 0, emails: [] }; });
@@ -848,27 +888,48 @@
       var wrap = document.getElementById('edmTrendWrap');
       if (!host) return;
 
-      var all = (EDM && EDM.campaigns && EDM.campaigns.rows) || [];
       var ct = selCt();
-      var rows = ct === 'all' ? all : all.filter(function (r) { return typeGroup(r.type) === ct; });
-      var months = rolling12Months();
+      var pool = trendRowPool();
+      var typed = ct === 'all' ? pool : pool.filter(function (r) { return typeGroup(r.type) === ct; });
+      // Honour the selected filter. Bounds set for a FY (clamped to today) or custom range; null for
+      // "All years". When bounded, drop campaigns outside the exact dates so a straddled edge month
+      // (e.g. a 30-day range) doesn't pull in sends from outside the window.
+      var bounds = currentPeriodBounds();
+      var bounded = !!(bounds && bounds.from && bounds.to);
+      var rows = bounded
+        ? typed.filter(function (r) { var d = r && r.lastSent; return d && d.slice(0, 10) >= bounds.from && d.slice(0, 10) <= bounds.to; })
+        : typed;
+      var months = bounded ? monthsBetween(fomDate(bounds.from), fomDate(bounds.to)) : trendSpanMonths(rows);
+      var N = months.length;
       var slots = monthlyOpenClick(rows, months);
       var openArr = slots.map(function (x) { return x.s ? Math.round(x.o / x.s * 1000) / 10 : null; });
       var clickArr = slots.map(function (x) { return x.s ? Math.round(x.c / x.s * 10000) / 100 : null; });
       var labels = months.map(function (m) { return TREND_MON[m.getMonth()] + ' ’' + String(m.getFullYear()).slice(-2); });
       var longLbl = months.map(function (m) { return TREND_LONG[m.getMonth()] + ' ' + m.getFullYear(); });
 
-      var spanTxt = 'Last 12 months, ' + TREND_MON[months[0].getMonth()] + ' ' + months[0].getFullYear() +
-        ' – ' + TREND_MON[months[11].getMonth()] + ' ' + months[11].getFullYear() + '.' +
-        (ct !== 'all' ? ' · ' + ctLabel() : '');
+      // When many months are shown, thin the per-point value labels and the month ticks so they
+      // don't collide; the line, dots, hover and click drill-down all still work.
+      var showPointLabels = N <= 14;
+      var monLblStep = N <= 18 ? 1 : Math.ceil(N / 18);
+
+      var rangeStr = TREND_MON[months[0].getMonth()] + ' ' + months[0].getFullYear() +
+        ' – ' + TREND_MON[months[N - 1].getMonth()] + ' ' + months[N - 1].getFullYear();
+      var prefix = dateRangeActive() ? 'Selected range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
+      var spanTxt = prefix + ', ' + rangeStr + '.' + (ct !== 'all' ? ' · ' + ctLabel() : '');
       if (cap) cap.textContent = spanTxt;
+      var pill = document.getElementById('edmTrendSpanPill');
+      if (pill) pill.textContent = dateRangeActive() ? 'Custom range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
+
+      // Reset the drill-down pick when the span changes (a stale index points at a different month).
+      var spanKey = months[0].getTime() + '→' + months[N - 1].getTime() + ':' + N;
+      if (spanKey !== _edmTrendSpanKey) { _edmSelMonthIdx = null; _edmTrendSpanKey = spanKey; }
 
       _edmTrendState = { months: months, slots: slots, openArr: openArr, clickArr: clickArr, longLbl: longLbl };
 
       // Default selection: latest month with at least 1 email (keep user's pick if still valid)
-      if (_edmSelMonthIdx == null || _edmSelMonthIdx < 0 || _edmSelMonthIdx >= months.length) {
-        var latestWithData = months.length - 1;
-        for (var li = months.length - 1; li >= 0; li--) {
+      if (_edmSelMonthIdx == null || _edmSelMonthIdx < 0 || _edmSelMonthIdx >= N) {
+        var latestWithData = N - 1;
+        for (var li = N - 1; li >= 0; li--) {
           if (slots[li].n > 0) { latestWithData = li; break; }
         }
         _edmSelMonthIdx = latestWithData;
@@ -879,7 +940,7 @@
       var padL = 62, padR = 62, padT = 38, padB = 52;
       var plotW = W - padL - padR, plotH = H - padT - padB;
       var plotBottom = padT + plotH;
-      var colW = plotW / 12;
+      var colW = plotW / N;
       var xAt = function (i) { return padL + colW * (i + 0.5); };
 
       var oB = openAxisBounds(openArr);
@@ -888,7 +949,7 @@
       var yClick = function (v) { return padT + (1 - (v - cB.min) / (cB.max - cB.min)) * plotH; };
 
       var parts = [];
-      parts.push('<svg class="edm-trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="EDM engagement trend: open and click rate over the last 12 months">');
+      parts.push('<svg class="edm-trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="EDM engagement trend: open and click rate by month for ' + esc(prefix) + '">');
 
       // Axis top headers
       parts.push('<text x="2" y="16" text-anchor="start" font-size="11.5" font-weight="700" fill="var(--edm-open)">Open rate</text>');
@@ -905,7 +966,7 @@
       }
 
       // Selected column highlights (one per month, only active index shown)
-      for (var sc = 0; sc < 12; sc++) {
+      for (var sc = 0; sc < N; sc++) {
         var sx = xAt(sc) - colW * 0.44;
         var sw = colW * 0.88;
         parts.push('<rect data-sel-col="' + sc + '" x="' + sx.toFixed(1) + '" y="' + (padT - 18) + '" width="' + sw.toFixed(1) + '" height="' + (H - (padT - 18) - 6) + '" rx="6" fill="var(--edm-sel-bg)" stroke="var(--edm-sel-bd)" stroke-width="1" style="' + (sc === _edmSelMonthIdx ? '' : 'display:none') + '" />');
@@ -955,7 +1016,8 @@
       drawSeriesLines(clickArr, yClick, 'var(--edm-click)');
 
       // Data points, value labels, and "none" markers
-      for (var i = 0; i < 12; i++) {
+      var rPt = N <= 28 ? 4.2 : (N <= 48 ? 3.2 : 2.4);
+      for (var i = 0; i < N; i++) {
         var cx = xAt(i);
         if (openArr[i] != null && clickArr[i] != null) {
           var oy = yOpen(openArr[i]);
@@ -964,25 +1026,27 @@
           var oLblY = (closePts && oy > cy) ? (oy + 17) : (oy - 10);
           var cLblY = (closePts && cy < oy) ? (cy - 10) : (cy + 17);
           // Open dot + label
-          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + oy.toFixed(1) + '" r="4.2" fill="var(--edm-open)" stroke="var(--surface)" stroke-width="1.5" />');
-          parts.push('<text x="' + cx.toFixed(1) + '" y="' + oLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + openArr[i].toFixed(1) + '%</text>');
+          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + oy.toFixed(1) + '" r="' + rPt + '" fill="var(--edm-open)" stroke="var(--surface)" stroke-width="1.5" />');
+          if (showPointLabels) parts.push('<text x="' + cx.toFixed(1) + '" y="' + oLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + openArr[i].toFixed(1) + '%</text>');
           // Click dot + label
-          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.2" fill="var(--edm-click)" stroke="var(--surface)" stroke-width="1.5" />');
-          parts.push('<text x="' + cx.toFixed(1) + '" y="' + cLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + clickArr[i].toFixed(2) + '%</text>');
-        } else {
+          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rPt + '" fill="var(--edm-click)" stroke="var(--surface)" stroke-width="1.5" />');
+          if (showPointLabels) parts.push('<text x="' + cx.toFixed(1) + '" y="' + cLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + clickArr[i].toFixed(2) + '%</text>');
+        } else if (showPointLabels) {
           parts.push('<text x="' + cx.toFixed(1) + '" y="' + (plotBottom - 7).toFixed(1) + '" text-anchor="middle" font-size="10.5" fill="var(--text-muted)" opacity="0.65">none</text>');
         }
 
-        // X-axis month & year labels
+        // X-axis month & year labels (thinned when many months are shown)
         var isSel = i === _edmSelMonthIdx;
-        parts.push('<text data-month-lbl="' + i + '" x="' + cx.toFixed(1) + '" y="' + (plotBottom + 18) + '" text-anchor="middle" font-size="11.5" font-weight="' + (isSel ? '700' : '500') + '" fill="' + (isSel ? 'var(--text)' : 'var(--text-muted)') + '">' + TREND_MON[months[i].getMonth()] + '</text>');
+        if (i % monLblStep === 0 || i === N - 1 || isSel) {
+          parts.push('<text data-month-lbl="' + i + '" x="' + cx.toFixed(1) + '" y="' + (plotBottom + 18) + '" text-anchor="middle" font-size="11.5" font-weight="' + (isSel ? '700' : '500') + '" fill="' + (isSel ? 'var(--text)' : 'var(--text-muted)') + '">' + TREND_MON[months[i].getMonth()] + '</text>');
+        }
         if (i === 0 || months[i].getFullYear() !== months[i - 1].getFullYear()) {
           parts.push('<text x="' + cx.toFixed(1) + '" y="' + (plotBottom + 34) + '" text-anchor="middle" font-size="10.5" fill="var(--text-muted)" opacity="0.78">' + months[i].getFullYear() + '</text>');
         }
       }
 
       // Interactive clickable month columns (on top of everything)
-      for (var hi = 0; hi < 12; hi++) {
+      for (var hi = 0; hi < N; hi++) {
         var hx = xAt(hi) - colW * 0.44;
         var hw = colW * 0.88;
         parts.push('<rect class="edm-col-hit" data-month-idx="' + hi + '" tabindex="0" role="button" aria-label="View emails for ' + esc(longLbl[hi]) + '" x="' + hx.toFixed(1) + '" y="' + (padT - 18) + '" width="' + hw.toFixed(1) + '" height="' + (H - (padT - 18) - 6) + '" rx="6" />');
@@ -1030,6 +1094,9 @@
 
       renderEmailsBehind(_edmSelMonthIdx);
 
+      // Key the AI read by the selected period (+ type) so it matches the data on screen and
+      // caches per period rather than serving one stale 12-month read for every filter.
+      var insightPeriod = dateRangeActive() ? (windowKey() || ('range:' + rangeStr)) : selFyKey();
       aiInsightForChart('edmTrendIns', {
         data: {
           labels: labels,
@@ -1039,9 +1106,9 @@
           ]
         }
       }, {
-        key: 'edm-engagement-trend',
-        title: 'EDM engagement trend — open and click rate by month (rolling 12 months)',
-        context: 'Two lines over the last 12 months: send-weighted open rate (left axis, benchmark 35%) and click rate (right axis, benchmark 1.5%). Gaps = months with no newsletter.'
+        key: 'edm-engagement-trend:' + insightPeriod + ':' + ct,
+        title: 'EDM engagement trend — open and click rate by month (' + prefix + (ct !== 'all' ? ', ' + ctLabel() : '') + ')',
+        context: 'Two lines across ' + rangeStr + ': send-weighted open rate (left axis, benchmark 35%) and click rate (right axis, benchmark 1.5%). Gaps = months with no newsletter.'
       });
     }
 

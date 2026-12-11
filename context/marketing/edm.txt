@@ -19,13 +19,19 @@ LAYOUT (top -> bottom) — REDESIGNED 2026-12-10 per prompts/101226_marketing_ed
   payload enquiries:{total,byFy}; frontend enqCount() picks the selected FY (total for All/custom
   range; null -> "—" if query fails). i_query = ac_new_contacts_src where src_lead_channel='Email'.
 - .edm-grid (all cards `wide`, stacked, in THIS order):
-  1. **EDM engagement trend** (NEW) — Chart.js DUAL-axis line (#edmTrendCanvas), ROLLING 12 months
-     ending the current month (ignores the FY toggle by design; honours the type toggle). Open rate
-     = ΣuOpens/Σsends (left axis yOpen, benchmark 35%), Click rate = ΣuClicks/Σsends (right axis
-     yClick, benchmark 1.5%), by each campaign's last-send month; nulls = no sends (gaps). Two flat
-     dashed benchmark datasets filtered out of legend/tooltip. aiInsightForChart key
-     'edm-engagement-trend'. Automated sequences fold in only via the type toggle; replaces the old
-     "Click rate by month" chart. (Artifact's YELP-inclusive orange annotation deliberately dropped.)
+  1. **EDM engagement trend** (NEW) — custom dual-axis SVG (#edmTrendSvgHost). **FOLLOWS the selected
+     date filter (2026-12-11): the FY segmented toggle AND the custom date range**, not a fixed rolling
+     12 months. Month span = currentPeriodBounds() → FY (Jul→Jun, clamped to today for the current FY)
+     or the custom from/to; "All years" spans the earliest→latest campaign month we hold (capped 120).
+     Row source = trendRowPool(): the full last-12-month `campaigns` column UNIONED (de-duped by id)
+     with every campaign_windows[*].campaigns, so older FYs still have rows (12m column is complete,
+     historical windows are top-N by sends → older months may be sparse). N = months.length drives the
+     geometry (colW=plotW/N; loops over N); value labels/month ticks thin when N>14/18 (showPointLabels,
+     monLblStep). Open rate = ΣuOpens/Σsends (left axis, benchmark 35%), Click rate = ΣuClicks/Σsends
+     (right axis, benchmark 1.5%), by each campaign's last-send month; nulls = no sends (dotted gap
+     bridges). Honours the type toggle. aiInsightForChart key is per-period+type
+     ('edm-engagement-trend:<fyKey|window|range>:<ct>') so the read matches the shown span. Span pill
+     #edmTrendSpanPill + caption reflect the period. Replaces the old "Click rate by month" chart.
   2. **Contact segmentation** (moved up) — single horizontal stacked bar, 4 segments
      **Engaged** (renamed from "Active" 2026-12-10)/Quiet/Dormant/Not tagged, sum to total contacts.
      Engaged=seg.active tag; Quiet=seg.quiet; Dormant=seg.dormant; "subscribed, no band" folds into
@@ -44,6 +50,13 @@ LAYOUT (top -> bottom) — REDESIGNED 2026-12-10 per prompts/101226_marketing_ed
 DATA RULES
 - Campaign KPIs/tables use precomputed campaign_windows (fy22-27/30d/90d/12m/all) when present, else
   legacy lastSent filter + campSummaryOf. Custom range w/o matching window -> "not available".
+- **EDM engagement trend chart reads the legacy `campaigns` JSONB column directly** (EDM.campaigns.rows,
+  renderEngagementTrend), NOT campaign_windows, bucketing each campaign by its `lastSent` month over a
+  rolling 12 months. So that column MUST carry every last-12-month campaign or months go blank. As of
+  2026-12-11 `edm-sync` fills `campaigns` with the FULL `12m` window set (no top-N trim); it is NO
+  LONGER a top-50 all-time list. Historical windows (all/fy22-26/qtd/30d/90d) stay top-50 by sends.
+  (Root cause of the old "chart only shows Jul-Dec 2026": only ~15 of the 98 last-12-month campaigns
+  were persisted, clustered in Jul/Aug/Oct/Dec.) Needs an edm-sync re-run to take effect; no redeploy.
 - Contact side (list health, segmentation) = current snapshot; greys out for past FY / custom range.
 - **Per-list engagement bands (List health 4-way) = data-pipeline change (2026-12-10).** top_lists
   entries now carry {engaged,quiet,dormant,notTagged} (jsonb, no migration) summing to `active`.
