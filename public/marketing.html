@@ -20,13 +20,67 @@
       --mkt-accent-soft: #eef2fe;
       --mkt-shadow:      0 1px 2px rgba(20,30,60,.05), 0 12px 32px -14px rgba(20,30,60,.22);
       --mkt-shadow-lift: 0 1px 2px rgba(20,30,60,.06), 0 20px 44px -18px rgba(20,30,60,.30);
+      /* EDM engagement trend (ported from edm.html) */
+      --edm-open:  #4f63e7;
+      --edm-click: #0d9aa8;
+      --edm-sel-bg: rgba(79, 99, 231, 0.09);
+      --edm-sel-bd: rgba(79, 99, 231, 0.38);
+      --edm-hov-bg: rgba(79, 99, 231, 0.05);
     }
     html[data-theme='dark'] {
       --mkt-accent-2: #9b7dff;
       --mkt-accent-soft: #1b2440;
       --mkt-shadow:      0 1px 2px rgba(0,0,0,.4), 0 16px 40px -18px rgba(0,0,0,.6);
       --mkt-shadow-lift: 0 1px 2px rgba(0,0,0,.5), 0 24px 54px -20px rgba(0,0,0,.72);
+      --edm-open:  #8d9eff;
+      --edm-click: #45c4d6;
+      --edm-sel-bg: rgba(141, 158, 255, 0.14);
+      --edm-sel-bd: rgba(141, 158, 255, 0.42);
+      --edm-hov-bg: rgba(141, 158, 255, 0.07);
     }
+
+    /* ---------- EDM engagement trend (dual-axis SVG, ported from edm.html) ---------- */
+    .edm-trend-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .edm-trend-head h3 { margin: 0; }
+    .edm-pill {
+      display: inline-flex; align-items: center; font-size: 11px; font-weight: 600;
+      padding: 2px 9px; border-radius: 999px; letter-spacing: .01em; line-height: 1.45;
+    }
+    .edm-pill.green {
+      color: var(--pos); background: color-mix(in srgb, var(--pos) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--pos) 26%, transparent);
+    }
+    .edm-pill.blue {
+      color: var(--edm-open); background: color-mix(in srgb, var(--edm-open) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--edm-open) 26%, transparent);
+    }
+    .edm-trend-wrap { position: relative; width: 100%; margin-top: 2px; }
+    .edm-trend-svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; }
+    .edm-col-hit { cursor: pointer; fill: transparent; transition: fill .14s ease; }
+    .edm-col-hit:hover { fill: var(--edm-hov-bg); }
+    .edm-col-hit:focus { outline: none; }
+    .edm-col-hit:focus-visible { stroke: var(--edm-sel-bd); stroke-width: 1.5; }
+    .edm-trend-empty { padding: 48px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .edm-trend-tip {
+      position: absolute; pointer-events: none; z-index: 20; opacity: 0;
+      transition: opacity .12s ease; min-width: 185px; max-width: 240px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; box-shadow: var(--mkt-shadow-lift); font-size: 12px; line-height: 1.5;
+      color: var(--text);
+    }
+    .edm-trend-tip.show { opacity: 1; }
+    .edm-trend-tip .tt-title { font-weight: 700; margin-bottom: 4px; color: var(--text); }
+    .edm-trend-tip .tt-row { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+    .edm-trend-tip .tt-sub { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
+    .edm-trend-legend {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+      margin: 6px 0 2px; font-size: 12px; color: var(--text-muted);
+    }
+    .edm-trend-legend .leg-item { display: inline-flex; align-items: center; gap: 7px; }
+    .edm-trend-legend .sw-solid { width: 14px; height: 2.5px; border-radius: 2px; display: inline-block; }
+    .edm-trend-legend .sw-dash  { width: 16px; height: 0; border-top: 1.5px dashed var(--text-muted); display: inline-block; }
+    .edm-trend-legend .sw-dot   { width: 16px; height: 0; border-top: 1.5px dotted var(--text-muted); display: inline-block; }
+    .edm-trend-legend .leg-hint { margin-left: auto; font-size: 11.5px; color: var(--text-muted); opacity: .88; }
 
     /* ---------- Cards (§3) ---------- */
     .card { border-radius: 16px; box-shadow: var(--mkt-shadow);
@@ -257,14 +311,33 @@
           <div class="ai-insight" id="spendRevIns"></div>
         </div>
 
-        <!-- 6 · EDM engagement trend (LIVE from the EDM campaign report) -->
-        <div class="card col-6">
-          <div class="card-head" style="display:block;margin-bottom:10px">
-            <h3>EDM engagement trend <span class="head-info"
-              data-info="Email open and click rates by month. Heads-up: Apple Mail auto-opens inflate open rate, so trust click rate more."
-              data-src="ActiveCampaign all-campaigns performance report"></span></h3>
+        <!-- 6 · EDM engagement trend: open and click rate (dual-axis SVG, ported from edm.html) -->
+        <div class="card col-12">
+          <div class="card-head" style="display:block;margin-bottom:6px">
+            <div class="edm-trend-head">
+              <h3>EDM engagement trend: open and click rate <span class="head-info"
+                data-info="Open rate and click rate for every newsletter and one-off send, by the month it went out, across the period selected above (financial year or custom date range). Open rate uses the left axis (benchmark 35%); click rate uses the right axis (benchmark 1.5%). A gap means nothing went out that month. Use this chart's One-off / All toggle to show just one-off newsletters (the default) or every email type. Heads-up: Apple Mail auto-opens inflate open rate, so trust click rate more."
+                data-src="ActiveCampaign all-campaigns report (monthly)"></span></h3>
+              <span class="edm-pill green">ActiveCampaign · monthly</span>
+              <span class="edm-pill blue" id="edmTrendSpanPill">Last 12 months</span>
+              <div class="segmented seg-sm edm-trend-ct" id="edmTrendCtSeg" aria-label="Email type" style="margin-left:auto">
+                <button class="active" data-tct="oneoff">One-off</button>
+                <button data-tct="all">All</button>
+              </div>
+            </div>
+            <div class="chart-note" id="edmTrendCap" style="margin:2px 0 0;font-size:12px;color:var(--text-muted)"></div>
           </div>
-          <div class="chart-box"><canvas id="edmTrendCanvas"></canvas></div>
+          <div class="edm-trend-wrap" id="edmTrendWrap">
+            <div id="edmTrendSvgHost"></div>
+            <div class="edm-trend-tip" id="edmTrendTip" aria-hidden="true"></div>
+          </div>
+          <div class="edm-trend-legend" id="edmTrendLegend">
+            <span class="leg-item"><i class="sw-solid" style="background:var(--edm-open)"></i>Open rate (left axis)</span>
+            <span class="leg-item"><i class="sw-solid" style="background:var(--edm-click)"></i>Click rate (right axis)</span>
+            <span class="leg-item"><i class="sw-dash"></i>Benchmark (same colour as its line)</span>
+            <span class="leg-item"><i class="sw-dot"></i>Gap = month with no newsletter</span>
+            <span class="leg-hint">Hover a month for its open &amp; click rate</span>
+          </div>
           <div class="ai-insight" id="edmTrendIns"></div>
         </div>
 
@@ -737,26 +810,34 @@
 
     // ----- Charts -----
 
-    // "EDM engagement trend" — LIVE monthly email open rate + click rate, send-weighted across
-    // the campaigns sent that month. Reads the precomputed per-window campaign list from
-    // GET /api/marketing/edm (campaignWindows — each FY + 30d/90d/12m/all, with AC's own
-    // date-scoped metrics), the SAME source the EDM tab uses, and buckets it by each campaign's
-    // last-send month. It then SUPPLEMENTS that list with any all-time account rows that fall
-    // inside the window's date range but AC's date-scoped report left out — chiefly the ongoing
-    // automation/drip emails (type single_automated), whose "event date" sits before the window
-    // even though they keep sending. Without this the trend stops at the last BROADCAST send
-    // (e.g. October) and ignores later automation sends; with it the line runs to the latest send
-    // month. Supplemented rows carry LIFETIME metrics (AC gives no per-window figure for them) —
-    // the best available. Falls back to the all-time rows + a self-applied period filter only when
-    // no precomputed window matches (an arbitrary custom from/to).
+    // "EDM engagement trend: open and click rate" — the dual-axis SVG chart ported verbatim from
+    // edm.html (open rate on the left axis / benchmark 35%, click rate on the right axis /
+    // benchmark 1.5%), with its own One-off / All toggle (#edmTrendCtSeg, default One-off). Reads
+    // the precomputed per-window campaign list from GET /api/marketing/edm (campaignWindows — each
+    // FY + 30d/90d/12m/all, with AC's own date-scoped metrics), de-duped across the full 12-month
+    // `campaigns` column and every window (trendRowPool), buckets by each campaign's last-send
+    // month, and spans the selected FY (clamped to today) or custom date range. Honours the page
+    // FY toggle (#fySeg) and the shared custom date range. The per-month "emails behind the number"
+    // drill table from edm.html is intentionally NOT ported (overview stays compact); months stay
+    // hoverable + clickable (click just moves the highlight).
     var EDM = { rows: [], campaignWindows: {}, loaded: false };
-    var C_OPEN = '#3b6ef0', C_CLICK = '#d9663a';
-    var _edmTrendChart = null;
-    // AU financial-year END year for a 'YYYY-MM' month (Jul→next year).
-    function fyEndForMonth(ym) { var p = String(ym).split('-'); return +p[0] + (+p[1] >= 7 ? 1 : 0); }
-    // Resolve the active EDM window key the SAME way edm.html does: the FY key when the FY
-    // toggle drives the view, else the custom quick-range (30d/90d/12m) or a from/to that
-    // matches a precomputed window; null for an arbitrary custom range (→ fallback).
+    var TREND_MON  = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var TREND_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function num(n) { return (n == null || isNaN(n)) ? '—' : fmt(Number(n), 'count'); }
+    function _todayIso() { return new Date().toISOString().slice(0, 10); }
+    function fyWindow(k) { var e = fyEndOf(k); return e ? { from: (e - 1) + '-07-01', to: e + '-06-30' } : null; }
+
+    // The trend's own One-off / All toggle, independent of the page — defaults to one-off.
+    function selTrendCt() { var b = document.querySelector('#edmTrendCtSeg button.active'); return b ? b.getAttribute('data-tct') : 'oneoff'; }
+    function trendCtLabel() { return selTrendCt() === 'oneoff' ? 'One-off' : 'All campaigns'; }
+    function typeGroup(t) {
+      if (t === 'split') return 'split';
+      if (t === 'single') return 'oneoff';
+      if (t === 'single_automated' || t === 'recurring' || t === 'responder' || t === 'reminder' || t === 'activerss') return 'automated';
+      return 'oneoff';
+    }
+    // Resolve the active EDM window key the SAME way edm.html does (FY key, custom quick-range, or a
+    // from/to that matches a precomputed window; null for an arbitrary custom range → data fallback).
     function edmWindowKey() {
       if (CUSTOM) {
         var quick = document.querySelector('#drQuick button.active');
@@ -775,84 +856,303 @@
       }
       return selFyKey();   // 'all', 'fy22'..'fy27'
     }
-    function currentEdmMonths() {
-      var key = edmWindowKey();
-      var win = (key && EDM.campaignWindows && EDM.campaignWindows[key] && EDM.campaignWindows[key].summary)
-        ? EDM.campaignWindows[key] : null;
-      var fyEnd = (!CUSTOM && key !== 'all') ? fyEndOf(key) : null;
-      var by = {};   // month -> { sends, uOpens, uClicks }
-      function add(c) {
-        var d = c && c.lastSent; if (!d) return;
-        var ym = String(d).slice(0, 7);
-        var o = by[ym] || (by[ym] = { sends: 0, uOpens: 0, uClicks: 0 });
-        o.sends += c.sends || 0; o.uOpens += c.uOpens || 0; o.uClicks += c.uClicks || 0;
+    // {from,to} for a FY (clamped to today) / custom range, null for "All years".
+    function currentPeriodBounds() {
+      if (dateRangeActive()) {
+        var r = getDateRange();
+        return (r.from && r.to) ? { from: r.from, to: r.to } : null;
       }
-      if (win) {
-        // 1) the precomputed per-window list (window-scoped metrics) — broadcast campaigns.
-        var seen = {};
-        (win.campaigns || []).forEach(function (c) { if (c && c.id != null) seen[c.id] = 1; add(c); });
-        // 2) supplement with all-time rows inside the window's date range that the windowed
-        //    report omitted (ongoing automation emails), so the trend reaches the latest send.
-        var wf = win.from || '', wt = win.to || '';
-        (EDM.rows || []).forEach(function (c) {
-          if (!c || (c.id != null && seen[c.id])) return;
-          var d = c.lastSent; if (!d) return;
-          if ((wf && d < wf) || (wt && d > wt)) return;
-          add(c);
-        });
-      } else {
-        // No precomputed window (arbitrary custom range) — filter the all-time rows ourselves.
-        (EDM.rows || []).forEach(function (c) {
-          var d = c && c.lastSent; if (!d) return;
-          var ym = String(d).slice(0, 7);
-          if (CUSTOM ? !monthInRange(ym) : (fyEnd != null && fyEndForMonth(ym) !== fyEnd)) return;
-          add(c);
-        });
-      }
-      return Object.keys(by).sort().map(function (k) {
-        var o = by[k];
-        return {
-          month: k,
-          open: o.sends ? Math.round((o.uOpens / o.sends) * 1000) / 10 : null,
-          click: o.sends ? Math.round((o.uClicks / o.sends) * 1000) / 10 : null,
-        };
-      });
+      var k = selFyKey();
+      if (k === 'all') return null;
+      var w = fyWindow(k), today = _todayIso();
+      return { from: w.from, to: w.to < today ? w.to : today };
     }
-    function renderEdmTrendChart() {
-      var el = document.getElementById('edmTrendCanvas');
-      if (!el) return;
-      var rows = currentEdmMonths();
-      var tc = themeColors();
-      if (_edmTrendChart) _edmTrendChart.destroy();
-      if (!EDM.loaded && !rows.length) { setChartNote('edmTrendCanvas', 'Loading…'); return; }
-      if (!rows.length) {
-        setChartNote('edmTrendCanvas', 'No campaigns sent in the selected period.');
-        return;
+    // Every campaign we can draw, de-duplicated across the full 12-month `campaigns` column AND
+    // every precomputed window (so older FYs still have rows).
+    function trendRowPool() {
+      var pool = {}, order = [];
+      function add(arr) {
+        (arr || []).forEach(function (r) {
+          if (!r) return;
+          var k = (r.id != null ? '#' + r.id : (r.name || '') + '|' + (r.lastSent || ''));
+          if (!(k in pool)) { pool[k] = r; order.push(k); }
+        });
       }
-      setChartNote('edmTrendCanvas', null);
-      _edmTrendChart = new Chart(el.getContext('2d'), {
-        type: 'line',
-        data: { labels: rows.map(function (r) { return ymSpanLabel(r.month); }), datasets: [
-          { label: 'Open rate',  data: rows.map(function (r) { return r.open; }),  borderColor: C_OPEN,  backgroundColor: C_OPEN,  borderWidth: 2, tension: 0.3, pointRadius: 2, pointHoverRadius: 4, spanGaps: true },
-          { label: 'Click rate', data: rows.map(function (r) { return r.click; }), borderColor: C_CLICK, backgroundColor: C_CLICK, borderWidth: 2, tension: 0.3, pointRadius: 2, pointHoverRadius: 4, spanGaps: true },
-        ] },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          scales: {
-            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
-            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return v + '%'; } } },
-          },
-          plugins: {
-            legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 16 } },
-            tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + (ctx.parsed.y == null ? '—' : ctx.parsed.y + '%'); } } },
-          },
-        },
+      add((EDM && EDM.campaigns && EDM.campaigns.rows) || EDM.rows || []);
+      var cw = (EDM && EDM.campaignWindows) || {};
+      for (var wk in cw) { if (cw[wk]) add(cw[wk].campaigns); }
+      return order.map(function (k) { return pool[k]; });
+    }
+    function rolling12Months() {
+      var now = new Date(), arr = [];
+      for (var i = 11; i >= 0; i--) arr.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
+      return arr;
+    }
+    function fomDate(iso) { return new Date(+iso.slice(0, 4), (+iso.slice(5, 7)) - 1, 1); }
+    function monthsBetween(a, b) {
+      if (b < a) { var t = a; a = b; b = t; }
+      var arr = [], y = a.getFullYear(), m = a.getMonth(), guard = 0;
+      while ((y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth())) && guard < 120) {
+        arr.push(new Date(y, m, 1)); m++; if (m > 11) { m = 0; y++; } guard++;
+      }
+      return arr.length ? arr : [new Date(a.getFullYear(), a.getMonth(), 1)];
+    }
+    function trendSpanMonths(rows) {
+      var b = currentPeriodBounds();
+      if (b && b.from && b.to) return monthsBetween(fomDate(b.from), fomDate(b.to));
+      var ds = rows.map(function (r) { return r && r.lastSent; })
+                   .filter(function (d) { return d && d.length >= 7; }).sort();
+      if (!ds.length) return rolling12Months();
+      return monthsBetween(fomDate(ds[0]), fomDate(ds[ds.length - 1]));
+    }
+    function monthlyOpenClick(rows, months) {
+      var idx = {}; months.forEach(function (m, i) { idx[m.getFullYear() + '-' + (m.getMonth() + 1)] = i; });
+      var slots = months.map(function () { return { s: 0, o: 0, c: 0, n: 0 }; });
+      rows.forEach(function (r) {
+        var d = r.lastSent; if (!d || d.length < 7) return;
+        var i = idx[(+d.slice(0, 4)) + '-' + (+d.slice(5, 7))]; if (i == null) return;
+        slots[i].s += r.sends || 0; slots[i].o += r.uOpens || 0; slots[i].c += r.uClicks || 0; slots[i].n++;
       });
-      aiInsightForChart('edmTrendIns', _edmTrendChart, {
-        key: 'mkt-edm-engagement-trend',
-        title: 'EDM engagement trend — open rate vs click rate by month',
-        context: 'Email open rate and click rate (%) per month. Apple Mail auto-opens inflate open rate, so click rate is the more reliable signal.'
+      return slots;
+    }
+    function openAxisBounds(vals) {
+      var nums = vals.filter(function (v) { return v != null; });
+      var lo = nums.length ? Math.min.apply(null, nums) : 25;
+      var hi = nums.length ? Math.max.apply(null, nums) : 38;
+      if (lo >= 20 && hi <= 40) return { min: 20, max: 40 };
+      var minV = Math.min(20, Math.floor(lo / 5) * 5);
+      if (minV < 0) minV = 0;
+      var maxRaw = Math.max(40, Math.ceil((hi + 2) / 5) * 5);
+      var span = maxRaw - minV;
+      var step = Math.ceil(span / 4 / 5) * 5;
+      return { min: minV, max: minV + step * 4 };
+    }
+    function clickAxisBounds(vals) {
+      var nums = vals.filter(function (v) { return v != null; });
+      var hi = nums.length ? Math.max.apply(null, nums) : 1.0;
+      if (hi <= 1.55) return { min: 0, max: 1.6 };
+      var nice = [2.0, 2.4, 3.2, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 24.0, 32.0, 40.0];
+      var target = hi * 1.15;
+      for (var i = 0; i < nice.length; i++) { if (nice[i] >= target) return { min: 0, max: nice[i] }; }
+      var step = Math.ceil(target / 4);
+      return { min: 0, max: step * 4 };
+    }
+
+    var _edmSelMonthIdx = null;      // currently highlighted month index
+    var _edmTrendState = null;       // latest { months }
+    var _edmTrendSpanKey = null;     // signature of the last span, to reset the pick on change
+
+    // Move the highlight column (no drill panel on the overview, so click just re-highlights).
+    function selectEdmMonth(idx) {
+      if (!_edmTrendState || idx < 0 || idx >= _edmTrendState.months.length) return;
+      _edmSelMonthIdx = idx;
+      var svg = document.querySelector('#edmTrendSvgHost svg');
+      if (svg) {
+        svg.querySelectorAll('[data-sel-col]').forEach(function (el) {
+          el.style.display = (+el.getAttribute('data-sel-col') === idx) ? '' : 'none';
+        });
+        svg.querySelectorAll('[data-month-lbl]').forEach(function (el) {
+          var isSel = +el.getAttribute('data-month-lbl') === idx;
+          el.setAttribute('fill', isSel ? 'var(--text)' : 'var(--text-muted)');
+          el.setAttribute('font-weight', isSel ? '700' : '500');
+        });
+      }
+    }
+
+    function renderEngagementTrend() {
+      var host = document.getElementById('edmTrendSvgHost');
+      var cap = document.getElementById('edmTrendCap');
+      var tip = document.getElementById('edmTrendTip');
+      var wrap = document.getElementById('edmTrendWrap');
+      if (!host) return;
+
+      var ct = selTrendCt();
+      var pool = trendRowPool();
+      if (!EDM.loaded && !pool.length) { host.innerHTML = '<div class="edm-trend-empty">Loading…</div>'; return; }
+      var typed = ct === 'all' ? pool : pool.filter(function (r) { return typeGroup(r.type) === ct; });
+      var bounds = currentPeriodBounds();
+      var bounded = !!(bounds && bounds.from && bounds.to);
+      var rows = bounded
+        ? typed.filter(function (r) { var d = r && r.lastSent; return d && d.slice(0, 10) >= bounds.from && d.slice(0, 10) <= bounds.to; })
+        : typed;
+      var months = bounded ? monthsBetween(fomDate(bounds.from), fomDate(bounds.to)) : trendSpanMonths(rows);
+      var N = months.length;
+      var slots = monthlyOpenClick(rows, months);
+      var openArr = slots.map(function (x) { return x.s ? Math.round(x.o / x.s * 1000) / 10 : null; });
+      var clickArr = slots.map(function (x) { return x.s ? Math.round(x.c / x.s * 10000) / 100 : null; });
+      var labels = months.map(function (m) { return TREND_MON[m.getMonth()] + ' ’' + String(m.getFullYear()).slice(-2); });
+      var longLbl = months.map(function (m) { return TREND_LONG[m.getMonth()] + ' ' + m.getFullYear(); });
+
+      var showPointLabels = N <= 14;
+      var monLblStep = N <= 18 ? 1 : Math.ceil(N / 18);
+
+      var rangeStr = TREND_MON[months[0].getMonth()] + ' ' + months[0].getFullYear() +
+        ' – ' + TREND_MON[months[N - 1].getMonth()] + ' ' + months[N - 1].getFullYear();
+      var prefix = dateRangeActive() ? 'Selected range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
+      if (cap) cap.textContent = prefix + ', ' + rangeStr + '.' + (ct !== 'all' ? ' · ' + trendCtLabel() : '');
+      var pill = document.getElementById('edmTrendSpanPill');
+      if (pill) pill.textContent = dateRangeActive() ? 'Custom range' : (selFyKey() === 'all' ? 'All years' : selFyKey().toUpperCase());
+
+      var spanKey = months[0].getTime() + '→' + months[N - 1].getTime() + ':' + N;
+      if (spanKey !== _edmTrendSpanKey) { _edmSelMonthIdx = null; _edmTrendSpanKey = spanKey; }
+      _edmTrendState = { months: months };
+
+      if (_edmSelMonthIdx == null || _edmSelMonthIdx < 0 || _edmSelMonthIdx >= N) {
+        var latestWithData = N - 1;
+        for (var li = N - 1; li >= 0; li--) { if (slots[li].n > 0) { latestWithData = li; break; } }
+        _edmSelMonthIdx = latestWithData;
+      }
+
+      var W = 1040, H = 310;
+      var padL = 62, padR = 62, padT = 38, padB = 52;
+      var plotW = W - padL - padR, plotH = H - padT - padB;
+      var plotBottom = padT + plotH;
+      var colW = plotW / N;
+      var xAt = function (i) { return padL + colW * (i + 0.5); };
+
+      var oB = openAxisBounds(openArr);
+      var cB = clickAxisBounds(clickArr);
+      var yOpen = function (v) { return padT + (1 - (v - oB.min) / (oB.max - oB.min)) * plotH; };
+      var yClick = function (v) { return padT + (1 - (v - cB.min) / (cB.max - cB.min)) * plotH; };
+
+      var parts = [];
+      parts.push('<svg class="edm-trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="EDM engagement trend: open and click rate by month for ' + esc(prefix) + '">');
+      parts.push('<text x="2" y="16" text-anchor="start" font-size="11.5" font-weight="700" fill="var(--edm-open)">Open rate</text>');
+      parts.push('<text x="' + (W - 2) + '" y="16" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--edm-click)">Click rate</text>');
+
+      for (var k = 0; k <= 4; k++) {
+        var gy = padT + (plotH * k / 4);
+        var oVal = oB.max - (oB.max - oB.min) * k / 4;
+        var cVal = cB.max - (cB.max - cB.min) * k / 4;
+        parts.push('<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="var(--grid)" stroke-width="1" />');
+        parts.push('<text x="' + (padL - 10) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="var(--edm-open)">' + Math.round(oVal) + '%</text>');
+        parts.push('<text x="' + (W - padR + 10) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="start" font-size="11" fill="var(--edm-click)">' + cVal.toFixed(1) + '%</text>');
+      }
+
+      for (var sc = 0; sc < N; sc++) {
+        var sx = xAt(sc) - colW * 0.44;
+        var sw = colW * 0.88;
+        parts.push('<rect data-sel-col="' + sc + '" x="' + sx.toFixed(1) + '" y="' + (padT - 18) + '" width="' + sw.toFixed(1) + '" height="' + (H - (padT - 18) - 6) + '" rx="6" fill="var(--edm-sel-bg)" stroke="var(--edm-sel-bd)" stroke-width="1" style="' + (sc === _edmSelMonthIdx ? '' : 'display:none') + '" />');
+      }
+
+      var yOB = yOpen(35);
+      var yCB = yClick(1.5);
+      if (yCB >= padT - 4 && yCB <= plotBottom + 4) {
+        parts.push('<line x1="' + padL + '" y1="' + yCB.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yCB.toFixed(1) + '" stroke="var(--edm-click)" stroke-width="1.2" stroke-dasharray="6 5" opacity="0.65" />');
+      }
+      if (yOB >= padT - 4 && yOB <= plotBottom + 4) {
+        parts.push('<line x1="' + padL + '" y1="' + yOB.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yOB.toFixed(1) + '" stroke="var(--edm-open)" stroke-width="1.2" stroke-dasharray="6 5" opacity="0.65" />');
+      }
+      var cBenchLblY = yCB - 6;
+      var oBenchLblY = yOB - 6;
+      if (Math.abs(cBenchLblY - oBenchLblY) < 14) {
+        if (yCB <= yOB) oBenchLblY = yOB + 13; else cBenchLblY = yCB + 13;
+      }
+      if (yCB >= padT - 4 && yCB <= plotBottom + 4) {
+        parts.push('<text x="' + (padL + 4) + '" y="' + cBenchLblY.toFixed(1) + '" font-size="11" font-weight="600" fill="var(--edm-click)">Click benchmark 1.5%</text>');
+      }
+      if (yOB >= padT - 4 && yOB <= plotBottom + 4) {
+        parts.push('<text x="' + (padL + 4) + '" y="' + oBenchLblY.toFixed(1) + '" font-size="11" font-weight="600" fill="var(--edm-open)">Open benchmark 35%</text>');
+      }
+
+      function drawSeriesLines(arr, yFn, color) {
+        var prev = -1;
+        for (var i = 0; i < arr.length; i++) {
+          if (arr[i] == null) continue;
+          if (prev >= 0) {
+            var isGap = (i - prev) > 1;
+            parts.push(
+              '<line x1="' + xAt(prev).toFixed(1) + '" y1="' + yFn(arr[prev]).toFixed(1) +
+              '" x2="' + xAt(i).toFixed(1) + '" y2="' + yFn(arr[i]).toFixed(1) +
+              '" stroke="' + color + '" stroke-width="' + (isGap ? '2' : '2.4') + '"' +
+              (isGap ? ' stroke-dasharray="4 4" opacity="0.58"' : '') + ' stroke-linecap="round" />'
+            );
+          }
+          prev = i;
+        }
+      }
+      drawSeriesLines(openArr, yOpen, 'var(--edm-open)');
+      drawSeriesLines(clickArr, yClick, 'var(--edm-click)');
+
+      var rPt = N <= 28 ? 4.2 : (N <= 48 ? 3.2 : 2.4);
+      for (var i = 0; i < N; i++) {
+        var cx = xAt(i);
+        if (openArr[i] != null && clickArr[i] != null) {
+          var oy = yOpen(openArr[i]);
+          var cy = yClick(clickArr[i]);
+          var closePts = Math.abs(oy - cy) < 24;
+          var oLblY = (closePts && oy > cy) ? (oy + 17) : (oy - 10);
+          var cLblY = (closePts && cy < oy) ? (cy - 10) : (cy + 17);
+          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + oy.toFixed(1) + '" r="' + rPt + '" fill="var(--edm-open)" stroke="var(--surface)" stroke-width="1.5" />');
+          if (showPointLabels) parts.push('<text x="' + cx.toFixed(1) + '" y="' + oLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + openArr[i].toFixed(1) + '%</text>');
+          parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rPt + '" fill="var(--edm-click)" stroke="var(--surface)" stroke-width="1.5" />');
+          if (showPointLabels) parts.push('<text x="' + cx.toFixed(1) + '" y="' + cLblY.toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">' + clickArr[i].toFixed(2) + '%</text>');
+        } else if (showPointLabels) {
+          parts.push('<text x="' + cx.toFixed(1) + '" y="' + (plotBottom - 7).toFixed(1) + '" text-anchor="middle" font-size="10.5" fill="var(--text-muted)" opacity="0.65">none</text>');
+        }
+        var isSel = i === _edmSelMonthIdx;
+        if (i % monLblStep === 0 || i === N - 1 || isSel) {
+          parts.push('<text data-month-lbl="' + i + '" x="' + cx.toFixed(1) + '" y="' + (plotBottom + 18) + '" text-anchor="middle" font-size="11.5" font-weight="' + (isSel ? '700' : '500') + '" fill="' + (isSel ? 'var(--text)' : 'var(--text-muted)') + '">' + TREND_MON[months[i].getMonth()] + '</text>');
+        }
+        if (i === 0 || months[i].getFullYear() !== months[i - 1].getFullYear()) {
+          parts.push('<text x="' + cx.toFixed(1) + '" y="' + (plotBottom + 34) + '" text-anchor="middle" font-size="10.5" fill="var(--text-muted)" opacity="0.78">' + months[i].getFullYear() + '</text>');
+        }
+      }
+
+      for (var hi = 0; hi < N; hi++) {
+        var hx = xAt(hi) - colW * 0.44;
+        var hw = colW * 0.88;
+        parts.push('<rect class="edm-col-hit" data-month-idx="' + hi + '" tabindex="0" role="button" aria-label="' + esc(longLbl[hi]) + '" x="' + hx.toFixed(1) + '" y="' + (padT - 18) + '" width="' + hw.toFixed(1) + '" height="' + (H - (padT - 18) - 6) + '" rx="6" />');
+      }
+
+      parts.push('</svg>');
+      host.innerHTML = parts.join('');
+
+      host.querySelectorAll('.edm-col-hit').forEach(function (rect) {
+        var idx = +rect.getAttribute('data-month-idx');
+        rect.addEventListener('click', function () { selectEdmMonth(idx); });
+        rect.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectEdmMonth(idx); }
+        });
+        rect.addEventListener('mouseenter', function (ev) {
+          if (!tip || !wrap) return;
+          var sl = slots[idx];
+          var body = sl.s
+            ? ('<div class="tt-row"><span style="color:var(--edm-open)">Open rate</span><b>' + openArr[idx].toFixed(1) + '%</b></div>' +
+               '<div class="tt-row"><span style="color:var(--edm-click)">Click rate</span><b>' + clickArr[idx].toFixed(2) + '%</b></div>' +
+               '<div class="tt-sub">' + num(sl.s) + ' sends · ' + sl.n + ' email' + (sl.n === 1 ? '' : 's') + '</div>')
+            : '<div class="tt-sub" style="border-top:0;margin-top:0;padding-top:0">No newsletter sent this month</div>';
+          tip.innerHTML = '<div class="tt-title">' + esc(longLbl[idx]) + '</div>' + body;
+          tip.classList.add('show');
+          positionTip(ev);
+        });
+        rect.addEventListener('mousemove', positionTip);
+        rect.addEventListener('mouseleave', function () { if (tip) tip.classList.remove('show'); });
+      });
+
+      function positionTip(ev) {
+        if (!tip || !wrap) return;
+        var r = wrap.getBoundingClientRect();
+        var tw = tip.offsetWidth || 200;
+        var left = ev.clientX - r.left + 14;
+        if (left + tw > r.width - 8) left = ev.clientX - r.left - tw - 14;
+        if (left < 6) left = 6;
+        var top = Math.max(6, ev.clientY - r.top - 18);
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+      }
+
+      // Key the AI read by the selected period (+ type) so it matches what's on screen.
+      var insightPeriod = dateRangeActive() ? (edmWindowKey() || ('range:' + rangeStr)) : selFyKey();
+      aiInsightForChart('edmTrendIns', {
+        data: { labels: labels, datasets: [
+          { label: 'Open rate (%)', data: openArr },
+          { label: 'Click rate (%)', data: clickArr }
+        ] }
+      }, {
+        key: 'mkt-edm-engagement-trend:' + insightPeriod + ':' + ct,
+        title: 'EDM engagement trend — open and click rate by month (' + prefix + (ct !== 'all' ? ', ' + trendCtLabel() : '') + ')',
+        context: 'Two lines across ' + rangeStr + ': send-weighted open rate (left axis, benchmark 35%) and click rate (right axis, benchmark 1.5%). Gaps = months with no newsletter.'
       });
     }
 
@@ -1450,8 +1750,8 @@
         EDM.rows = (d && d.campaigns && d.campaigns.rows) || [];
         EDM.campaignWindows = (d && d.campaignWindows) || {};
         EDM.loaded = true;
-        try { renderEdmTrendChart(); } catch (e) { console.error('edm trend chart', e); }
-      }).catch(function (e) { EDM.loaded = true; console.error('edm', e); try { renderEdmTrendChart(); } catch (x) {} });
+        try { renderEngagementTrend(); } catch (e) { console.error('edm trend chart', e); }
+      }).catch(function (e) { EDM.loaded = true; console.error('edm', e); try { renderEngagementTrend(); } catch (x) {} });
     }
     function loadWebsiteTraffic() {
       fetchJSON('/api/marketing/website-search').then(function (d) {
@@ -1465,7 +1765,7 @@
     function drawCharts() {
       renderRoasChannelChart();  // 2 · Spend vs revenue by channel
       renderMonthChart();        // 3 · Revenue vs spend by month
-      renderEdmTrendChart();     // 6 · EDM engagement trend
+      renderEngagementTrend();   // 6 · EDM engagement trend: open and click rate
       renderWebAiChart();        // 8 · Website visits & AI
       renderLeadSrcChart();      // 10 · Leads by source
     }
@@ -1538,6 +1838,10 @@
     });
     wireSeg('webAiModeSeg', function () {     // Website visits & AI: By financial year / Monthly / AI sources breakdown
       try { renderWebAiChart(); } catch (e) { console.error('web-ai chart', e); }
+    });
+    wireSeg('edmTrendCtSeg', function () {    // EDM engagement trend: One-off / All email types
+      _edmSelMonthIdx = null;
+      try { renderEngagementTrend(); } catch (e) { console.error('edm trend chart', e); }
     });
     wireSeg('cmpSeg', function () {       // Compare mode only changes the KPI delta lines
       COMPARE = selCmp();

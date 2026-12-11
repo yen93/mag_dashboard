@@ -1,0 +1,2 @@
+## update marketing.html
+- replace "EDM engagement trend" with the "EDM engagement trend: open and click rate" from edm.html

@@ -120,6 +120,28 @@
 
 - **AI insights under charts (2026-12-10).** All 5 Overview charts (ROAS-by-channel `roasChCanvas`, Revenue-vs-spend `spendRevCanvas`, EDM trend `edmTrendCanvas`, Website visits & AI `webAiCanvas`, Leads by source `leadSrcCanvas`) gained a one-line "AI insights:" takeaway via the shared `aiInsightForChart(...)` helper + POST `/api/marketing/graph-insight` (see shared/architecture.txt "Per-graph AI insights"). webAiCanvas call added at BOTH mode exit points (FY + monthly). app.js->v38. Needs a Cloud Run redeploy.
 
+  **2026-12-11 — "EDM engagement trend" replaced with edm.html's "EDM engagement trend: open and
+  click rate" (marketing.html frontend only, no app.js bump, no server change).** The old compact
+  Chart.js dual-LINE (both rates on one % axis, `edmTrendCanvas`/`renderEdmTrendChart`/`currentEdmMonths`)
+  was swapped for the DUAL-AXIS custom SVG ported verbatim from edm.html: open rate on the LEFT axis
+  (benchmark 35%), click rate on the RIGHT axis (benchmark 1.5%), per-point value labels, dotted gap
+  bridges, hover tooltip, and its OWN One-off / All toggle (`#edmTrendCtSeg`, default One-off,
+  `selTrendCt`/`typeGroup`). New host `#edmTrendSvgHost` + `#edmTrendTip` + legend + span pill
+  (`#edmTrendSpanPill`) + caption (`#edmTrendCap`); card promoted `col-6`→**`col-12`** (the chart is
+  text-dense and reads like edm.html's wide version). Ported fns: `renderEngagementTrend`, `trendRowPool`,
+  `currentPeriodBounds`, `trendSpanMonths`/`monthsBetween`/`fomDate`/`rolling12Months`, `monthlyOpenClick`,
+  `openAxisBounds`/`clickAxisBounds`, `selectEdmMonth`, `selTrendCt`/`trendCtLabel`/`typeGroup`, plus
+  `num`/`_todayIso`/`fyWindow`/`TREND_MON`/`TREND_LONG`. Reuses the page's existing `edmWindowKey`,
+  `selFyKey`, `fyEndOf`, `dateRangeActive`, `getDateRange`, `CUSTOM`. The `--edm-*` theme vars + the
+  `.edm-trend-*`/`.edm-pill` CSS were copied into marketing.html's `<style>`. The edm.html per-month
+  "emails behind the number" DRILL TABLE is deliberately NOT ported (overview stays compact) — months
+  stay hoverable + clickable (click just moves the highlight). AI insight key is now per period+type
+  (`mkt-edm-engagement-trend:<fyKey|window|range>:<ct>`), distinct from edm.html's `edm-engagement-trend:…`.
+  Wired on FY change (drawCharts), custom range (applyRange), theme toggle (`window.onThemeChange=drawCharts`)
+  and the new toggle (`wireSeg('edmTrendCtSeg',…)`). edm.html NOT modified (copy, not move). Remaining
+  Overview charts: Spend vs revenue by channel, Revenue vs spend by month, **EDM engagement trend: open
+  and click rate**, Website visits & AI, Leads by source. Needs a Cloud Run redeploy to go live.
+
 - **"Revenue vs spend by month" + "Leads by source" AI insights read "no data" — FIXED (2026-12-10).**
   Root cause: `drawCharts()` runs on init BEFORE the async loaders resolve, so `renderMonthChart`
   (`currentMroiMonths()`=[], MROI not loaded) and `renderLeadSrcChart` (`LBS_ROWS`=[]) each fired
