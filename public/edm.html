@@ -223,8 +223,23 @@
     /* ---- List health — per-list engagement bands + dropdown filter ---- */
     .lh-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 2px 0 12px; }
     .lh-field { display: flex; align-items: center; gap: 8px; }
-    .lh-select { font: inherit; font-size: 13.5px; padding: 7px 30px 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; max-width: 340px; }
     .lh-mode button { padding: 6px 12px; font-size: 12.5px; }
+    /* Multi-select "tick which lists to show" dropdown */
+    .lh-dd { position: relative; }
+    .lh-dd-btn { font: inherit; font-size: 13.5px; display: inline-flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; min-width: 190px; max-width: 340px; }
+    .lh-dd-btn:hover { border-color: var(--text-muted); }
+    .lh-dd-btn > span:first-child { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lh-dd-caret { flex: none; color: var(--text-muted); font-size: 11px; }
+    .lh-dd-panel { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 320px; max-width: 86vw; max-height: 340px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 8px; }
+    .lh-dd-actions { display: flex; gap: 6px; padding: 2px 4px 8px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .lh-dd-actions button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+    .lh-dd-actions button:hover { border-color: var(--text-muted); }
+    .lh-dd-opt { display: flex; align-items: center; gap: 9px; padding: 6px 7px; border-radius: 7px; cursor: pointer; font-size: 12.5px; color: var(--text); }
+    .lh-dd-opt:hover { background: var(--surface-2); }
+    .lh-dd-opt input { flex: none; width: 15px; height: 15px; cursor: pointer; accent-color: var(--edm-ok, #2e9e6b); }
+    .lh-dd-opt > span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lh-dd-opt small { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+    .lh-dd-allrow { font-weight: 600; border-bottom: 1px solid var(--border); border-radius: 0; margin-bottom: 4px; padding-bottom: 9px; }
     .lh-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; font-size: 12px; color: var(--text-muted); }
     .lh-legend > span { display: inline-flex; align-items: center; gap: 6px; }
     .lh-legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
@@ -338,14 +353,30 @@
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-              <h3 id="lhHeading">List health <span class="head-info" data-info="Each list split by how recently its subscribed contacts engaged — Engaged (opened or clicked in 90 days), Quiet (90–180 days), Dormant (180+ days) and Not tagged (no engagement tag yet). Bars cover subscribed contacts only (people we can email). A contact on several lists appears in each list's bar; the All-lists bar counts each person once. Filter to one list or view all." data-src="ActiveCampaign (lists + engagement tags)"></span></h3>
+              <h3 id="lhHeading">List health <span class="head-info" data-info="Each list split by how recently its subscribed contacts engaged — Engaged (opened or clicked in 90 days), Quiet (90–180 days), Dormant (180+ days) and Not tagged (no engagement tag yet). Bars cover subscribed contacts only (people we can email). A contact on several lists appears in each list's bar; the All-lists bar counts each person once. Use the Lists dropdown to tick which lists to show — any combination, plus a combined All-lists row." data-src="ActiveCampaign (lists + engagement tags)"></span></h3>
               <span class="chart-cap" id="lhCap"></span>
             </div>
           </div>
           <div id="lhControls" class="lh-controls">
-            <label class="lh-field"><span class="ctl-label">List</span>
-              <select id="lhList" class="lh-select"></select>
-            </label>
+            <div class="lh-field">
+              <span class="ctl-label">Lists</span>
+              <div class="lh-dd" id="lhDd">
+                <button type="button" class="lh-dd-btn" id="lhDdBtn" aria-haspopup="true" aria-expanded="false">
+                  <span id="lhDdLabel">All lists</span>
+                  <span class="lh-dd-caret">▾</span>
+                </button>
+                <div class="lh-dd-panel" id="lhDdPanel" hidden>
+                  <div class="lh-dd-actions">
+                    <button type="button" data-lhsel="all">Select all</button>
+                    <button type="button" data-lhsel="none">Clear</button>
+                  </div>
+                  <label class="lh-dd-opt lh-dd-allrow">
+                    <input type="checkbox" value="__all"><span>All lists (combined)</span>
+                  </label>
+                  <div id="lhDdList"></div>
+                </div>
+              </div>
+            </div>
             <div class="segmented lh-mode" id="lhModeSeg" aria-label="Bar scale">
               <button class="active" data-mode="pct">% of each list</button>
               <button data-mode="cnt">Number of contacts</button>
@@ -1122,6 +1153,7 @@
 
     /* ---- List health — per-list engagement bands (Engaged/Quiet/Dormant/Not tagged) ---- */
     var LH_MODE = 'pct';          // 'pct' | 'cnt'
+    var LH_PICK = null;           // Set of selected keys ('__all' + list names); null until first fill
     var _lhDropFilled = false;
     var LH_COLS = [
       ['engaged',   'Engaged',    'var(--edm-ok)',   'opened or clicked in 90 days'],
@@ -1148,6 +1180,41 @@
         engaged: e, quiet: q, dormant: dd, notTagged: Math.max(base - e - q - dd, 0) };
       return { all: all, lists: lists };
     }
+    // Build/refresh the multi-select checkbox dropdown (one tick-box per list + an
+    // "All lists (combined)" aggregate row). Default: the combined row plus every list
+    // that carries engagement bands (falls back to the biggest 5 lists if none do yet).
+    function fillLhDropdown(D) {
+      var listEl = document.getElementById('lhDdList');
+      if (!listEl) return;
+      if (!LH_PICK) {
+        LH_PICK = new Set(['__all']);
+        var seedBands = D.lists.filter(function (l) { return l.hasBands; });
+        var seed = seedBands.length ? seedBands
+          : D.lists.slice().sort(function (a, b) { return b.base - a.base; }).slice(0, 5);
+        seed.forEach(function (l) { LH_PICK.add(l.name); });
+      }
+      listEl.innerHTML = D.lists.map(function (l) {
+        var on = LH_PICK.has(l.name) ? ' checked' : '';
+        return '<label class="lh-dd-opt"><input type="checkbox" value="' + esc(l.name) + '"' + on + '>' +
+          '<span>' + esc(l.name) + '</span><small>' + num(l.base) + '</small></label>';
+      }).join('');
+      var allBox = document.querySelector('#lhDdPanel input[value="__all"]');
+      if (allBox) allBox.checked = LH_PICK.has('__all');
+      updateLhLabel(D);
+      _lhDropFilled = true;
+    }
+    function updateLhLabel(D) {
+      var lbl = document.getElementById('lhDdLabel');
+      if (!lbl) return;
+      var picked = D.lists.filter(function (l) { return LH_PICK.has(l.name); });
+      var parts = [];
+      if (LH_PICK.has('__all')) parts.push('All lists');
+      if (picked.length) parts.push(picked.length + ' list' + (picked.length === 1 ? '' : 's'));
+      if (!parts.length) { lbl.textContent = 'Nothing selected'; return; }
+      if (LH_PICK.has('__all') && !picked.length) { lbl.textContent = 'All lists (combined)'; return; }
+      if (!LH_PICK.has('__all') && picked.length === 1) { lbl.textContent = picked[0].name; return; }
+      lbl.textContent = parts.join(' + ');
+    }
     function renderListHealth() {
       var cap = document.getElementById('lhCap');
       var body = document.getElementById('lhBody');
@@ -1164,22 +1231,20 @@
       }
       if (controls) controls.style.display = '';
       var D = lhData();
-      var sel = document.getElementById('lhList');
-      if (sel && !_lhDropFilled) {
-        sel.innerHTML = '<option value="__all">All lists</option>' +
-          D.lists.map(function (l, i) { return '<option value="' + i + '">' + esc(l.name) + '</option>'; }).join('');
-        _lhDropFilled = true;
-      }
-      var pick = sel ? sel.value : '__all';
+      if (!_lhDropFilled) fillLhDropdown(D);
       if (cap) cap.textContent = 'Live · subscribed contacts';
       if (legend) legend.innerHTML = LH_COLS.map(function (col) {
         return '<span><i style="background:' + col[2] + '"></i><b>' + esc(col[1]) + '</b> · ' + esc(col[3]) + '</span>';
       }).join('');
       var rows = [];
-      if (pick === '__all') { rows.push(D.all); D.lists.forEach(function (l) { rows.push(l); }); }
-      else { var idx = parseInt(pick, 10); if (D.lists[idx]) rows.push(D.lists[idx]); }
+      if (LH_PICK && LH_PICK.has('__all')) rows.push(D.all);
+      D.lists.forEach(function (l) { if (LH_PICK && LH_PICK.has(l.name)) rows.push(l); });
       if (!body) return;
-      if (!rows.length) { body.innerHTML = '<div class="lh2-empty">No list data in the latest snapshot.</div>'; if (note) note.textContent = ''; return; }
+      if (!rows.length) {
+        body.innerHTML = '<div class="lh2-empty">No lists selected — tick one or more lists from the <b>Lists</b> dropdown above.</div>';
+        if (note) note.textContent = '';
+        return;
+      }
       var maxBase = Math.max.apply(null, rows.map(function (r) { return r.base; }).concat([1]));
       var pctMode = LH_MODE === 'pct';
       body.innerHTML = rows.map(function (r) {
@@ -1205,9 +1270,9 @@
           '<div class="lh2-total">' + num(r.base) + '</div>' +
         '</div>';
       }).join('');
-      var anyMissing = D.lists.some(function (l) { return !l.hasBands; });
+      var anyMissing = rows.some(function (r) { return !r.hasBands && !r.isAll; });
       if (note) note.textContent = 'Subscribed contacts only (can be emailed); bars sum to each list’s subscribed count. ' +
-        'Hover a segment for exact numbers.' +
+        'Use the Lists dropdown to tick which lists to show. Hover a segment for exact numbers.' +
         (anyMissing ? ' A list shown as a single green bar has no per-band engagement tags in the latest snapshot yet.' : '');
     }
 
@@ -1332,6 +1397,41 @@
       setFreshNote();
     }
 
+    // Multi-select List-health dropdown: open/close, per-list ticks, select-all / clear.
+    function wireLhDropdown() {
+      var dd = document.getElementById('lhDd');
+      var btn = document.getElementById('lhDdBtn');
+      var panel = document.getElementById('lhDdPanel');
+      if (!dd || !btn || !panel) return;
+      function open(v) { panel.hidden = !v; btn.setAttribute('aria-expanded', v ? 'true' : 'false'); }
+      btn.addEventListener('click', function (e) { e.stopPropagation(); open(panel.hidden); });
+      document.addEventListener('click', function (e) { if (!dd.contains(e.target)) open(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
+      // Tick / untick a single list or the combined row.
+      panel.addEventListener('change', function (e) {
+        var cb = e.target;
+        if (!cb || cb.type !== 'checkbox') return;
+        if (!LH_PICK) LH_PICK = new Set();
+        if (cb.checked) LH_PICK.add(cb.value); else LH_PICK.delete(cb.value);
+        updateLhLabel(lhData());
+        renderListHealth();
+      });
+      // Select all / clear (lists only; the combined row follows along).
+      panel.querySelectorAll('[data-lhsel]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.preventDefault();
+          var D = lhData();
+          LH_PICK = new Set();
+          if (b.getAttribute('data-lhsel') === 'all') {
+            LH_PICK.add('__all');
+            D.lists.forEach(function (l) { LH_PICK.add(l.name); });
+          }
+          fillLhDropdown(D);     // repaint the ticks
+          renderListHealth();
+        });
+      });
+    }
+
     function wireSeg(id, onChange) {
       var seg = document.getElementById(id);
       if (!seg) return;
@@ -1385,7 +1485,7 @@
     wireSeg('cmpSeg', function () { CMP = selCmp(); renderKpis(); });   // Compare basis drives KPI deltas
     wireSeg('lhModeSeg', function () { var b = document.querySelector('#lhModeSeg button.active'); LH_MODE = b ? b.getAttribute('data-mode') : 'pct'; renderListHealth(); });
     wireSeg('edmTrendCtSeg', function () { _edmSelMonthIdx = null; renderEngagementTrend(); });   // chart-local One-off/All toggle (default One-off)
-    (function () { var s = document.getElementById('lhList'); if (s) s.addEventListener('change', renderListHealth); })();
+    wireLhDropdown();                     // multi-select "tick which lists to show" dropdown
     wireDateRange({ onChange: applyControls });   // custom range overrides the FY toggle
     load();
     window.onThemeChange = function () { renderEngagementTrend(); };

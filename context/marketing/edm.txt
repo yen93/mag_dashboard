@@ -39,13 +39,19 @@ LAYOUT (top -> bottom) — REDESIGNED 2026-12-10 per prompts/101226_marketing_ed
      **Engaged** (renamed from "Active" 2026-12-10)/Quiet/Dormant/Not tagged, sum to total contacts.
      Engaged=seg.active tag; Quiet=seg.quiet; Dormant=seg.dormant; "subscribed, no band" folds into
      Not tagged.
-  3. **List health** (NEW 4-way) — per-list horizontal stacked bars Engaged/Quiet/Dormant/Not tagged
-     (colours edm-ok/warn/dorm/rest), bars sum to each list's SUBSCRIBED (active) count. A list
-     **dropdown** (#lhList: "All lists" + each top list) filters which rows show; a %/count segmented
+  3. **List health** (4-way, MULTI-SELECT 2026-12-11) — per-list horizontal stacked bars
+     Engaged/Quiet/Dormant/Not tagged (colours edm-ok/warn/dorm/rest), bars sum to each list's
+     SUBSCRIBED (active) count. A **multi-select checkbox dropdown** (#lhDd / #lhDdBtn / #lhDdPanel;
+     `LH_PICK` Set of selected keys) lists **ALL ~23 AC lists** (every list in the snapshot's
+     `top_lists`) plus an "All lists (combined)" aggregate row — the user **ticks which lists to
+     show in the graph** (Select all / Clear buttons; outside-click/Esc closes). `fillLhDropdown()`
+     builds the ticks + default selection (combined row + every band-carrying list, else biggest 5);
+     `updateLhLabel()` summarises the button text; `wireLhDropdown()` wires it. A %/count segmented
      toggle (#lhModeSeg, LH_MODE) switches between % of each list and contact counts. The "All lists"
      row is built from the account segmentation (counts each person once). Per-list bands come from
      the snapshot's top_lists {engaged,quiet,dormant,notTagged}; a list without bands falls back to a
-     subscribed-vs-total 2-colour bar + a note. Replaces the old active/non-active List health.
+     subscribed-vs-total 2-colour bar + a note. (Replaced the old single-select #lhList 2026-12-11;
+     before that, the active/non-active List health.)
   4. One-off vs automated vs split table (moved below).
   5. All campaigns (renderSortableTable, honours type toggle).
 - REMOVED 2026-12-10: "Click rate by month", "Clicks by campaign", old active/non-active List health.
@@ -69,6 +75,16 @@ DATA RULES
   2026-12-10 (append-only INSERT carrying the campaign cols forward) so the page is live pre-redeploy;
   the manual seed also refreshed the account quiet/dormant tag counts (598 / 2164), which the daily
   list_tags gotcha had left at 0. Account-wide tags still feed `segmentation` + the All-lists bar.
+- **ALL lists in top_lists, ALL band-counted (2026-12-11).** `top_lists` now carries **every** AC
+  list (23), not just the top 5, so the multi-select dropdown can list them all, and **every list has
+  the full 4-way engagement split** (engaged/quiet/dormant/notTagged summing to active). Band-counted
+  manually 2026-12-11 (18 remaining lists × 3 engagement tags = 54 `list_contacts` meta.total reads,
+  one-per-turn cap) and written via an append-only INSERT…SELECT (carried every campaign column
+  forward, overrode only top_lists). Verified: n_lists=23, n_with_bands=23, every list's bands sum to
+  its active count. The daily routine only band-counts the largest ~8–10 (budget), so smaller lists
+  can drift back to the fallback bar on a future run unless the routine reaches them — re-seed the
+  same way if needed. No server change (edm-report.js already maps all top_lists rows generically).
+  No app.js bump (change is contained in edm.html).
 - KPI delta chips show "%" (not "pp"); they are really percentage-point differences.
 - Tooltips follow DESIGN_GUIDE sec 6 plain-language rule (no technical terms).
 

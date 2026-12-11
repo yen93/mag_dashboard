@@ -1,0 +1,155 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-11
+Session: EDM engagement-trend chart (edm.html) — diagnosed why it only showed
+Jul–Dec, fixed the edm-sync routine to persist ALL last-12-month campaigns, ran
+a full snapshot, made the chart follow the FY / custom-date filters, and added a
+chart-local One-off/All toggle (default One-off). Then rebuilt the Outreach
+Campaigns table on email_partners.html (Partner, Due Date, Status, Material,
+Campaign Name) with a new Monday Status pipeline. Two /cm commit-line requests.
+No git commands run by Claude; no deploys.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+/q — why is "EDM engagement trend: open and click rate" only showing data for
+jul to dec?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. Read context/marketing/edm.txt, public/edm.html
+(renderEngagementTrend / rolling12Months / monthlyOpenClick) and
+server/metrics/edm-report.js. The chart bucketed EDM.campaigns.rows by lastSent
+over a rolling 12 months; months with no sends are gaps. Queried
+public.edm_report_metrics (latest snapshot 2026-12-10): the campaigns JSONB held
+only 15 rows although camp_count=313 and the 12-month summary count=98. The 15
+stored rows fell in Jul/Aug/Oct/Dec 2026 (plus Sep 2025, Feb 2024, Dec 2023), so
+nothing before July existed for the chart. Root cause: the edm-sync routine
+persists only a top-by-sends subset of campaigns (trimmed for SQL payload size
+after a failed run on 2026-11-25).
+
+--------------------------------------------------------------------------------
+USER:
+/q — so we do not have data synced to db older than jul?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Clarified: older rows exist (back to Dec 2023) but only a tiny top-N slice; none
+of Jan–Jun 2026. Listed all 15 stored rows and showed the per-snapshot trend of
+stored rows vs true 12-month count (50 at best, 8–15 recently, vs 95–98 sent).
+The aggregate summaryData is exact; only row-level detail is dropped.
+
+--------------------------------------------------------------------------------
+USER:
+update edm-sync to persist all last-12-month campaigns
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Edited routines/edm-sync.md: the legacy `campaigns` column is now the FULL `12m`
+window set (no top-N trim); the 12m call uses limit 200; all other windows
+(all/fy22-26/qtd/30d/90d) stay top-50 by sends; payload-size rule rewritten (shed
+historical windows first, never the 12m array); added rate-derivation formulas, a
+completeness check (n_campaigns = 12m count = 12m rows) and a note that the
+column is no longer all-time. Updated context/marketing/edm.txt DATA RULES
+(chart reads the campaigns column directly, not campaign_windows).
+
+--------------------------------------------------------------------------------
+USER:
+update "EDM engagement trend: open and click rate" to auto filter by selected
+date filter. both fy and custom date range filter.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Rewrote renderEngagementTrend() in public/edm.html: month span now comes from
+currentPeriodBounds() (FY clamped to today, or custom range; "All years" spans
+the data held). Added fomDate(), monthsBetween() (cap 120), trendRowPool()
+(campaigns column unioned/de-duped with every campaign_windows[*].campaigns) and
+trendSpanMonths(). Replaced hardcoded 12 with N=months.length; value labels and
+month ticks thin when many months; rows hard-filtered to exact from/to; header
+pill #edmTrendSpanPill and caption reflect the period; AI-insight key/title/
+context made per-period+type; drill-down selection resets when the span changes.
+Updated the info tooltip and context/marketing/edm.txt. IDE diagnostics clean.
+
+--------------------------------------------------------------------------------
+USER:
+run edm-sync now to fill the full snapshot
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran an append-only refresh. ActiveCampaign MCP: all-time report (313 campaigns,
+599,149 sends) and the 12m report (98 campaigns, totalRows=totalDatasetSize=98).
+INSERTed ONE new edm_report_metrics row: campaigns column and
+campaign_windows.12m set to the full 98 campaigns (reshaped in SQL from the raw AC
+array), camp_* from all-time, and contact side / other windows carried forward
+from the 2026-12-10 snapshot via a CTE on the previous row. Verified: stored
+sends/opens/clicks (87,745 / 30,860 / 2,308) match AC summaryData exactly; zero
+null dates; monthly coverage now Feb–Dec 2026 (Jan 2026 genuinely had no sends).
+
+--------------------------------------------------------------------------------
+USER:
+update the chart to have "One-off" and "All" toggles; default view on load
+should be one-off
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Added a chart-local segmented toggle #edmTrendCtSeg (One-off active by default,
+All) in the chart header of public/edm.html, with selTrendCt()/trendCtLabel().
+renderEngagementTrend now filters by the local toggle instead of the page-level
+#ctBar (which still drives KPIs/type table/campaign table). Caption, AI-insight
+key/title and info tooltip updated; wired via wireSeg with month-selection reset.
+Updated context/marketing/edm.txt.
+
+--------------------------------------------------------------------------------
+USER:
+/cm
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff (edm.html + edm.txt) and output a single feat(edm)
+commit line for the One-off/All toggle.
+
+--------------------------------------------------------------------------------
+USER:
+(pasted path) prompts/111226_marketing_partners.txt
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt: update email_partners.html "Outreach Campaigns" table columns
+to Partner (add), Due Date (current "Date"), Status (add), Material, Campaign
+Name. Read context/marketing/email-partners.txt, server/metrics/outreach-
+campaigns.js, the table code in email_partners.html and routines/outreach-
+campaigns-sync.md. Found no status field anywhere: public.outreach_campaigns had
+no status column. Queried the two Monday boards (Speakers Bureau 18419101508, The
+Tailor 18418138814): both have a Status column id `status5`. Pulled every item's
+status. Applied migration add_status_to_outreach_campaigns (ALTER TABLE ... ADD
+COLUMN status text), seeded 24 statuses with an UPDATE keyed on item_id
+(2 December items are genuinely unset in Monday). Edited server/metrics/
+outreach-campaigns.js to select/return status; edited email_partners.html cols to
+Partner (dot + label, every view), Due Date, Status, Material, Campaign Name and
+reworded the two tooltips; updated routines/outreach-campaigns-sync.md (column
+map, GraphQL ids, upsert columns incl. status, handling note) and context/
+marketing/email-partners.txt. Flagged: needs a manual Cloud Run redeploy, and the
+scheduled cloud routine's embedded prompt (trig_01UENbZ2WMwDhNvYaYEKUYFt) does not
+read the repo .md so it won't fetch status for new items until updated (the old
+upsert doesn't overwrite the seeded status).
+
+--------------------------------------------------------------------------------
+USER:
+/cm
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected status (4 modified files) and output a single feat(email-partners)
+commit line.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt and the context files, reviewed
+.gitignore. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================

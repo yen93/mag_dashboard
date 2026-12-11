@@ -20,7 +20,7 @@ only ever `SELECT`s the latest row.
 | `total_contacts` | `list_contacts { limit:1, status:-1 }` → `meta.total` (ANY status) |
 | `active_contacts` | `list_contacts { limit:1, status:1 }` → `meta.total` (ACTIVE) |
 | `nonactive_contacts` | `total_contacts − active_contacts` |
-| `top_lists` (List health) | `list_lists { limit:30 }`, sort by **`non_deleted_subscribers` (total) DESC**, take top 5 → `[{name, active, total, engaged, quiet, dormant, notTagged}]` where `active`=`active_subscribers`, `total`=`non_deleted_subscribers`, and the four bands are the per-list engagement split (see **Step 1c**) that sum to `active`. Omit the four band keys (leave them out) for a list you couldn't band-count this run — the page falls back to a subscribed-vs-total bar for it. |
+| `top_lists` (List health) | `list_lists { limit:100 }` → **EVERY list** (the account has ~23), sorted by **`non_deleted_subscribers` (total) DESC**, each as `{name, active, total, engaged, quiet, dormant, notTagged}` where `active`=`active_subscribers`, `total`=`non_deleted_subscribers`, and the four bands are the per-list engagement split (see **Step 1c**) that sum to `active`. **Store all lists** (the List-health dropdown is a multi-select over all of them). Band-count the **largest lists first** (aim for the top ~8–10 by `active`); **omit the four band keys** (leave them out) for a list you couldn't band-count this run — the page shows it in the dropdown and renders a subscribed-vs-total fallback bar for it. (The column name stays `top_lists` for backward compatibility; it is no longer top-5 only.) |
 | `segmentation` | `list_tags { limit:100 }` + `{ limit:100, offset:100 }`; pick the three engagement tags by exact name (below) and read each `subscriber_count` → `[{key,label,count,tag,desc}]`. These are **account-wide** band totals (also the All-lists bar on List health). |
 | `camp_*` summary | all-time `run_campaign_performance_report` → `summaryData` (see Step 1a) |
 | `campaigns` | **the FULL last-12-month set** — every campaign from the `12m` windowed report `data[]` (see Step 1b), one object per campaign (see shape), **persisted in full with NO top-N trim**. This column feeds the rolling-12-month **EDM engagement trend** chart, which buckets each campaign by its `lastSent` month, so a missing campaign = a blank month. It is NOT the all-time list. |
@@ -52,9 +52,12 @@ Build `segmentation` as exactly these three, in order, reading each tag's
 ```
 
 ### Step 1c — per-list engagement bands (List health 4-way)
-For **each** of the top-5 lists, split its **subscribed** contacts (status ACTIVE)
+Store **every** list in `top_lists` (name/active/total), then for the **largest lists
+by `active` (aim for the top ~8–10)**, split its **subscribed** contacts (status ACTIVE)
 into the three engagement bands plus "not tagged". Store the split on that list's
-object in `top_lists` as `engaged` / `quiet` / `dormant` / `notTagged`.
+object in `top_lists` as `engaged` / `quiet` / `dormant` / `notTagged`. Lists you don't
+band-count still go in `top_lists` (so they appear in the dropdown) — just omit the four
+band keys; the page renders them as a subscribed-vs-total fallback bar.
 
 Per list `L` (id `listid_L`) and each engagement tag `T` (id `tagid_T`), count the
 intersection with `list_contacts` filtered by **both** list and tag, ACTIVE only:
@@ -67,12 +70,13 @@ Then:
 - `dormant`   = count for tag `[MARKETING] engagement: dormant 180d`
 - `notTagged` = `active` (the list's `active_subscribers`) − engaged − quiet − dormant (floor at 0)
 
-> **Call budget:** that's 3 `list_contacts` calls per list × 5 lists = 15, and
-> `list_contacts` is capped at **one call per turn**. Spread these across turns
-> (2 lists/turn ≈ 8 turns), the same way the windowed campaign calls are spread.
-> If you run out of turns, band-count the **largest lists first** and simply omit
-> the four band keys for any list you didn't reach — the page renders that list as a
-> subscribed-vs-total bar and notes the gap, so a partial run still ships.
+> **Call budget:** 3 `list_contacts` calls per band-counted list, and `list_contacts`
+> is capped at **one call per turn**, so band-counting is the expensive part. Band-count
+> the **largest lists first** (top ~8–10 by `active` ≈ 24–30 calls, one per turn) and
+> simply omit the four band keys for any smaller list you didn't reach — the page still
+> lists it in the dropdown and renders a subscribed-vs-total fallback bar, so a partial
+> run always ships. (The ~13 smallest lists have <40 active each, so their bands barely
+> move the picture — prioritise the big lists.)
 
 > **Finding the tag ids (once):** the `list_tags` MCP gotcha (below) means you may
 > not see the three engagement tags in the first 20. Resolve each id **once** and
@@ -81,9 +85,11 @@ Then:
 > **`active` (Engaged) tag id = `178`, `quiet 90d` = `179`, `dormant 180d` = `180`**
 > (resolved 2026-12-10; `list_tags { filters[search]:{contains:"engagement"} }` returns
 > exactly these three, so the "first-20" gotcha doesn't bite when you search by name).
-> `list_lists` already returns each list's `id` for `listid`. Top-5 list ids as of
-> 2026-12-10: POST KEYNOTE=`6`, C-Suite/Senior Leaders=`10`, CORPORATE (PRIMARY)=`14`,
-> MARKETING GENERAL=`1`, PREVIOUS MAG PARTICIPANT=`8` (re-derive each run — they can change).
+> `list_lists` already returns each list's `id` for `listid`. Largest list ids as of
+> 2026-12-11 (band-count these first): POST KEYNOTE=`6`, C-Suite/Senior Leaders=`10`,
+> CORPORATE (PRIMARY)=`14`, MARKETING GENERAL=`1`, PREVIOUS MAG PARTICIPANT=`8`,
+> NEW MAG PREVIOUS PARTICIPANT=`46`, WEBSITE DEMO ENQUIRY=`9`, SALES OUTBOUND LEADS=`29`,
+> SPEAKERS BUREAUS=`3`, EXECUTIVE X - SIGNED UP=`19` (re-derive each run — they can change).
 
 ## Step 1 — campaign report (ActiveCampaign MCP)
 
@@ -271,8 +277,10 @@ order by captured_at desc limit 1;
   holds the full last-12-month set (= `campaign_windows.12m.campaigns`), because the
   rolling EDM engagement-trend chart reads that column directly and needs an unbroken 12
   months. Do not revert it to a top-50 all-time list.
-- **List health** needs each list's **total** (`non_deleted_subscribers`), which
-  `list_lists` can't sort by — fetch all (~23) and sort client-side by total DESC.
+- **List health** stores **all** lists (dropdown is a multi-select over every list) with
+  each list's **total** (`non_deleted_subscribers`), which `list_lists` can't sort by —
+  fetch all (~23) and sort client-side by total DESC. Band-count the largest ~8–10 by
+  `active`; the rest ship without bands (fallback bar) and get band-counted on later runs.
 - **Segmentation tags may read 0** (quiet/dormant) when the AC engagement
   automation hasn't tagged anyone in that band — that's a real value, keep it.
 - **Open rate is inflated** by Apple Mail privacy — stored as reported; the page
