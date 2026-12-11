@@ -1,0 +1,9 @@
+## main_task: update email_partners.html
+1. update "Outreach Campaigns" table columns. follow col_order.
+
+**col_order:**
+Partner (add)
+Due Date (current "Date" col) 
+Status (add)
+Material
+Campaign Name

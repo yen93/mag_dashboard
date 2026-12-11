@@ -32,6 +32,7 @@ One item = one monthly outreach asset. **Exclude the `PINNED / IMPORTANT` group*
 |---|---|---|---|
 | `campaign_name` | item **Name** | `name` | `name` |
 | `target_date` | **Target Date** | `date` | `date` |
+| `status` | **Status** | `status5` | `status5` |
 | `material` | **Asset Type** | `color_mm7018w8` | `color_mm70dfaf` |
 | `content_pillar` | **Content Pillar** | `label_1` | `label_1` |
 | `forwardable` | **Forwardable?** | `color_mm70z67a` | `color_mm70xaw7` |
@@ -52,7 +53,7 @@ query {
     items_page(limit: 200) {
       items {
         id name group { title }
-        column_values(ids: ["date","color_mm7018w8","color_mm70dfaf","label_1",
+        column_values(ids: ["date","status5","color_mm7018w8","color_mm70dfaf","label_1",
                             "color_mm70z67a","color_mm70xaw7"]) { id text }
       }
     }
@@ -61,7 +62,10 @@ query {
 ```
 Take the Target-Date `text` date part only (values can be `"2026-07-21 10:00"` →
 `2026-07-21`); an empty string → NULL date. Asset-Type `text` may read `"Deck"`
-as an unset default — store it verbatim regardless.
+as an unset default — store it verbatim regardless. **Status** = the `status5`
+label `text` (e.g. `"Sent"`, `"Posted"`, `"To Do"`, `"For Approval"`,
+`"Ready To Schedule"`); an empty string → NULL. Powers the Outreach Campaigns
+table's **Status** column.
 
 ## Step 2 — upsert the snapshot (Supabase MCP `execute_sql`)
 Build one `VALUES` tuple per kept item and run a single upsert. Derive `month` /
@@ -71,23 +75,24 @@ Build one `VALUES` tuple per kept item and run a single upsert. Derive `month` /
 ```sql
 insert into public.outreach_campaigns
   (item_id, board_id, partner, campaign_name, target_date, month, fy_end,
-   material, content_pillar, forwardable, group_title, item_url, synced_at)
+   status, material, content_pillar, forwardable, group_title, item_url, synced_at)
 select item_id, board_id, partner, campaign_name, target_date,
        to_char(target_date,'YYYY-MM'),
        case when target_date is null then null
             else extract(year from target_date)::int
                  + case when extract(month from target_date) >= 7 then 1 else 0 end end,
-       material, content_pillar, forwardable, group_title, item_url, now()
+       status, material, content_pillar, forwardable, group_title, item_url, now()
 from (values
-  -- ('item_id','board_id','partner','name', date|null, 'material','pillar','forwardable','group','url')
+  -- ('item_id','board_id','partner','name', date|null, 'status','material','pillar','forwardable','group','url')
   ...
-) as s(item_id, board_id, partner, campaign_name, target_date, material, content_pillar, forwardable, group_title, item_url)
+) as s(item_id, board_id, partner, campaign_name, target_date, status, material, content_pillar, forwardable, group_title, item_url)
 on conflict (item_id) do update set
   board_id=excluded.board_id, partner=excluded.partner,
   campaign_name=excluded.campaign_name, target_date=excluded.target_date,
-  month=excluded.month, fy_end=excluded.fy_end, material=excluded.material,
-  content_pillar=excluded.content_pillar, forwardable=excluded.forwardable,
-  group_title=excluded.group_title, item_url=excluded.item_url, synced_at=now();
+  month=excluded.month, fy_end=excluded.fy_end, status=excluded.status,
+  material=excluded.material, content_pillar=excluded.content_pillar,
+  forwardable=excluded.forwardable, group_title=excluded.group_title,
+  item_url=excluded.item_url, synced_at=now();
 ```
 
 ## Verify

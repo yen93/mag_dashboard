@@ -283,7 +283,7 @@
         <div class="card-head block-head">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
             <div>
-              <h3 id="campaignsHeading">Outreach Campaigns<span class="head-info" data-info="The planned partner-outreach campaign calendar — one row per monthly asset sent to the Speaker Bureaus and The Tailor, with its target send date and material type. Filtered by the Partner toggle and the selected period." data-src="Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase"></span></h3>
+              <h3 id="campaignsHeading">Outreach Campaigns<span class="head-info" data-info="The planned partner-outreach campaign calendar — one row per monthly asset sent to the Speaker Bureaus and The Tailor, showing its partner, due date, status, material type and campaign name. Filtered by the Partner toggle and the selected period." data-src="Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase"></span></h3>
               <div class="muted" style="font-size:12px;margin-top:4px" id="campaignsCount"></div>
             </div>
           </div>
@@ -376,7 +376,7 @@
       var ci = document.querySelector('#campaignsHeading .head-info');
       if (ci) ci.innerHTML = infoTip(
         'The planned partner-outreach campaign calendar — one row per monthly asset sent to ' + s.assetTo +
-        ', with its target send date and material type. Filtered by the Partner toggle and the selected period.',
+        ', showing its partner, due date, status, material type and campaign name. Filtered by the Partner toggle and the selected period.',
         'Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase');
       var di = document.querySelector('#indirectDealsHeading .head-info');
       if (di) di.innerHTML = infoTip(
@@ -782,21 +782,23 @@
         return;
       }
       var rows = currentCampaignRows();
-      var showDot = selPartner() === 'all';   // mark partner only in the combined view
       function dash(v) { return (v == null || v === '') ? '—' : esc(v); }
+      function partnerLabel(r) { return r.isTailor ? 'The Tailor' : 'Speaker Bureau'; }
+      function partnerCell(v, r) {
+        return '<span class="src-dot" style="background:' + (r.isTailor ? '#d9663a' : '#6a4bf5') + '"></span>' +
+          esc(partnerLabel(r));
+      }
       function nameCell(v, r) {
-        var dot = showDot
-          ? '<span class="src-dot" style="background:' + (r.isTailor ? '#d9663a' : '#6a4bf5') + '"></span>'
-          : '';
-        var nm = r.url
+        return r.url
           ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(v || '—') + '</a>'
           : esc(v || '—');
-        return dot + nm;
       }
       var cols = [
-        { key: 'date', label: 'Date', unit: 'date' },
+        { key: 'partner', label: 'Partner', render: partnerCell, text: function (v, r) { return partnerLabel(r); } },
+        { key: 'date', label: 'Due Date', unit: 'date' },
+        { key: 'status', label: 'Status', render: dash },
         { key: 'material', label: 'Material', render: dash },
-        { key: 'name', label: 'Campaign name', render: nameCell, text: function (v) { return v || ''; } },
+        { key: 'name', label: 'Campaign Name', render: nameCell, text: function (v) { return v || ''; } },
       ];
       renderSortableTable('campaignsRows', rows, cols, {
         stateStore: CAMP_TABLE_STATE,

@@ -35,9 +35,13 @@
   Changes:
   • **Contacts KPI card removed** → 3 KPI cards now (Enquiries / Bookings / Won revenue); `.ep-kpi-grid`
     is `repeat(3,…)`. `figures()` still computes `contacts` (unused, harmless).
-  • **New "Outreach Campaigns" table** above Indirect Deals, cols **Date · Material · Campaign name**
-    (per the prompt's column_list; `material` = Monday **Asset Type**). Combined "All" view prefixes a
-    partner `src-dot` on the name; the name links to the Monday item. Partner-toggle + FY/date filtered
+  • **New "Outreach Campaigns" table** above Indirect Deals. Cols (2026-12-11) **Partner · Due Date ·
+    Status · Material · Campaign Name** (was Date · Material · Campaign name). `material` = Monday **Asset
+    Type**; **Status** = Monday **Status** col (`status5` on BOTH boards) → new `outreach_campaigns.status`
+    text col (migration `add_status_to_outreach_campaigns`, seeded 2026-12-11 from Monday; sync routine
+    column-map/GraphQL/upsert updated; server `outreach-campaigns.js` returns `status`). Partner col shows a
+    `src-dot` + label (The Tailor / Speaker Bureau) in every view; the name links to the Monday item.
+    Partner-toggle + FY/date filtered
     (undated/parked items show only under "All years"). Backed by **`GET /api/marketing/outreach-campaigns`**
     → **`server/metrics/outreach-campaigns.js`** over the NEW upsert-only cache **`public.outreach_campaigns`**
     (migration `20261208121518`), mirrored from the two Monday.com partner boards — Speakers Bureau

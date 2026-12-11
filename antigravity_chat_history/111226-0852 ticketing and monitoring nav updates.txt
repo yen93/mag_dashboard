@@ -1,0 +1,74 @@
+================================================================================
+UPDATE DOCUMENTATION: TICKETING BUTTONS & AI MONITORING TAB NAVIGATION
+Timestamp: 11/12/26 08:52 (UTC+8 / PHT)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. TICKETING HEADER ACTIONS & TEAM CHECK-IN ACCESS
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Team Check-in needed to be accessed directly from ticketing.html rather than
+  occupying a top-level AI & Automation sub-tab, and the primary ticket action
+  button needed to be renamed to "+ Request".
+
+* Technical Changes:
+  - public/ticketing.html:
+    * Renamed #newTicketBtn label from "+ New ticket" to "+ Request" and
+      updated the empty-state prompt text to match ("+ Request").
+    * Added a secondary button link (#teamCheckinBtn) labelled "+ Team Checkin"
+      pointing to checkin.html beside "+ Request" inside a new .header-actions
+      flex container, styled with .btn-secondary.
+  - public/app.js:
+    * Removed the "Team Check-in" (checkin.html) entry from
+      renderAiAutomationSidebar() so it no longer appears in the AI & Automation
+      sub-tab bar while keeping checkin.html directly accessible.
+
+2. AI & AUTOMATION "MONITORING" TAB & PLATFORM TOGGLES
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The "More" dropdown in the AI & Automation sub-tab bar (housing DB
+  Automations, Claude Code Routines, and n8n Automations) needed to become a
+  direct "Monitoring" tab, with the 3 monitoring views presented as toggles
+  above the KPI cards on each monitoring page.
+
+* Technical Changes:
+  - public/app.js:
+    * Updated renderAiAutomationSidebar(active) to replace the "More" dropdown
+      with a direct "Monitoring" tab linking to builds_monitoring.html.
+    * Normalized active keys ('monitoring', 'builds', 'claude-routines',
+      'n8n-automations') so the "Monitoring" tab highlights as active across
+      all three monitoring pages.
+    * Consolidated the "Library" (mag_systems.html) tab label and order
+      directly in renderAiAutomationSidebar() (Overview | Ticketing | Library |
+      Monitoring).
+  - public/app.css:
+    * Extended .segmented button styles to .segmented a (inline-flex, no
+      underline, hover/active states) and added flex-wrap so anchor-based
+      segmented toggles match button-based toggles across the dashboard.
+  - public/builds_monitoring.html, public/claude_routines.html,
+    public/n8n_automations.html:
+    * Added .monitoring-toggle-bar with a 3-way .segmented tablist
+      (DB Automations | Claude Code Routines | n8n Automations) directly above
+      #kpiSummaryRow, marking the current page's link active and
+      aria-selected="true".
+    * Bumped stylesheet cache-buster from app.css?v=2 to app.css?v=3.
+  - All 7 AI & Automation pages (public/ai_overview.html,
+    public/builds_monitoring.html, public/checkin.html,
+    public/claude_routines.html, public/mag_systems.html,
+    public/n8n_automations.html, public/ticketing.html):
+    * Removed the now-obsolete inline "AI & Automation nav override" script
+      that previously renamed "MAG Systems" to "Library" and moved it before
+      .more-wrap.
+    * Bumped script cache-buster to app.js?v=42 (from v=40 -> v=41 -> v=42).
+
+3. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* Verified via Select-String across public/ticketing.html and public/app.js
+  that "+ Request" and "+ Team Checkin" (href="checkin.html") are in place and
+  no stale "+ New ticket" or "Team Check-in" tab entries remain.
+* Verified across all 7 AI & Automation HTML files that:
+  - All 7 pages load app.js?v=42.
+  - All 3 monitoring pages load app.css?v=3 and render .monitoring-toggle-bar
+    above the KPI cards with the correct active link and aria-selected="true".
+  - No database, edge function, or git state mutations were performed.
+================================================================================

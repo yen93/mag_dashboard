@@ -1,0 +1,79 @@
+================================================================================
+UPDATE DOCUMENTATION: EDM ENGAGEMENT TREND CHART & LAYOUT REORDER
+Timestamp: 11/12/26 08:53 (UTC+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. EDM ENGAGEMENT TREND CHART & INTERACTIVE DRILL-DOWN
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The "EDM engagement trend: open & click rate" card in public/edm.html used a
+  basic Chart.js dual-axis line chart and lacked the visual layout, inline
+  benchmarks, point value labels, gap bridges, and interactive "EMAILS BEHIND
+  THE NUMBER" month drill-down shown in the target design screenshot
+  (Screenshot 2026-12-11 000301.png). Per prior EDM requirements, the artifact's
+  YELP-specific orange annotation was kept excluded.
+
+* Technical Changes:
+  - File modified: public/edm.html
+  - Header & badges: Added "ActiveCampaign · monthly" (green) and "12 rolling
+    months" (blue) pills beside the card title, plus a dynamic rolling 12-month
+    date-span subtitle.
+  - Custom dual-axis SVG chart (#edmTrendSvgHost inside #edmTrendWrap):
+    * Left Y-axis ("Open rate", default 20%-40%) and right Y-axis ("Click rate",
+      default 0.0%-1.6%) with automatic 4-step bound expansion (openAxisBounds /
+      clickAxisBounds) when campaign type filters push rates outside defaults.
+    * Horizontal dashed benchmark lines with inline labels ("Click benchmark
+      1.5%" and "Open benchmark 35%") and vertical collision avoidance.
+    * Solid segments between consecutive active months, dotted bridge segments
+      across empty gap months, and "none" labels on months with zero sends.
+    * Direct data labels above open-rate dots (1 decimal) and below click-rate
+      dots (2 decimals) with close-point offset handling.
+    * X-axis short month ticks with year labels rendered under the first month
+      and January.
+    * Translucent vertical highlight band on the selected month column, hover
+      tooltips (#edmTrendTip), keyboard accessibility (tabindex/Enter/Space),
+      and full light/dark theme CSS variable support (--edm-open, --edm-click,
+      --edm-sel-bg, --edm-sel-bd, --edm-hov-bg).
+  - Legend row (#edmTrendLegend): Open rate (left axis), Click rate (right
+    axis), Benchmark (same colour as its line), Gap = month with no newsletter,
+    and hover/click hint.
+  - Interactive "EMAILS BEHIND THE NUMBER" panel (#edmDrill):
+    * Updated monthlyOpenClick() to collect per-month campaign rows sorted by
+      sends descending.
+    * Clicking any month column calls selectEdmMonth(idx) ->
+      renderEmailsBehind(idx), updating the column highlight and rendering that
+      month's summary (email count, sends, open rate, click rate) and table
+      (Email, Sent, Sends, Opens, Open rate, Clicks, Click rate, Share of
+      sends).
+    * Applies green highlight at/above benchmark (35% opens, 1.5% clicks) and
+      red highlight for click rates below 1.5%, plus an empty state for "none"
+      months.
+    * Defaults to the latest month with sends and resets _edmSelMonthIdx when
+      switching the campaign-type toggle (#ctBar).
+  - Preserved AI insight integration (#edmTrendIns) via aiInsightForChart().
+
+2. EDM PAGE LAYOUT REORDER (TOGGLES & KPI CARDS)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The four campaign-type toggles (All campaigns, One-off, Automated, Split
+  test) and the campaign KPI cards were positioned at the top of edm.html above
+  the featured charts. The user requested moving them directly above the
+  "One-off EDMs vs automated sequences vs split tests" table.
+
+* Technical Changes:
+  - File modified: public/edm.html
+  - Moved #ctBar (All campaigns, One-off, Automated, Split test), #edmKpis
+    (KPI cards grid), and #campPeriodCap inside a full-width .wide container
+    within .edm-grid, positioned directly above the "One-off EDMs vs automated
+    sequences vs split tests" card (below List health).
+  - Retained all element IDs and event bindings so filtering and KPI rendering
+    behave identically.
+
+3. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* Verified inline JavaScript syntax in public/edm.html using Node:
+  - Script 0 syntax OK
+  - Script 1 syntax OK
+* No database, server, or git state modifications were performed.
+================================================================================
