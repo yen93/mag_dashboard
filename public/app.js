@@ -351,7 +351,7 @@ function renderMarketingSidebar(active) {
   // A 4th element `true` HIDES the tab from the dropdown (kept here, not deleted,
   // so it can be re-enabled by removing the flag). Hidden pages stay reachable by URL.
   var more = [
-    ['overview-classic', 'Overview (classic)',  'marketing.html'],
+    ['overview-classic', 'Overview (old)',  'marketing.html'],
     ['content-social', 'Content & Social',      'content_social.html', true],
     ['leads-bookings', 'Leads & Bookings',      'leads_bookings.html'],
     ['spend-roi',      'Spend & ROI',           'spend_roi.html', true],
