@@ -1,5 +1,56 @@
-# MARKETING / Overview (marketing.html)
+# MARKETING / Overview — v2 (marketing_overview.html) + classic (marketing.html)
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
+
+  **2026-12-14 — NEW "Overview v2" page `marketing_overview.html` is now THE Marketing Overview
+  (sub-tab key `overview`); the old `marketing.html` moved UNDER "More" as "Overview (classic)"
+  (new key `overview-classic`).** Nav wiring: `renderMarketingSidebar` in `app.js` — the `main[]`
+  Overview entry now points to `marketing_overview.html`; a new `more[]` row
+  `['overview-classic','Overview (classic)','marketing.html']` was added. `marketing.html`'s own
+  init call changed to `renderMarketingSidebar('overview-classic')`. The TOP tab-bar "Marketing"
+  link was repointed `marketing.html` → `marketing_overview.html` in EVERY page (so Marketing lands
+  on v2). **`app.js?v=40` → `?v=41` across all pages** (the sidebar helper changed). Frontend + nav
+  only, no server change → needs a Cloud Run redeploy.
+
+  **`marketing_overview.html` is a COPY of `marketing.html` (so it reuses its CSS, the FY toggle +
+  Compare control + shared custom date range, the KPI/compare machinery, and the EDM-trend + Website-
+  visits-&-AI chart code verbatim), re-laid-out to 3 KPI cards + 7 graphs:**
+  • KPI row: the FIRST THREE cards only — **Marketing revenue, Marketing spend, Marketing ROI**
+    (`renderMktKpis` now emits `revenueCard()+spendCard()+roiCard()`; enq/book/rate cards dropped
+    from the row but their fns + the ENQ/BOOKINGS state are KEPT — the Website-visits chart's
+    Enquiries line still needs `ENQ.byMonth`/`byFy`, fed by `loadEnquiries`). The removed
+    "Spend vs revenue by channel" partner toggle means `exclPartners()` is now a `return false` stub.
+  • **g1 "Revenue vs spend" (col-12)** — the roi.html month combo chart with a NEW **Yearly / Monthly**
+    toggle (`#rvsModeSeg`, **Yearly default**). Yearly (`renderRevSpendYearly`) = one grouped point per
+    FY from `MROI.byFy` (spend bars + marketing-revenue line on a shared left $ axis + company-revenue
+    line on the right axis; no benchmark line, native muted axis title). Monthly = the existing
+    `renderMonthChart` body (amber monthly benchmark, per-word coloured axis). A custom date range
+    FORCES Monthly.
+  • **g2 "ROAS by FY (target 2.00×)" (col-6)** — ported from roas.html: all-in-basis per-FY bars
+    (cyan ≥ 2.00× target / red below) + dashed target line + value labels, from `GET /api/operations/roas`
+    (`ROASFY` state, `roasOf=r.roasAllin`). Greys under a custom range (per-year view).
+  • **g3 EDM engagement trend (col-6)** — the same dual-axis SVG as classic (was col-12 there).
+  • **g4 Website visits & AI (col-6)** — unchanged from classic (By FY / Monthly / AI sources toggle).
+  • **g5 "Executive X — year on year" (col-6)** — NEW chart built from the hardcoded `EXEC_X` sheet
+    data (same 6 sessions as nurture_events.html, STATIC — re-seed on sheet change): grouped bars per
+    FY (FY24–FY26), internal **Cost** (grey) vs attendee-org **Revenue** (cyan); tooltip adds return ×
+    + bookings. No API. Greys under a custom range.
+  • **g6 "Partner Engagement" (col-6)** — the email_partners.html enq-vs-bookings monthly chart, but
+    BOTH partners COMBINED (no isTailor split): `GET /api/marketing/indirect-deals` → `IND.deals`,
+    `partnerMonthSeries()` counts enquiries (all) vs bookings (won) per month, FY/range-filtered.
+  • **g7 "Socials (Platform leader)" (col-6)** — ported from social_platforms.html's `allPlatLeaderChart`:
+    JC's LinkedIn end-of-month followers vs each month's 1% growth target (green dashed). `GET
+    /api/marketing/linkedin-analytics` → `LIN.byAccount.james_linkedin`; `jcLinkedinPoints()` is a slim
+    reimplementation of liDataForFy's follower-reconstruction (walk back `dailyFollowers.newFollowers`
+    from `totalFollowers`, weekly-sample, roll up to monthly, patch current month from
+    `latestFollowerDaily`). Self-contained `socialBounds/inBounds/monthInBounds` built off the page's
+    FY toggle + custom range; colour `#7c5cff`, `BENCH_COLOR=PALETTE[2]`.
+  **Removed from the classic grid in v2:** "Spend vs revenue by channel" (`roasChCanvas`) + "Leads by
+  source" (`leadSrcCanvas`) and their loaders (`loadChannelResults`, `CHRES`, `LBS_ROWS`, `fyAggRow`,
+  `CH_DEFS`). `drawCharts()` now calls the 7 renderers above. Each graph has its own `aiInsightForChart`
+  key (`mkt-ov-*`). Source pages (roas/edm/website_search/nurture_events/email_partners/social_platforms)
+  were NOT modified — copy, not move. Needs a Cloud Run redeploy.
+
+  # ── Below: the classic Overview (marketing.html) history. v2 reuses most of this code. ──
 
   **Marketing OVERVIEW is now design-guide-styled + partly LIVE (as of 2026-11-05):** `marketing.html`
   follows `DESIGN_GUIDE.md` (page-local `--mkt-*` tokens, card/KPI hover polish, gradient-active

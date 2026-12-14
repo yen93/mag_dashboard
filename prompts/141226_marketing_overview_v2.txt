@@ -1,0 +1,11 @@
+## main_task: create a new Marketing Overview tab
+- move the current marketing.html to the tabs under "More"
+- replace this with a new marketing_overview.html tab
+- copy the first 3 kpi cards
+- g1: below the KPI cards, place the "Revenue vs spend by month" graph but rename this to just "Revenue vs spend" and add  "Yearly" and "Monthly" toggles where "Yearly" is the default view.
+- g2: below g1, on the left half of the screen, add the "ROAS by FY (target 2.00×)" graph from roas.html
+- g3: on the right of g2, add the "EDM engagement trend: open and click rate"
+- g4: below g2, add the "Website visits & AI" graph
+- g5: on the right of g4, put the "Executive X" graph from nurture_events.html but turn this into a yr on yr graph. 
+- g6: below g4, add the "enquiries vs bookings" graph from email_partners.html but turn this into just one graph for both Tailor and Bureau. Name this "Partner Engagement."
+- g7: on the right of g6, add the "Platform leader" graph from social_platforms.html but name this "Socials (Platform leader)"

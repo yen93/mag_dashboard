@@ -51,7 +51,7 @@ per-page `.txt` the single source of truth for that page.
 ### Marketing (`marketing.html` + sub-tabs; backend mostly `/api/marketing/*`)
 | Page / tab | Context file |
 |---|---|
-| Overview (`marketing.html`) | `context/marketing/overview.txt` |
+| Overview v2 (`marketing_overview.html`, THE Overview) · Overview classic (`marketing.html`, now under More) | `context/marketing/overview.txt` |
 | Leads & Bookings (`leads_bookings.html`) | `context/marketing/leads-bookings.txt` |
 | Spend & ROI (`spend_roi.html`) | `context/marketing/spend-roi.txt` |
 | Content & Social (`content_social.html`) | `context/marketing/content-social.txt` |

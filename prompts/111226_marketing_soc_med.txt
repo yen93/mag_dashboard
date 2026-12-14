@@ -1,0 +1,2 @@
+## social_platforms.html > Platform: All accounts
+- update "Other platforms" so it displays all months within fy27. MAG LinkedIn and Facebook should have data for the much earlier months cos we know only IG only cannot stretch back earlier than nov.

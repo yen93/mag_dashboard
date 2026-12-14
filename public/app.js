@@ -338,7 +338,7 @@ function renderMarketingSidebar(active) {
   if (!el) return;
   // Primary sub-tabs (shown inline).
   var main = [
-    ['overview',       'Overview',          'marketing.html'],
+    ['overview',       'Overview',          'marketing_overview.html'],
     ['roi',            'ROI',               'roi.html'],
     ['roas',           'ROAS',              'roas.html'],
     ['email-partners', 'Outreach Partners', 'email_partners.html'],
@@ -350,6 +350,7 @@ function renderMarketingSidebar(active) {
   // A 4th element `true` HIDES the tab from the dropdown (kept here, not deleted,
   // so it can be re-enabled by removing the flag). Hidden pages stay reachable by URL.
   var more = [
+    ['overview-classic', 'Overview (classic)',  'marketing.html'],
     ['content-social', 'Content & Social',      'content_social.html', true],
     ['leads-bookings', 'Leads & Bookings',      'leads_bookings.html'],
     ['spend-roi',      'Spend & ROI',           'spend_roi.html', true],

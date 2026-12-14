@@ -240,7 +240,7 @@
   <nav class="tabbar">
     <a class="tab" href="home.html">Home</a>
     <a class="tab" href="sales_overview.html">Sales</a>
-    <a class="tab active" href="marketing.html">Marketing</a>
+    <a class="tab active" href="marketing_overview.html">Marketing</a>
     <a class="tab" href="operations.html">Operations</a>
     <a class="tab" href="ai_overview.html">AI &amp; Automation</a>
   </nav>
@@ -385,7 +385,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=40"></script>
+  <script src="app.js?v=41"></script>
   <script>
     /* Sample-data mockup — this Overview is "layout only" (see the head badge).
        The KPIs, charts and notes are illustrative placeholders, not live metrics. */
@@ -1810,7 +1810,7 @@
 
     initPage('marketing');               // wires top bar / theme (no data fetch)
     renderMarketingHead(true);
-    renderMarketingSidebar('overview');
+    renderMarketingSidebar('overview-classic');
     renderDateRange();                   // inject the Custom date range control beside #fySeg
     fillHeadInfo();                      // fill the static chart-heading ⓘ placeholders once (§6)
     renderMktKpis();                     // initial paint (enquiries shows … until loaded)

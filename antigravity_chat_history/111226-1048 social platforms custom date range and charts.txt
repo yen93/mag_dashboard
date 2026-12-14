@@ -1,0 +1,92 @@
+================================================================================
+UPDATE DOCUMENTATION: SOCIAL PLATFORMS CUSTOM DATE RANGE & ALL-ACCOUNTS CHARTS
+Timestamp: 11/12/26 10:48 (UTC+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. CUSTOM DATE RANGE FILTER ON SOCIAL_PLATFORMS.HTML
+--------------------------------------------------------------------------------
+* Problem / Context:
+  social_platforms.html only supported Financial Year (FY) toggling (All / FY22-FY27)
+  and lacked the shared Custom Date Range filter used across sibling Marketing pages.
+  Additionally, Instagram and Facebook Top Posts were gated only on the live FY flag
+  rather than filtered by publish date, and /api/marketing/social-enquiries only
+  returned FY-grouped counts.
+
+* Technical Changes:
+  - public/social_platforms.html:
+    * Mounted the shared custom date range control via renderDateRange() right beside
+      #fySeg and wired wireDateRange({ onChange: renderActiveView }) so custom From/To
+      and quick-range selections (30d/90d/12m/All) re-render the active view and dim
+      #fySeg while active.
+    * Added unified date-filter helpers: selectedBounds(), isCustomRange(),
+      isUnfilteredAll(), rangeLabelText(), inSelectedRange() (day-level),
+      monthInSelectedRange() (month-overlap so partial-month ranges include overlapping
+      monthly bars/points), shiftIsoDays(), and shiftIsoYears().
+    * Updated platformRow(), accountStats(), liDataForFy(), snapPairInRange(),
+      contentMetricPair(), and updateCmpRange() so follower snapshots, LinkedIn daily
+      analytics, newsletter subscribers, and comparison deltas honor both FY and custom
+      date ranges.
+    * Added filterMetaPosts() to filter Instagram and Facebook Top Posts by publish
+      date (p.date) alongside LinkedIn Top Posts (p.publishDate), append the formatted
+      date to the Type column, and render an empty-range message in mountTopPostsTable()
+      when no posts fall inside the selected dates.
+    * Updated renderFacebook() and renderInstagram() so monthly trend charts filter via
+      monthInSelectedRange(), and under a custom date range, Views, Reach (IG),
+      Interactions, Link clicks, and Engagement rate compute from the filtered range
+      instead of remaining fixed to the live 28-day Meta window.
+    * Updated enquiriesTile() to sum daily social-enquiries counts within custom date
+      ranges and calculate YoY or previous-period comparison deltas when both From and
+      To bounds are set.
+  - server/metrics/social-enquiries.js:
+    * Extended the SQL query on public.ac_new_contacts_src to group by
+      (platform, to_char(cdate, 'YYYY-MM-DD'), fy_end) and return byDay: [{ d, n }]
+      per platform alongside the existing total and byFy fields.
+
+2. ALL ACCOUNTS — PLATFORM LEADER 1%/MO BENCHMARK
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The "Platform leader" graph under All accounts (JC's LinkedIn) did not display the
+  1%-per-month follower growth target line shown on JC's LinkedIn > Follower growth.
+
+* Technical Changes:
+  - public/social_platforms.html:
+    * Updated drawFollowersPaceMonthly() to accept an optional opts.label parameter
+      so the actual series legend displays "JC's LinkedIn" alongside "target (1%)".
+    * Updated renderAllAccounts() to draw allPlatLeaderChart using
+      drawFollowersPaceMonthly('allPlatLeaderChart', leaderPts, 1, ACC_COLORS.james_linkedin, { label: "JC's LinkedIn" })
+      when >= 2 monthly points exist (falling back to drawFollowersByPlatformMonthly
+      for single-month custom ranges).
+    * Updated the AI chart insight metadata for allPlatLeaderChartIns to include
+      benchmarks: { monthly_growth_pct: 1 } and benchmark-aware context.
+
+3. ALL ACCOUNTS — OTHER PLATFORMS FULL FY27 / RANGE HISTORY
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The "Other platforms" graph under All accounts clipped MAG LinkedIn and Facebook
+  to Instagram's Nov 2026 start month via clipSeriesToCommonStart(), hiding earlier
+  FY27 months for which MAG LinkedIn and Facebook already have data.
+
+* Technical Changes:
+  - public/social_platforms.html:
+    * Removed clipSeriesToCommonStart() from otherPlatformsSeries() so MAG LinkedIn
+      and Facebook plot all available months within the selected FY (e.g. FY27) or
+      custom date range, while Instagram begins from Nov 2026 where its weekly
+      snapshots start.
+    * Updated the card footnote and info tooltip in followersByPlatformCard() to
+      reflect full-period plotting for MAG LinkedIn and Facebook.
+
+4. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* Syntax checks:
+  - node --check server/metrics/social-enquiries.js -> exited 0 (no errors).
+  - Extracted and validated both inline <script> blocks in
+    public/social_platforms.html via Node new Function(...) -> Script block 0 OK,
+    Script block 1 OK.
+* Audit check:
+  - Verified all CURRENT_FY, inSelectedFy, and isLiveWindowFy references in
+    public/social_platforms.html route through the unified date-bounds helpers.
+* Note:
+  - Restart the local dashboard server so /api/marketing/social-enquiries serves the
+    new byDay field.
+================================================================================
