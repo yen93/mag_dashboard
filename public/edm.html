@@ -378,8 +378,8 @@
               </div>
             </div>
             <div class="segmented lh-mode" id="lhModeSeg" aria-label="Bar scale">
-              <button class="active" data-mode="pct">% of each list</button>
-              <button data-mode="cnt">Number of contacts</button>
+              <button data-mode="pct">% of each list</button>
+              <button class="active" data-mode="cnt">Number of contacts</button>
             </div>
           </div>
           <div class="lh-legend" id="lhLegend"></div>
@@ -1152,7 +1152,7 @@
     }
 
     /* ---- List health — per-list engagement bands (Engaged/Quiet/Dormant/Not tagged) ---- */
-    var LH_MODE = 'pct';          // 'pct' | 'cnt'
+    var LH_MODE = 'cnt';          // 'pct' | 'cnt' — default to Number of contacts
     var LH_PICK = null;           // Set of selected keys ('__all' + list names); null until first fill
     var _lhDropFilled = false;
     var LH_COLS = [
@@ -1181,17 +1181,15 @@
       return { all: all, lists: lists };
     }
     // Build/refresh the multi-select checkbox dropdown (one tick-box per list + an
-    // "All lists (combined)" aggregate row). Default: the combined row plus every list
-    // that carries engagement bands (falls back to the biggest 5 lists if none do yet).
+    // "All lists (combined)" aggregate row). Default: every list selected, plus the
+    // combined "All lists" row.
     function fillLhDropdown(D) {
       var listEl = document.getElementById('lhDdList');
       if (!listEl) return;
       if (!LH_PICK) {
+        // Default: every list selected (plus the combined "All lists" row).
         LH_PICK = new Set(['__all']);
-        var seedBands = D.lists.filter(function (l) { return l.hasBands; });
-        var seed = seedBands.length ? seedBands
-          : D.lists.slice().sort(function (a, b) { return b.base - a.base; }).slice(0, 5);
-        seed.forEach(function (l) { LH_PICK.add(l.name); });
+        D.lists.forEach(function (l) { LH_PICK.add(l.name); });
       }
       listEl.innerHTML = D.lists.map(function (l) {
         var on = LH_PICK.has(l.name) ? ' checked' : '';
