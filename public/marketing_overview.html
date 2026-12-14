@@ -226,6 +226,11 @@
     .ws-ai-bar-val { color: var(--text-muted); }
     .ws-ai-bar-track { height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--border) 75%, transparent); overflow: hidden; }
     .ws-ai-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--mkt-accent), var(--mkt-accent-2)); transition: width .25s ease; }
+    /* g1–g7 cards route to their tab on click (interactive controls inside stay clickable) */
+    .nav-card { cursor: pointer; transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease; }
+    .nav-card:hover { border-color: var(--mkt-accent); box-shadow: 0 2px 14px color-mix(in srgb, var(--mkt-accent) 22%, transparent); }
+    .nav-card button, .nav-card a, .nav-card .head-info, .nav-card canvas { cursor: default; }
+    .nav-card .segmented button { cursor: pointer; }
   </style>
 </head>
 <body>
@@ -285,7 +290,7 @@
            traffic snapshots. -->
       <div class="grid">
         <!-- g1 · Revenue vs spend (Yearly default / Monthly) -->
-        <div class="card col-12">
+        <div class="card col-12 nav-card" data-nav="roi.html" title="Open the ROI tab">
           <div class="card-head" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
             <h3 style="margin:0">Revenue vs spend <span class="head-info"
               data-info="Marketing spend (green bars) against marketing revenue (blue line), with whole-company revenue for context (grey dashed, right axis). Yearly shows one point per financial year (FY22–FY27); Monthly breaks the selected financial year down month by month (amber dashed = that year's monthly benchmark — last year's marketing revenue ÷ 12). A custom date range always shows the monthly view."
@@ -300,7 +305,7 @@
         </div>
 
         <!-- g2 · ROAS by FY (target 2.00×) — ported from roas.html -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="roas.html" title="Open the ROAS tab">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>ROAS by FY (target 2.00×) <span class="head-info"
               data-info="Return on ad spend (revenue won ÷ all-in paid-search cost) for each Australian financial year. Bars at or above the 2.00× target are cyan; bars below are red. The dashed red line marks the 2.00× target."
@@ -311,7 +316,7 @@
         </div>
 
         <!-- g3 · EDM engagement trend: open and click rate (dual-axis SVG, ported from edm.html) -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="edm.html" title="Open the EDM tab">
           <div class="card-head" style="display:block;margin-bottom:6px">
             <div class="edm-trend-head">
               <h3>EDM engagement trend: open and click rate <span class="head-info"
@@ -343,7 +348,7 @@
         <!-- 8 · Website visits & AI (LIVE from the GA4 website-traffic tables) — copies the
              "GA4 Website Traffic & AI Tool Visits" graph from website_search.html, including its
              By financial year / Monthly / AI sources breakdown toggle. -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="website_search.html" title="Open the Website & Search tab">
           <div class="card-head" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
             <h3 style="margin:0">Website visits &amp; AI <span class="head-info"
               data-info="Website visits (bars), visits sent from AI tools like ChatGPT and Gemini (faded line), and enquiries (green line). The dashed line is the benchmark — last year's sessions divided by 12. Toggle: By financial year (FY22–FY27), Monthly (month-by-month), or AI sources breakdown (reveals the per-tool panel). Follows the financial-year toggle / custom date range; traffic starts April 2023 (GA4 go-live)."
@@ -369,7 +374,7 @@
         </div>
 
         <!-- g5 · Executive X — year on year (built from the Executive X ROI sheet) -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="nurture_events.html" title="Open the Executive X tab">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>Executive X — year on year <span class="head-info"
               data-info="Executive X sessions rolled up by the financial year they ran in: internal cost (grey) against the revenue their attendees' organisations went on to book (cyan). A year-on-year read on whether each round of sessions is paying off."
@@ -380,7 +385,7 @@
         </div>
 
         <!-- g6 · Partner Engagement (both outreach partners combined) -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="email_partners.html" title="Open the Outreach Partners tab">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>Partner Engagement <span class="head-info"
               data-info="Enquiries and won bookings each month across both outreach partners combined — The Tailor and the Speaker Bureaus. Bookings sit in the month the enquiry came in, so the most recent months may still climb."
@@ -391,7 +396,7 @@
         </div>
 
         <!-- g7 · Socials (Platform leader) — JC's LinkedIn follower pace, ported from social_platforms.html -->
-        <div class="card col-6">
+        <div class="card col-6 nav-card" data-nav="social_platforms.html" title="Open the Socials tab">
           <div class="card-head" style="display:block;margin-bottom:10px">
             <h3>Socials (Platform leader) <span class="head-info"
               data-info="End-of-month followers for the leading social account — JC's LinkedIn — against each month's 1%-growth target (green dashed line), across the selected financial year or custom date range."
@@ -406,7 +411,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=43"></script>
   <script>
     /* Sample-data mockup — this Overview is "layout only" (see the head badge).
        The KPIs, charts and notes are illustrative placeholders, not live metrics. */
@@ -2075,6 +2080,15 @@
         if (e.target.closest('.src-info') && (e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); }
       });
     }
+    // g1–g7: clicking a graph card routes to its Marketing tab. Clicks on the card's own
+    // controls (toggles, the ⓘ info chip, links) are left alone so they keep working.
+    document.querySelectorAll('.nav-card[data-nav]').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('button, a, input, select, label, .head-info, .segmented, .src-info')) return;
+        var url = card.getAttribute('data-nav');
+        if (url) window.location.href = url;
+      });
+    });
     loadEnquiries();                     // leads-by-source → ENQ/BOOKINGS (feed the Website visits & AI enquiries line)
     loadRoiCards();                      // /api/marketing/roi → $ cards + Revenue vs spend (g1)
     loadRoasFy();                        // /api/operations/roas → ROAS by FY (g2)

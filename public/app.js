@@ -341,10 +341,11 @@ function renderMarketingSidebar(active) {
     ['overview',       'Overview',          'marketing_overview.html'],
     ['roi',            'ROI',               'roi.html'],
     ['roas',           'ROAS',              'roas.html'],
-    ['email-partners', 'Outreach Partners', 'email_partners.html'],
-    ['website-search',  'Website & Search',  'website_search.html'],
-    ['social-platforms','Socials',  'social_platforms.html'],
     ['edm',             'EDM',               'edm.html'],
+    ['website-search',  'Website & Search',  'website_search.html'],
+    ['nurture-events', 'Executive X',       'nurture_events.html'],
+    ['email-partners', 'Outreach Partners', 'email_partners.html'],
+    ['social-platforms','Socials',  'social_platforms.html'],
   ];
   // "More" dropdown — the remaining Marketing tools.
   // A 4th element `true` HIDES the tab from the dropdown (kept here, not deleted,
@@ -354,7 +355,6 @@ function renderMarketingSidebar(active) {
     ['content-social', 'Content & Social',      'content_social.html', true],
     ['leads-bookings', 'Leads & Bookings',      'leads_bookings.html'],
     ['spend-roi',      'Spend & ROI',           'spend_roi.html', true],
-    ['nurture-events', 'Nurture & Events',      'nurture_events.html'],
     ['monthly-log',    'Monthly Log',           'monthly_log.html', true],
     ['adplatforms',    'Ad Platforms',          'ad_platforms.html'],
     ['leads',          'Lead Tracker',          'ac_contact_sources.html'],
