@@ -29,7 +29,7 @@ const LATEST_SQL = `
 const HISTORY_SQL = `
   SELECT DISTINCT ON (captured_at::date)
          to_char(captured_at::date, 'YYYY-MM-DD') AS d,
-         total_contacts, active_contacts, nonactive_contacts
+         total_contacts, active_contacts, nonactive_contacts, segmentation
   FROM public.edm_report_metrics
   ORDER BY captured_at::date ASC, captured_at DESC`;
 
@@ -68,9 +68,26 @@ export async function getEdmReport() {
   const n = (v) => (v == null ? null : Number(v));
   let history = [];
   try {
-    history = (await q(HISTORY_SQL)).map((h) => ({
-      d: h.d, total: n(h.total_contacts), active: n(h.active_contacts), nonactive: n(h.nonactive_contacts),
-    }));
+    history = (await q(HISTORY_SQL)).map((h) => {
+      // Per-day engagement segments, computed the same way as the live Contact
+      // segmentation card: engaged/quiet/dormant from the engagement-tag counts,
+      // Not tagged = (total − active) + (active not in any band). Feeds the
+      // Contact segmentation trend line graph on edm.html.
+      const seg = {};
+      (h.segmentation || []).forEach((s) => { seg[s.key] = Number(s.count) || 0; });
+      const total = n(h.total_contacts), active = n(h.active_contacts);
+      const engaged = seg.active || 0, quiet = seg.quiet || 0, dormant = seg.dormant || 0;
+      const subscribed = Math.max((active || 0) - engaged - quiet - dormant, 0);
+      const notTagged = Math.max((total || 0) - (active || 0), 0) + subscribed;
+      const hasSeg = (h.segmentation || []).length > 0;
+      return {
+        d: h.d, total, active, nonactive: n(h.nonactive_contacts),
+        engaged: hasSeg ? engaged : null,
+        quiet: hasSeg ? quiet : null,
+        dormant: hasSeg ? dormant : null,
+        notTagged: hasSeg ? notTagged : null,
+      };
+    });
   } catch (err) {
     console.error('[edm-report] history failed:', err.message);   // deltas just degrade to "no data"
   }

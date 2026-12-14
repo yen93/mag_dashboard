@@ -349,6 +349,24 @@
           </div>
         </div>
 
+        <!-- Contact segmentation trend (each segment over time) -->
+        <div class="card wide edm-chart-card">
+          <div class="card-head block-head">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <h3>Contact segmentation trend <span class="head-info" data-info="The number of contacts in each engagement segment — Engaged, Quiet, Dormant and Not tagged — tracked over time from the daily ActiveCampaign snapshot. Because the segments are a live recency-based classification, this trend can only start from when snapshotting began (Nov 2026) and builds out as more snapshots accumulate; there is no backfill for earlier years. Use the Daily / Weekly / Monthly / Yearly toggle to change the sampling (weekly, monthly and yearly take the latest snapshot in each period)." data-src="ActiveCampaign engagement tags (daily snapshot history, public.edm_report_metrics)"></span></h3>
+              <div class="segmented" id="segTrendSeg" aria-label="Granularity" style="margin-left:auto">
+                <button class="active" data-grain="daily">Daily</button>
+                <button data-grain="weekly">Weekly</button>
+                <button data-grain="monthly">Monthly</button>
+                <button data-grain="yearly">Yearly</button>
+              </div>
+            </div>
+            <div class="chart-cap" id="segTrendCap"></div>
+          </div>
+          <div style="position:relative;height:320px;flex:none"><canvas id="segTrendCanvas"></canvas></div>
+          <div class="ai-insight" id="segTrendIns"></div>
+        </div>
+
         <!-- List health — per-list engagement bands + dropdown filter -->
         <div class="card wide edm-chart-card">
           <div class="card-head block-head">
@@ -1331,6 +1349,101 @@
       }
     }
 
+    /* ---- Contact segmentation trend (each segment over time · Daily/Weekly/Monthly/Yearly) ---- */
+    var _segTrendChart = null;
+    var SEG_MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function cssVar(name) { return (getComputedStyle(document.documentElement).getPropertyValue(name) || '').trim() || '#888'; }
+    function selSegGrain() { var b = document.querySelector('#segTrendSeg button.active'); return b ? b.getAttribute('data-grain') : 'daily'; }
+    // ISO-week key (Mon-based) for a 'YYYY-MM-DD' date, so weekly buckets are stable across year ends.
+    function segIsoWeekKey(d) {
+      var dt = new Date(d + 'T00:00:00Z');
+      var day = (dt.getUTCDay() + 6) % 7;             // Mon=0 … Sun=6
+      dt.setUTCDate(dt.getUTCDate() - day + 3);       // Thursday of this ISO week
+      var firstThu = new Date(Date.UTC(dt.getUTCFullYear(), 0, 4));
+      var fday = (firstThu.getUTCDay() + 6) % 7;
+      firstThu.setUTCDate(firstThu.getUTCDate() - fday + 3);
+      var week = 1 + Math.round((dt - firstThu) / (7 * 86400000));
+      return dt.getUTCFullYear() + '-W' + (week < 10 ? '0' + week : week);
+    }
+    // Group ascending history into buckets, keeping the LATEST snapshot in each period.
+    function segBucket(hist, grain) {
+      var groups = {}, keys = [];
+      hist.forEach(function (h) {
+        var key = grain === 'daily'   ? h.d
+                : grain === 'weekly'  ? segIsoWeekKey(h.d)
+                : grain === 'monthly' ? h.d.slice(0, 7)
+                : h.d.slice(0, 4);                      // yearly
+        if (!groups[key]) { groups[key] = h; keys.push(key); }
+        else if (h.d >= groups[key].d) { groups[key] = h; }   // hist is ascending, so later wins
+      });
+      return keys.map(function (k) { return groups[k]; })
+                 .sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    }
+    function segTrendLabel(d, grain) {
+      var p = d.split('-'), y = +p[0], m = +p[1], day = +p[2];
+      if (grain === 'yearly')  return String(y);
+      if (grain === 'monthly') return SEG_MON3[m - 1] + ' ’' + String(y).slice(-2);
+      return day + ' ' + SEG_MON3[m - 1];              // daily & weekly (week-ending date)
+    }
+    function renderSegTrend() {
+      var canvas = document.getElementById('segTrendCanvas');
+      if (!canvas) return;
+      var cap = document.getElementById('segTrendCap');
+      var hist = ((EDM && EDM.contact && EDM.contact.history) || [])
+        .filter(function (h) { return h && (h.engaged != null || h.quiet != null || h.dormant != null); });
+      if (typeof Chart === 'undefined') { if (cap) cap.textContent = ''; return; }
+      if (_segTrendChart) { _segTrendChart.destroy(); _segTrendChart = null; }
+      if (!hist.length) {
+        if (cap) cap.textContent = 'No segmentation history yet — this trend fills in as the daily edm-sync appends snapshots.';
+        return;
+      }
+      var grain = selSegGrain();
+      var buckets = segBucket(hist, grain);
+      var labels = buckets.map(function (b) { return segTrendLabel(b.d, grain); });
+      var pick = function (f) { return buckets.map(function (b) { return f(b); }); };
+      var defs = [
+        { label: 'Engaged',    color: cssVar('--edm-ok'),   f: function (e) { return e.engaged; } },
+        { label: 'Quiet',      color: cssVar('--edm-warn'), f: function (e) { return e.quiet; } },
+        { label: 'Dormant',    color: cssVar('--edm-dorm'), f: function (e) { return e.dormant; } },
+        { label: 'Not tagged', color: cssVar('--edm-rest'), f: function (e) { return e.notTagged; } }
+      ];
+      var datasets = defs.map(function (s) {
+        return { label: s.label, data: pick(s.f), borderColor: s.color, backgroundColor: s.color,
+          pointRadius: buckets.length > 40 ? 0 : 2.5, pointHoverRadius: 4, borderWidth: 2,
+          tension: 0.25, fill: false, spanGaps: true };
+      });
+      var tick = cssVar('--text-muted'), grid = cssVar('--border'), txt = cssVar('--text');
+      _segTrendChart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { color: txt, usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + Number(c.parsed.y).toLocaleString('en-AU'); } } }
+          },
+          scales: {
+            x: { ticks: { color: tick, maxRotation: 0, autoSkip: true, font: { size: 11 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: tick, font: { size: 11 }, callback: function (v) { return Number(v).toLocaleString('en-AU'); } }, grid: { color: grid } }
+          }
+        }
+      });
+      if (cap) {
+        cap.textContent = 'Contacts per engagement segment · ' + grain +
+          ' · tracking since ' + segTrendLabel(hist[0].d, 'daily') + ' ' + hist[0].d.slice(0, 4) +
+          (grain !== 'daily' ? ' (latest snapshot in each ' + grain.replace(/ly$/, '') + ')' : '');
+      }
+      aiInsightForChart('segTrendIns', {
+        data: { labels: labels, datasets: datasets.map(function (d) { return { label: d.label, data: d.data }; }) }
+      }, {
+        key: 'edm-segmentation-trend:' + grain,
+        title: 'Contact segmentation trend — Engaged / Quiet / Dormant / Not tagged by ' + grain,
+        context: 'Four lines: the number of contacts in each engagement segment over time (' + grain +
+          '), from the daily ActiveCampaign snapshot history since Nov 2026. A live-snapshot series, so there is no backfill before tracking began.'
+      });
+    }
+
     /* ---- All campaigns table ---- */
     var CAMP_TYPE = { single: 'One-off', single_automated: 'Automated', recurring: 'Recurring', responder: 'Autoresponder', reminder: 'Reminder', special: 'Special', text: 'SMS/Text', activerss: 'RSS', split: 'Split test' };
     function campType(t) { return CAMP_TYPE[t] || (t ? esc(t) : '—'); }
@@ -1388,6 +1501,7 @@
     function renderContactSide() {
       renderListHealth();
       renderSegmentation();
+      renderSegTrend();
     }
     function renderAll() {
       renderCampaignSide();
@@ -1483,10 +1597,11 @@
     wireSeg('cmpSeg', function () { CMP = selCmp(); renderKpis(); });   // Compare basis drives KPI deltas
     wireSeg('lhModeSeg', function () { var b = document.querySelector('#lhModeSeg button.active'); LH_MODE = b ? b.getAttribute('data-mode') : 'pct'; renderListHealth(); });
     wireSeg('edmTrendCtSeg', function () { _edmSelMonthIdx = null; renderEngagementTrend(); });   // chart-local One-off/All toggle (default One-off)
+    wireSeg('segTrendSeg', renderSegTrend);   // Contact segmentation trend: Daily/Weekly/Monthly/Yearly
     wireLhDropdown();                     // multi-select "tick which lists to show" dropdown
     wireDateRange({ onChange: applyControls });   // custom range overrides the FY toggle
     load();
-    window.onThemeChange = function () { renderEngagementTrend(); };
+    window.onThemeChange = function () { renderEngagementTrend(); renderSegTrend(); };
   </script>
 </body>
 </html>
