@@ -15,6 +15,9 @@
   (and custom range); RIGHT (`.ws-graph-split` reusing `.ws-ai-panel`) = a click-a-month **top-pages
   table** (`#wsEngPages`) showing each page's time spent + % of month + views. Clicking a bar sets
   `_engSelMonth` and repaints only the panel (chart stays); the latest month in view is auto-selected.
+  (2026-12-15) Each top-page row is now a **clickable link** that opens the live page in a new tab:
+  `pageUrl(pagePath)` prefixes the stored relative GA4 path with `WS_SITE`
+  (`https://www.myadventuregroup.com.au`); styled via `a.ws-eng-link` (↗ hint, accent on hover).
   DATA PIPELINE (all LIVE, no dashboard redeploy needed for these):
    • new table `public.ga4_page_engagement_monthly` (PK (year_month, page_path); cols month_start/
      fy_end/fy_label/page_title/engagement_seconds/page_views) — migration

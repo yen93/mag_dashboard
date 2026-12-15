@@ -439,6 +439,23 @@
       color: var(--text);
       word-break: break-word;
     }
+    a.ws-eng-link {
+      text-decoration: none;
+      cursor: pointer;
+      transition: color .12s ease;
+    }
+    a.ws-eng-link:hover,
+    a.ws-eng-link:focus-visible {
+      color: var(--mkt-accent);
+      text-decoration: underline;
+    }
+    a.ws-eng-link::after {
+      content: " \2197";            /* ↗ open-in-new hint */
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--text-muted);
+      vertical-align: super;
+    }
     .ws-eng-time {
       font-size: 13px;
       font-weight: 700;
@@ -1138,6 +1155,15 @@
     var _engSelMonth = null;  // the yearMonth ('YYYYMM') whose top pages are shown in the drill panel
     var _dlChart = null;   // Chart.js instance for the "Website downloads" graph
     var _dlSelMonth = null;  // selected yearMonth for the top-files table (null = whole period)
+    var WS_SITE = 'https://www.myadventuregroup.com.au';  // base URL for page/file path links
+    // Turn a stored GA4 path into an absolute, openable URL (already-absolute paths pass through).
+    function pageUrl(p) {
+      var s = String(p || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) return s;
+      if (s.charAt(0) !== '/') s = '/' + s;
+      return WS_SITE + s;
+    }
     var ENQ_TABLE_STATE = {};  // persists the enquiries table's sort/search/column filters across re-renders
 
     // Fixed channel order + colors for the click-to-call (phone enquiries) section.
@@ -2540,8 +2566,14 @@
       }
       var denom = row.seconds || pages.reduce(function (a, p) { return a + (p.seconds || 0); }, 0);
       host.innerHTML = pages.map(function (p) {
+        var url = pageUrl(p.pagePath);
+        var label = esc(p.pagePath);
+        var pathCell = url
+          ? '<a class="ws-eng-path ws-eng-link" href="' + esc(url) + '" target="_blank" rel="noopener" ' +
+              'title="Open ' + esc(url) + '">' + label + '</a>'
+          : '<div class="ws-eng-path" title="' + esc(p.pageTitle || p.pagePath) + '">' + label + '</div>';
         return '<div class="ws-eng-row">' +
-          '<div class="ws-eng-path" title="' + esc(p.pageTitle || p.pagePath) + '">' + esc(p.pagePath) + '</div>' +
+          pathCell +
           '<div class="ws-eng-time">' + esc(fmtDuration(p.seconds)) + '</div>' +
           '<div class="ws-eng-meta">' + esc(fmtPct(p.seconds, denom, 0)) + ' of month</div>' +
           '<div class="ws-eng-meta" style="text-align:right">' + esc(fmtNum(p.views)) + ' views</div>' +
