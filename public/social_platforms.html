@@ -652,6 +652,22 @@
       box-shadow: 0 5px 14px -4px color-mix(in srgb, #ec4899 60%, transparent);
     }
 
+    /* ── "Other platforms" per-account toggle (same colours as the line colours) ── */
+    .sp-oplat-seg { margin-bottom: 10px; }
+    #otherPlatSeg button { padding: 5px 12px; font-size: 12px; }
+    #otherPlatSeg button[data-k="mag-linkedin"].active {
+      background: linear-gradient(135deg, #17a673, #26c48d);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #17a673 60%, transparent);
+    }
+    #otherPlatSeg button[data-k="facebook"].active {
+      background: linear-gradient(135deg, #f0a63b, #f7c15e);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #f0a63b 60%, transparent);
+    }
+    #otherPlatSeg button[data-k="instagram"].active {
+      background: linear-gradient(135deg, #ec4899, #f472b6);
+      box-shadow: 0 5px 14px -4px color-mix(in srgb, #ec4899 60%, transparent);
+    }
+
     /* ── All-accounts "score" section: four account cards (left) + 2 KPI tiles (right) ── */
     .sp-score-layout {
       display: grid;
@@ -1687,7 +1703,8 @@
 
       // Multi-line "Followers per month, per platform" — one line per account.
       // series = [{ label, color, points: [{ month:'YYYY-MM', followers:int }] }]
-      function drawFollowersByPlatformMonthly(canvasId, series) {
+      function drawFollowersByPlatformMonthly(canvasId, series, opts) {
+        opts = opts || {};
         var el = document.getElementById(canvasId);
         if (!el || !series || !series.length) return;
         var tc = themeColors();
@@ -1722,13 +1739,37 @@
             interaction: { mode: 'index', intersect: false },
             scales: {
               x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 } } },
-              y: {
-                beginAtZero: false,
-                grid: { color: tc.grid },
-                // 500-follower gap between every gridline / y-axis step. autoSkip:false stops
-                // Chart.js thinning the 500-step ticks to fit the height (which looked like 1500).
-                ticks: { color: tc.muted, font: { size: 10.5 }, stepSize: 500, autoSkip: false, maxTicksLimit: 60, callback: function (v) { return fmt(v, 'count'); } }
-              }
+              y: (function () {
+                if (opts.dynamicAxis) {
+                  // Dynamic y-axis: fit a TIGHT min/max to only the plotted values (with a
+                  // little padding) and let Chart.js choose the step, so a single account's
+                  // own rise/fall fills the chart height — even when it moves by a handful of
+                  // followers. (The x-axis is already dynamic: `months` only spans the months
+                  // the selected series actually has data for.)
+                  var vals = [];
+                  datasets.forEach(function (d) { (d.data || []).forEach(function (v) { if (v != null) vals.push(v); }); });
+                  var yMin, yMax;
+                  if (vals.length) {
+                    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+                    var pad = Math.max((hi - lo) * 0.12, 1);
+                    yMin = Math.floor(lo - pad);
+                    yMax = Math.ceil(hi + pad);
+                  }
+                  return {
+                    beginAtZero: false,
+                    min: yMin, max: yMax,
+                    grid: { color: tc.grid },
+                    ticks: { color: tc.muted, font: { size: 10.5 }, maxTicksLimit: 8, callback: function (v) { return fmt(v, 'count'); } }
+                  };
+                }
+                return {
+                  beginAtZero: false,
+                  grid: { color: tc.grid },
+                  // 500-follower gap between every gridline / y-axis step. autoSkip:false stops
+                  // Chart.js thinning the 500-step ticks to fit the height (which looked like 1500).
+                  ticks: { color: tc.muted, font: { size: 10.5 }, stepSize: 500, autoSkip: false, maxTicksLimit: 60, callback: function (v) { return fmt(v, 'count'); } }
+                };
+              })()
             },
             plugins: {
               legend: { display: true, position: 'bottom', labels: { color: tc.muted, font: { size: 11 }, boxWidth: 12, usePointStyle: true } },
@@ -2372,7 +2413,7 @@
           '<p class="sp-why-note">' +
             '<strong>Where each line comes from:</strong> <em>Platform leader</em> is JC\'s LinkedIn, drawn from the ' +
             'imported LinkedIn Analytics follower export, which reaches back across the whole financial year. ' +
-            '<em>Other platforms</em> plots MAG LinkedIn, Facebook and Instagram across all available months in the selected period. ' +
+            '<em>Other platforms</em> shows MAG LinkedIn, Facebook or Instagram one at a time — use the toggle to switch — on a dynamic axis so each account\'s own rise or fall is clear across the months it has data. ' +
             'Facebook is reconstructed from Meta\'s monthly follows/unfollows history' + (fbFrom ? ' (back to ' + esc(fbFrom) + ')' : '') + '; ' +
             'Instagram only has the weekly snapshots we began recording in Nov 2026 (Meta exposes no Instagram ' +
             'follower history), so its line starts in Nov 2026 and lengthens one month at a time from here.' +
@@ -2385,8 +2426,21 @@
           var leaderHtml = leaderHasData
             ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatLeaderChart"></canvas></div><div class="ai-insight" id="allPlatLeaderChartIns"></div>'
             : pendingBox('', 'JC\'s LinkedIn follower history appears once an Analytics export is imported.');
+          // Per-account toggle (MAG LinkedIn / Facebook / Instagram): pick ONE account at a
+          // time so its own trend shows on a dynamic, tightly-scaled y-axis (the shared 0-based
+          // scale otherwise flattens the smaller lines). Only accounts with data get a button.
+          var OPLAT_KEY = { 'MAG LinkedIn': 'mag-linkedin', 'Facebook': 'facebook', 'Instagram': 'instagram' };
+          var otherWithData = (othersSeries || []).filter(function (s) { return s.points && s.points.length; });
+          var otherSegHtml = otherWithData.length
+            ? '<div class="segmented sp-oplat-seg" id="otherPlatSeg" aria-label="Other platform">' +
+                otherWithData.map(function (s, i) {
+                  return '<button type="button" data-oplat="' + esc(s.label) + '" data-k="' + (OPLAT_KEY[s.label] || '') + '"' +
+                    (i === 0 ? ' class="active"' : '') + '>' + esc(s.label) + '</button>';
+                }).join('') +
+              '</div>'
+            : '';
           var otherHtml = otherHasData
-            ? '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div><div class="ai-insight" id="allPlatOthersChartIns"></div>'
+            ? otherSegHtml + '<div class="sp-chart-box" style="height:300px"><canvas id="allPlatOthersChart"></canvas></div><div class="ai-insight" id="allPlatOthersChartIns"></div>'
             : pendingBox('', 'Other-platform follower history is still building.');
           body =
             '<div class="sp-aud-grid">' +
@@ -2404,7 +2458,7 @@
         }
         return '<div class="sp-card wide">' +
           '<div class="sp-card-head">' +
-            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count. Platform leader is JC\'s LinkedIn only (from the imported LinkedIn Analytics history, against a 1%/mo target). Other platforms plots MAG LinkedIn, Facebook and Instagram across all available months in the selected period (Instagram starts in Nov 2026). Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots. Respects the Financial year and Custom date range filters.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
+            '<h3>' + esc(title) + ' ' + infoTip('End-of-month follower count. Platform leader is JC\'s LinkedIn only (from the imported LinkedIn Analytics history, against a 1%/mo target). Other platforms shows MAG LinkedIn, Facebook or Instagram one at a time (use the toggle) on a dynamic, tightly-scaled axis so each account\'s own trend is visible; Instagram starts in Nov 2026. Facebook is reconstructed from Meta\'s monthly follows/unfollows; Instagram comes from the weekly audience snapshots. Respects the Financial year and Custom date range filters.', 'LinkedIn: imported Analytics export · Facebook: Meta Graph reconstruction · Instagram: weekly snapshots') + '</h3>' +
             chip +
           '</div>' +
           body +
@@ -2674,12 +2728,32 @@
           context: 'End-of-month followers for the leading account (JC’s LinkedIn) against each month’s 1%-growth target (green dashed line), from imported LinkedIn Analytics.',
           benchmarks: { monthly_growth_pct: 1 }
         });
-        drawFollowersByPlatformMonthly('allPlatOthersChart', otherFollowerSeries);
-        aiInsightForChart('allPlatOthersChartIns', _charts['allPlatOthersChart'], {
-          key: 'sp-all-followers-others',
-          title: 'Other platforms — followers per month',
-          context: 'End-of-month followers for MAG LinkedIn, Facebook and Instagram (one line each), from weekly snapshots / reconstruction.'
-        });
+        // Other platforms: single-select toggle. Draw only the chosen account, on a dynamic
+        // y-axis (tight min/max) + its own months on x, so the line's rise/fall is readable.
+        var _oplatKey = { 'MAG LinkedIn': 'mag-linkedin', 'Facebook': 'facebook', 'Instagram': 'instagram' };
+        var otherWithData = otherFollowerSeries.filter(function (s) { return s.points && s.points.length; });
+        var otherSel = (otherWithData[0] && otherWithData[0].label) || null;
+        function drawOtherSelected() {
+          if (_charts['allPlatOthersChart']) { try { _charts['allPlatOthersChart'].destroy(); } catch (e) {} }
+          var sel = otherFollowerSeries.filter(function (s) { return s.label === otherSel; });
+          drawFollowersByPlatformMonthly('allPlatOthersChart', sel, { dynamicAxis: true });
+          aiInsightForChart('allPlatOthersChartIns', _charts['allPlatOthersChart'], {
+            key: 'sp-all-followers-others-' + (_oplatKey[otherSel] || 'acct'),
+            title: otherSel + ' — followers per month',
+            context: 'End-of-month followers for ' + otherSel + ' (dynamic y-axis), from weekly snapshots / reconstruction.'
+          });
+        }
+        var oSeg = document.getElementById('otherPlatSeg');
+        if (oSeg) {
+          oSeg.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-oplat]');
+            if (!b) return;
+            otherSel = b.getAttribute('data-oplat');
+            Array.prototype.forEach.call(oSeg.querySelectorAll('button'), function (x) { x.classList.toggle('active', x === b); });
+            drawOtherSelected();
+          });
+        }
+        if (otherSel) drawOtherSelected();
         mountTopPostsTable('allTopPostsHost', allTopPosts, { hasUnfilteredPosts: hasAnyUnfilteredPosts });
       }
 

@@ -530,3 +530,20 @@
   `/meta-ig-trend` rows now carry `views`. Reach/interactions already had full 13-month history; views builds from
   now (graph shows pending until the first post-deploy IG-trend read). **app.js NOT bumped. Server + frontend +
   migration (applied); needs a manual Cloud Run redeploy** (page + the new monthly views column feed).
+
+- **"Other platforms" graph — per-account toggle + dynamic axes (2026-12-15).** The All-accounts
+  "Followers per platform" card's RIGHT sub-chart (`allPlatOthersChart`) no longer draws MAG LinkedIn +
+  Facebook + Instagram as 3 lines on one shared 500-step y-axis (which flattened the smaller accounts).
+  It now has a **single-select segmented toggle** (`#otherPlatSeg`, buttons MAG LinkedIn / Facebook /
+  Instagram — only accounts with data get a button; colours mirror `#platformSeg` via `data-k` CSS) that
+  shows ONE account at a time. `drawFollowersByPlatformMonthly(canvasId, series, opts)` gained
+  **`opts.dynamicAxis`**: when set it fits a TIGHT y min/max to just the plotted values (±12% pad, min 1)
+  and drops the fixed `stepSize:500`/`autoSkip:false` (`maxTicksLimit:8`, auto step) so the chosen line's
+  own rise/fall fills the height; the x-axis is dynamic for free (the series's own months only). Toggle +
+  redraw (`drawOtherSelected`, destroys the prior chart) are wired in `renderAllAccounts` right after the
+  old single draw call; the AI-insight key is now per-account (`sp-all-followers-others-<key>`) so each
+  platform caches its own takeaway. The LEFT "Platform leader" chart (`allPlatLeaderChart`) is unchanged
+  (still `drawFollowersPaceMonthly` / the non-dynamic branch). `otherPlatformsSeries()` is NOT clipped to a
+  common start anymore in effect — each account keeps its full month span (clipping only mattered for the
+  old shared-line view). `.sp-why-note` + the card infoTip reworded for the toggle. Frontend-only (inline
+  script + CSS), no app.js bump; needs a manual Cloud Run redeploy.

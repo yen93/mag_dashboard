@@ -1,0 +1,8 @@
+## update social_platforms.html "Other platforms" graph
+1. add toggles for the soc_med_list
+2. y axis should be dynamic so that we can see growth/trend for each toggle. we should be able to see the line rising or falling. x axis should also be dynamic based on the available data.
+
+**soc_med_list:**
+MAG LinkedIn
+Facebook
+Instagram

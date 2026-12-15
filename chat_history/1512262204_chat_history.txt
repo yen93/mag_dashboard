@@ -1,0 +1,65 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-15
+Session: Outreach Partners (email_partners.html) — new "Number of campaigns" chart per partner toggle, with FY/Monthly modes and a 12-per-partner benchmark
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/151226_marketing_email_partners.txt: create a new graph for each of the 3 toggles (Speaker Bureau / The Tailor / All). The graph is "Number of campaigns", by FY and monthly, benchmark 12 for bureau and 12 for tailor, with red/green indicators for below/above benchmark.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt file, context/marketing/email-partners.txt, public/email_partners.html and server/metrics/outreach-campaigns.js. Found the campaign data (public.outreach_campaigns, mirrored from the two Monday boards) is already loaded client-side as CAMPAIGNS.rows, so this is a frontend-only change.
+
+Edited public/email_partners.html:
+- New "Number of campaigns" card between the enquiries-vs-bookings charts and the Outreach Campaigns table, with its own By FY / Monthly segmented toggle (#campModeSeg, state _campMode).
+- Follows the existing Partner toggle (so one chart covers Speaker Bureau / The Tailor / All).
+- Benchmark = 12 campaigns per partner per FY (campaignBenchmark()): FY mode 12 (single partner) / 24 (All); Monthly mode 1 / 2.
+- Bars green (#17a673) at/above target, red (#e0564b) below, plus a dashed Target line dataset (mixed bar+line Chart.js, top-level type bar).
+- By FY shows all financial years (ignores the top FY selector); Monthly respects the current window via currentCampaignRows().
+- Per-graph AI insight via aiInsightForChart('campCountIns', ...).
+- IDE diagnostics clean. Updated context/marketing/email-partners.txt. No app.js bump; needs a manual Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit message.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran git status and produced: feat(email-partners): add Number of campaigns chart with By FY/Monthly toggle, partner-aware 12-per-partner target line, and green/red above/below-benchmark bars.
+
+--------------------------------------------------------------------------------
+USER:
+"Number of campaigns" graph should show monthly by default.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Set _campMode default to 'monthly' and moved the active class to the Monthly button in public/email_partners.html; noted "Monthly default" in the context file. Frontend-only, needs redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/cm again.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Produced a commit line noting Monthly default + By FY toggle, 12-per-partner target line and green/red bars.
+
+--------------------------------------------------------------------------------
+USER:
+/q — is the Monday board with the campaigns going to be auto-synced to the dashboard data?
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Answered read-only: yes, weekly (not real time). Cloud routine outreach-campaigns-sync (trig_01UENbZ2WMwDhNvYaYEKUYFt, Mon 06:00 Asia/Manila, Monday MCP + Supabase MCP) upserts on item_id into public.outreach_campaigns from boards 18419101508 (Speaker Bureau) and 18418138814 (The Tailor). The dashboard API only SELECTs that cache, so the new chart rides the same sync; data refreshes need no redeploy, the chart code itself needs the one-time manual Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat, update docs.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this transcript, updated as_built.txt, left CLAUDE.md (no always-apply rule or new topic changed) and .gitignore (already covers secrets) alone. No git commands run.
+
+================================================================================
+END OF EXPORT
+================================================================================
