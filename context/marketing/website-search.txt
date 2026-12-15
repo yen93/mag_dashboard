@@ -65,6 +65,10 @@
   (all per-(month,file) rows; low cardinality), returned as **`downloads`** = `{ byMonth, files }`.
   FRONTEND: `renderDlGraph`/`renderDlPanel` + `dlMonths`/`dlTopFiles`/`dlFileName`, state
   `_dlChart`/`_dlSelMonth`. Server + frontend → needs a **Cloud Run redeploy**. No `app.js` bump.
+  File names in the top-files table are links (`pageUrl(filePath)` → `WS_SITE` + stored path) that
+  open the actual file in a new tab, same `a.ws-eng-link` style as the engagement top pages.
+  GOTCHA: the API return MUST include `downloads: { byMonth, files }` (it was once built but not
+  returned → card stuck on "appear here after the next file-downloads sync").
 
   **"Enquiries" card renamed → "Website enquiries" (2026-12-15):** the existing search-sourced
   enquiries KPI card (`key:'total'`, from `ga4_ac_contact_source` + `ENQ_WHERE`, Google/Bing organic

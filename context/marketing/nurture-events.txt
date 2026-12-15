@@ -31,3 +31,20 @@
   later booking/event date, so a session's revenue here can span later FYs (by design). Server + frontend + new
   route/migrations → needs a **Cloud Run redeploy**; daily *data* refreshes thereafter need none (server only
   SELECTs the cache/mirror).
+
+  **Executive X attendee-sourcing graph (added 2026-12-15, below the ROI table):** a two-column `.exx-row` —
+  LEFT a bar chart "Attendees vs benchmark" (Chart.js, shared `_make`/`themeColors`), RIGHT a "Where attendees
+  come from" bucket table. The chart plots Executive X attendees with a **Monthly / By FY** segmented toggle
+  (`#exxViewSeg`, default Monthly): Monthly = one bar per session (`EXEC_X`); By FY = summed per FY (`seasons` =
+  sessions in that FY). A dashed red **target line** sits at the benchmark = **20 × seasons** (so flat 20 in
+  Monthly, scales in FY). **Independent of the top `#fySeg` filter** — always full history. **Click a bar** →
+  `EXX_SEL` selects it (bar highlights via `exxRgba(accent,.35)` for the rest) and the right table fills for that
+  period. **Benchmark mix** `BENCH` = 12 post-keynote / 1 influencer / 1 bureau / 1 media / 1 event organiser /
+  1 partnership / 3 prior relationship = **20 (`BENCH_TOTAL`)**; the table's Benchmark col = `target × seasons`.
+  The table's per-source **Attendees col is MOCK** (`mockBuckets()` spreads the period's REAL total across the
+  benchmark weights, largest-remainder, so it sums to the real total) — attendee source isn't tagged in the ROI
+  sheet, hence the **"Mock data" chip**; totals + benchmark are real. Per-graph **AI insight** via
+  `aiInsightForChart('exxInsight', …)` (only on view-change/first-load, not on every click). Needs
+  `vendor/chart.umd.min.js` (now loaded on the page). **Frontend-only** (no server/route change) → the next
+  **Cloud Run redeploy** picks it up; to make the source split real later, seed per-session bucket counts into
+  `EXEC_X` and read them in `mockBuckets`/`renderBucketTable`.

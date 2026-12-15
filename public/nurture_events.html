@@ -198,6 +198,27 @@
       text-transform: uppercase; letter-spacing: .05em; }
     table.deals-table tbody td { font-variant-numeric: tabular-nums; color: var(--text); }
     table.deals-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ── Executive X attendee-sourcing graph + per-period bucket table ── */
+    .exx-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+    .exx-chart-card { flex: 1 1 560px; }
+    .exx-buckets-card { flex: 1 1 320px; display: flex; flex-direction: column; }
+    .exx-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .exx-head-row .segmented { padding: 4px; }
+    .exx-chart-box { position: relative; height: 300px; margin-top: 10px; }
+    .exx-chart-box canvas { max-height: 300px; }
+    .exx-hint { font-size: 12px; color: var(--text-muted); margin-top: 10px; }
+    .exx-bucket-cap { font-size: 13px; font-weight: 600; color: var(--text); margin: 10px 0 6px; min-height: 18px; }
+    table.exx-bucket-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.exx-bucket-table th,
+    table.exx-bucket-table td { padding: 9px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    table.exx-bucket-table th:first-child,
+    table.exx-bucket-table td:first-child { text-align: left; }
+    table.exx-bucket-table thead th {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: .05em; }
+    table.exx-bucket-table tbody td { font-variant-numeric: tabular-nums; color: var(--text); }
+    table.exx-bucket-table tr.exx-total td { font-weight: 700; border-top: 1px solid var(--border); border-bottom: none; }
   </style>
 </head>
 <body>
@@ -269,6 +290,49 @@
           </table>
         </div>
       </div>
+
+      <!-- Executive X attendee sourcing: trend vs the 20-per-season benchmark + per-period bucket table -->
+      <div class="exx-row">
+        <!-- Left: attendees per period, with a target line at the benchmark -->
+        <div class="card exx-chart-card">
+          <div class="card-head block-head">
+            <div class="exx-head-row">
+              <div>
+                <h3 id="exxChartHeading">Attendees vs benchmark
+                  <span class="head-info"
+                    data-info="Executive X attendees per session (Monthly) or per financial year (By FY), against the benchmark of 20 attendees per season. Click a bar to see where that period's attendees came from. Independent of the year filter above — always shows the full history."
+                    data-src="Executive X ROI sheet (attendee counts)"></span></h3>
+                <div class="chart-cap">How we're tracking toward 20 attendees every season.</div>
+              </div>
+              <div class="segmented" id="exxViewSeg">
+                <button class="active" data-view="month">Monthly</button>
+                <button data-view="fy">By FY</button>
+              </div>
+            </div>
+          </div>
+          <div class="exx-chart-box"><canvas id="exxCanvas"></canvas></div>
+          <div id="exxInsight"></div>
+          <div class="exx-hint">Tip: click a bar to break down where that season's attendees came from.</div>
+        </div>
+
+        <!-- Right: where the selected period's attendees came from (source split is mock until tagged) -->
+        <div class="card exx-buckets-card">
+          <div class="card-head block-head">
+            <h3 id="exxBucketHeading">Where attendees come from
+              <span class="head-info"
+                data-info="A season's attendees split by source, against the ideal mix: 12 post-keynote, 1 influencer, 1 bureau, 1 media, 1 event organiser, 1 partnership and 3 prior relationship = 20 per season. The totals are real, but the per-source split is placeholder — attendee source isn't tagged in the ROI sheet yet."
+                data-src="Benchmark mix (per-source split is mock)"></span>
+              <span class="chip warn" style="margin-left:6px">Mock data</span></h3>
+          </div>
+          <div class="exx-bucket-cap" id="exxBucketCap"></div>
+          <div class="ne-table-wrap">
+            <table class="exx-bucket-table">
+              <thead><tr><th>Source</th><th>Attendees</th><th>Benchmark</th></tr></thead>
+              <tbody id="exxBucketBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -286,6 +350,7 @@
     </div>
   </div>
 
+  <script src="vendor/chart.umd.min.js"></script>
   <script src="app.js?v=44"></script>
   <script>
     /* Nurture & Events.
@@ -458,6 +523,136 @@
       document.getElementById('eventsBody').innerHTML = rowsHtml;
     }
 
+    // ---- Executive X attendee sourcing graph + bucket table --------------------
+    // The CHART is real: Executive X attendees per session (Monthly) or per FY, with
+    // a dashed target line at the 20-per-season benchmark. Clicking a bar fills the
+    // right-hand bucket table for that period. The per-SOURCE split in that table is
+    // MOCK (deterministically spread across the benchmark weights) because attendee
+    // source isn't tagged in the ROI sheet yet — hence the "Mock data" chip. The
+    // period's TOTAL and the benchmark column are real. Independent of the top FY
+    // filter so the full history is always visible.
+    var EXX_VIEW = 'month';   // 'month' (per session) | 'fy' (per financial year)
+    var EXX_SEL  = -1;        // selected bar index (-1 → default to the latest)
+    var EXX_POINTS = [];
+
+    // The ideal 20-per-season mix (sums to 20).
+    var BENCH = [
+      { key: 'postKeynote',       label: 'Post-keynote',       target: 12 },
+      { key: 'influencer',        label: 'Influencer',         target: 1  },
+      { key: 'bureau',            label: 'Bureau',             target: 1  },
+      { key: 'media',             label: 'Media',              target: 1  },
+      { key: 'eventOrganiser',    label: 'Event organiser',    target: 1  },
+      { key: 'partnership',       label: 'Partnership',        target: 1  },
+      { key: 'priorRelationship', label: 'Prior relationship', target: 3  }
+    ];
+    var BENCH_TOTAL = 20;
+
+    function selExxView() {
+      var b = document.querySelector('#exxViewSeg button.active');
+      return b ? b.getAttribute('data-view') : 'month';
+    }
+
+    // Hex → rgba (so unselected bars can be a translucent accent). Falls back to the
+    // original string if the accent isn't a hex colour.
+    function exxRgba(c, a) {
+      c = (c || '').trim();
+      if (c.charAt(0) === '#') {
+        var h = c.slice(1);
+        if (h.length === 3) h = h.replace(/./g, '$&$&');
+        var n = parseInt(h, 16);
+        return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+      }
+      return c;
+    }
+
+    // Points for the current view. Monthly = one point per session; FY = summed per
+    // financial year (seasons = sessions in that FY). Both sorted oldest → newest.
+    function exxPoints() {
+      if (EXX_VIEW === 'fy') {
+        var byFy = {};
+        EXEC_X.forEach(function (e) {
+          if (!byFy[e.fy]) byFy[e.fy] = { label: e.fy.toUpperCase(), attendees: 0, seasons: 0, sort: e.date };
+          byFy[e.fy].attendees += e.attendees;
+          byFy[e.fy].seasons   += 1;
+          if (e.date < byFy[e.fy].sort) byFy[e.fy].sort = e.date;
+        });
+        return Object.keys(byFy).map(function (k) { return byFy[k]; })
+          .sort(function (a, b) { return a.sort < b.sort ? -1 : 1; });
+      }
+      return EXEC_X.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; })
+        .map(function (e) { return { label: e.session, attendees: e.attendees, seasons: 1, sort: e.date }; });
+    }
+
+    // MOCK per-source split: spread `total` across the benchmark weights (largest
+    // remainder) so it sums to the real attendee total. Deterministic placeholder.
+    function mockBuckets(total) {
+      var raw = BENCH.map(function (b) { return total * b.target / BENCH_TOTAL; });
+      var out = raw.map(Math.floor);
+      var rem = total - out.reduce(function (a, b) { return a + b; }, 0);
+      var order = raw.map(function (r, i) { return { i: i, f: r - Math.floor(r) }; })
+        .sort(function (a, b) { return b.f - a.f; });
+      for (var k = 0; k < rem; k++) out[order[k % order.length].i] += 1;
+      return out;
+    }
+
+    function renderBucketTable() {
+      var cap = document.getElementById('exxBucketCap');
+      var body = document.getElementById('exxBucketBody');
+      var p = EXX_POINTS[EXX_SEL];
+      if (!p) { cap.textContent = ''; body.innerHTML = ''; return; }
+      var counts = mockBuckets(p.attendees);
+      cap.textContent = p.label + ' · ' + p.attendees + ' attendee' + (p.attendees === 1 ? '' : 's');
+      var rows = BENCH.map(function (b, i) {
+        return '<tr><td>' + esc(b.label) + '</td><td>' + counts[i] + '</td><td>' + (b.target * p.seasons) + '</td></tr>';
+      }).join('');
+      rows += '<tr class="exx-total"><td>Total</td><td>' + p.attendees + '</td><td>' + (BENCH_TOTAL * p.seasons) + '</td></tr>';
+      body.innerHTML = rows;
+    }
+
+    // Build (or rebuild) the chart. withInsight=true also (re)requests the per-graph
+    // AI insight — only on view change / first load, not on every bar click.
+    function buildExxChart(withInsight) {
+      EXX_POINTS = exxPoints();
+      if (EXX_SEL < 0 || EXX_SEL > EXX_POINTS.length - 1) EXX_SEL = EXX_POINTS.length - 1;
+      var tc = themeColors();
+      var labels = EXX_POINTS.map(function (p) { return p.label; });
+      var vals   = EXX_POINTS.map(function (p) { return p.attendees; });
+      var target = EXX_POINTS.map(function (p) { return BENCH_TOTAL * p.seasons; });
+      var barColors = EXX_POINTS.map(function (p, i) {
+        return i === EXX_SEL ? tc.accent : exxRgba(tc.accent, 0.35);
+      });
+      var maxV = Math.max.apply(null, vals.concat(target));
+      var o = _baseOptions(tc);
+      o.scales.y.beginAtZero = true;
+      o.scales.y.suggestedMax = Math.ceil(maxV * 1.15);
+      o.onClick = function (evt, els) {
+        if (els && els.length) { EXX_SEL = els[0].index; buildExxChart(false); }
+      };
+      o.plugins.tooltip.callbacks = { afterBody: function () { return 'Click to see source mix'; } };
+      _make('exxCanvas', {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Attendees', data: vals, backgroundColor: barColors, borderRadius: 6, maxBarThickness: 54, order: 1 },
+            { label: 'Target (' + BENCH_TOTAL + '/season)', type: 'line', data: target,
+              borderColor: '#e2483d', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, fill: false, order: 0 }
+          ]
+        },
+        options: o
+      });
+      renderBucketTable();
+      if (withInsight) {
+        aiInsightForChart('exxInsight', _charts['exxCanvas'], {
+          key: 'exx-attendee-sourcing-' + EXX_VIEW,
+          title: 'Executive X attendees vs the 20-per-season benchmark',
+          context: 'Executive X attendees per ' + (EXX_VIEW === 'fy' ? 'financial year' : 'session') +
+                   ' against a target of 20 attendees per season.',
+          benchmarks: { target: BENCH_TOTAL }
+        });
+      }
+    }
+
     // ---- Card drill-down modal: the deals counted behind cards 1–3 --------------
     // Deals come from NE_LIVE.deals (the full, unfiltered lists loaded at init) and
     // are filtered client-side the SAME way the card count is — by the active FY, or
@@ -556,8 +751,11 @@
     renderDateRange();
     fillHeadInfo();        // fill the static table ⓘ info tool (§6); KPI cards get theirs in renderKpiRow
     renderAll();
+    buildExxChart(true);   // attendee-sourcing graph — independent of the top FY filter
     loadLiveCards();
     wireSeg('fySeg', renderAll);
+    wireSeg('exxViewSeg', function () { EXX_VIEW = selExxView(); EXX_SEL = -1; buildExxChart(true); });
+    window.onThemeChange = function () { buildExxChart(false); };  // recolour the chart on theme switch
     wireDateRange({ onChange: applyRange });
 
     // Open the deal drill-down when a clickable card (1–3) is activated.
