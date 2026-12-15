@@ -47,7 +47,7 @@
   **rebuilt to a sample-data layout mockup**), plus **7 primary sub-tab pages**
   `leads_bookings.html` (Leads & Bookings — **now LIVE, see its own paragraph below**), `spend_roi.html` (Spend & ROI — **now LIVE, see its own paragraph below**), `content_social.html`
   (Content & Social — **its "Platforms" table is now LIVE, see its own paragraph below; rest of the page still sample**), `email_partners.html` (Email & Partners), `website_search.html`
-  (Website & Search), `nurture_events.html` (Nurture & Events), `monthly_log.html` (Monthly Log) —
+  (Website & Search), `nurture_events.html` (Nurture & Events; since 2026-12-14 a MAIN tab labelled "Executive X"), `monthly_log.html` (Monthly Log) —
   followed by a **"More ▾" DROPDOWN** holding the 7 existing live tools (ROI, ROAS, Ad Platforms,
   Lead Tracker `ac_contact_sources.html`, Calendly-AC Sync `new_paid_leads_tracking.html`, GA4 Agent,
   Historical Paid Leads). Keys: `overview`/`leads-bookings`/`spend-roi`/`content-social`/

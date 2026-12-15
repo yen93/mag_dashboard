@@ -1,6 +1,14 @@
 # MARKETING / Website & Search (website_search.html)
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
+  **Default FY = "All years" (2026-12-15):** the page-wide `#fySeg` Financial-year toggle now
+  defaults to **All years** (was FY27) — the `class="active"` moved to `data-fy="all"`. This was
+  driven by wanting the "GA4 Website Traffic & AI Tool Visits" graph to open on All years + Monthly
+  (the `#wsChartModeSeg` "Monthly" mode was already the default). `#fySeg` is the SHARED period
+  control, so this also flips the 6 KPI cards, the Phone·Click-to-call graph and the enquiries table
+  to All years on load. Frontend-only (`selFyKey()` reads the active button; no JS init override),
+  no `app.js` bump. Needs a Cloud Run redeploy.
+
   **Website & Search page (`website_search.html` = Marketing sub-tab "Website & Search", now PARTIALLY LIVE as
   of 2026-11-06):** a self-rendering page (`initPage('marketing')` + `renderMarketingHead(true)` +
   `renderMarketingSidebar('website-search')` + its own `fetchJSON`) → shared Marketing head, **NO "Sample data"

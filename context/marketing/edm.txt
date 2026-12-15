@@ -91,3 +91,21 @@ DATA RULES
 Deploy: needs manual Cloud Run redeploy (static file change).
 
 - **AI insights under charts (2026-12-10).** Both charts (Click-rate-by-month `clickMonthCanvas`, Clicks-by-campaign `clickCampCanvas`) gained a one-line "AI insights:" takeaway via `aiInsightForChart(...)` + POST `/api/marketing/graph-insight` (shared/architecture.txt). app.js->v38. Needs a Cloud Run redeploy.
+
+- **List health defaults + edm-sync scheduled prompt (2026-12-14).** List health now defaults to the
+  "Number of contacts" toggle (`LH_MODE='cnt'`) with ALL lists ticked (`fillLhDropdown` seeds LH_PICK
+  with `__all` + every list name). Root cause of the recurring "only 5 lists": the cloud scheduled task
+  `edm-sync` (RemoteTrigger id `trig_01NNfgo9...`) carried a stale self-contained prompt (top-5) that
+  overwrote the 23-list seed every night. The prompt was replaced with a short one that reads
+  `routines/edm-sync.md` fresh each run and states "store ALL ~23 lists; 5 = failure". When the runbook
+  changes, check the scheduled prompt still just points at it. Server caches EDM for 10 min
+  (`cached('marketing:edm')`, index.js), so a new snapshot shows after the TTL + hard refresh.
+- **Contact segmentation trend (2026-12-15).** New card below "Contact segmentation": Chart.js line chart
+  of Engaged / Quiet / Dormant / Not tagged over time with a Daily/Weekly/Monthly/Yearly toggle
+  (`#segTrendSeg`, `renderSegTrend()`; weekly = ISO week, each bucket keeps the LATEST snapshot in it).
+  Data = `history[]` from `edm-report.js` (HISTORY_SQL now selects `segmentation`; per-day
+  engaged/quiet/dormant/notTagged use the same math as `renderSegmentation`, null when a snapshot has no
+  segmentation). No backfill possible (live recency classification): history starts 2026-11-23 and grows
+  with each nightly edm-sync; early snapshots (before ~Dec 10) have quiet/dormant=0 (tags not read then).
+  Has AI insight (key `edm-segmentation-trend:<grain>`) and re-renders on theme change. No app.js bump;
+  server + frontend -> needs a Cloud Run redeploy.

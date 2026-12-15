@@ -1,0 +1,122 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-15
+Session: Marketing tab/nav changes (Executive X tab, reorder, "Overview (old)"),
+clickable Overview g1-g7 graphs, EDM List health fix (stale edm-sync scheduled
+prompt -> 23 lists; defaults = Number of contacts + all lists), and a new
+"Contact segmentation trend" line graph with Daily/Weekly/Monthly/Yearly toggles.
+No git commands run by the assistant; no deploy (manual Cloud Run redeploy needed).
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Show nurture_events.html as a main Marketing tab renamed "Executive X"; reorder
+main tabs to follow g1->g7: ROI, ROAS, EDM, Website, Exec X, Partners, Socials.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Edited renderMarketingSidebar in public/app.js: new main[] order, added
+['nurture-events','Executive X','nurture_events.html'], removed the old
+'Nurture & Events' entry from more[]. node --check OK.
+
+--------------------------------------------------------------------------------
+USER:
+Clicking any g1-g7 graph on the Overview should route to its tab. Later: "click
+route not working".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+marketing_overview.html: added nav-card class + data-nav + title to the 7 cards
+(g1 roi, g2 roas, g3 edm, g4 website_search, g5 nurture_events, g6 email_partners,
+g7 social_platforms), hover CSS, and a delegated click handler that ignores
+buttons/links/inputs/.segmented/.head-info/.src-info. Verified in jsdom that all 7
+navigate. For "not working" diagnosed stale cached HTML (page has no version
+string; app.js?v bump only refreshes app.js) -> hard refresh / redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+Rename marketing.html "Overview (classic)" to "Overview (old)".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Renamed the more[] label in app.js; bumped app.js?v=43 -> v44 across all 47 pages.
+
+--------------------------------------------------------------------------------
+USER (/q):
+List health shows only 5 lists again; it was fixed before to show all AC lists.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read-only investigation. edm_report_metrics history showed nightly 22:04 UTC runs
+each wrote 5 lists / 0 bands; the only 23-list row was a manual seed. Root cause:
+the scheduled cloud task edm-sync still held an old (2026-11-26) prompt saying
+"list_lists limit 30, take top 5"; the repo runbook routines/edm-sync.md had been
+updated but the self-contained scheduled prompt never was. Asked before changing.
+
+--------------------------------------------------------------------------------
+USER:
+Yes, pull up the routine config; then: yes, update the prompt and run it once now.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Via RemoteTrigger: fetched edm-sync (trig_01NNfgo9...), updated its prompt to a
+short one that reads routines/edm-sync.md fresh each run with a "store ALL ~23
+lists; 5 = failure" rule (kept model/env/repo/connectors, added get_tag tool),
+then ran it once. The run succeeded: new snapshot 2026-12-14 07:28 UTC = 23 lists,
+9 with bands, 100 campaigns (verified by SELECT). Append-only INSERT, no
+truncation.
+
+--------------------------------------------------------------------------------
+USER:
+"edm.html still show 5" / "cant we clear that cache?" / "so moving forward it
+will no longer revert to 5? /q"
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Explained the 10-minute in-memory server cache (server/index.js:987,
+cached('marketing:edm',...)); server does not trim lists; wait out TTL +
+hard-refresh. clearCache() exists but is not its own endpoint. Confirmed the fixed
+scheduled prompt means nightly runs should stop reverting to 5.
+
+--------------------------------------------------------------------------------
+USER:
+List health: make "Number of contacts" the default toggle and select all lists by
+default.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+public/edm.html: moved active class to data-mode="cnt", LH_MODE='cnt'; fillLhDropdown
+default LH_PICK now contains '__all' plus every list name.
+
+--------------------------------------------------------------------------------
+USER:
+Below "EDM engagement trend" add a four-year line graph of EDM numbers (assistant
+asked a clarifying question; user replaced the request): below "Contact
+segmentation" create a line graph for each segment over a four-year period, with
+toggles daily / weekly / monthly / yearly.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Explained that only ~3 weeks of segmentation history exists (snapshots since
+2026-11-23), so it is labelled "tracking since" and grows over time.
+Server: server/metrics/edm-report.js HISTORY_SQL now selects segmentation; each
+history row carries engaged/quiet/dormant/notTagged (same math as
+renderSegmentation; null when a snapshot has no segmentation). Frontend:
+public/edm.html new "Contact segmentation trend" card below Contact segmentation:
+Chart.js line chart (4 lines, theme-aware), #segTrendSeg Daily/Weekly/Monthly/
+Yearly toggle (latest snapshot per period), caption, per-chart AI insight, wired in
+renderContactSide, wireSeg and onThemeChange. Segments verified to sum to total.
+Caveat: early snapshots (before ~Dec 10) have quiet/dormant = 0 (tags weren't read
+then). Needs manual Cloud Run redeploy (server + frontend); no app.js bump.
+Work committed by the user as a802b68.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat, updated as_built.txt and context files. Did not run git.
+
+================================================================================
+END OF EXPORT
+================================================================================

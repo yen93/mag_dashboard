@@ -2,10 +2,10 @@
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
   **2026-12-14 — NEW "Overview v2" page `marketing_overview.html` is now THE Marketing Overview
-  (sub-tab key `overview`); the old `marketing.html` moved UNDER "More" as "Overview (classic)"
+  (sub-tab key `overview`); the old `marketing.html` moved UNDER "More" as "Overview (old)"
   (new key `overview-classic`).** Nav wiring: `renderMarketingSidebar` in `app.js` — the `main[]`
   Overview entry now points to `marketing_overview.html`; a new `more[]` row
-  `['overview-classic','Overview (classic)','marketing.html']` was added. `marketing.html`'s own
+  `['overview-classic','Overview (old)','marketing.html']` was added. `marketing.html`'s own
   init call changed to `renderMarketingSidebar('overview-classic')`. The TOP tab-bar "Marketing"
   link was repointed `marketing.html` → `marketing_overview.html` in EVERY page (so Marketing lands
   on v2). **`app.js?v=40` → `?v=41` across all pages** (the sidebar helper changed). Frontend + nav
@@ -236,3 +236,10 @@
   (`cfg.plugins:[...]` in `renderMonthChart`) draws the rotated title into a reserved left strip
   (`options.layout.padding.left:22`), centred on `scales.ySpend` top/bottom. No app.js bump. Needs a
   Cloud Run redeploy to go live.
+
+  **2026-12-14/15 — nav + click-through.** Main Marketing tabs now: Overview, ROI, ROAS, EDM, Website,
+  Executive X (`nurture_events.html`, moved out of More), Partners, Socials (= g1->g7 order). The g1-g7
+  cards on `marketing_overview.html` are `.nav-card[data-nav]` and click through to roi/roas/edm/
+  website_search/nurture_events/email_partners/social_platforms; the delegated handler ignores clicks on
+  buttons, links, inputs, `.segmented`, `.head-info`, `.src-info`. The page HTML has no cache-bust, so
+  after a redeploy a hard refresh may be needed. `app.js?v=44` on all 47 pages. Frontend only.
