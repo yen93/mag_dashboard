@@ -33,6 +33,14 @@
 //    from public.ga4_click_to_call_monthly (weekly GA4 Data API snapshot via the
 //    ga4-click-to-call-sync edge function). Powers the "Phone enquiries" KPI card +
 //    the "Phone enquiries · Click-to-call" trend chart and by-channel table.
+//
+// 6. Time spent on the website (page engagement):
+//    Per-(month, page) GA4 `userEngagementDuration` (seconds) + `screenPageViews`
+//    from public.ga4_page_engagement_monthly (weekly GA4 Data API snapshot via the
+//    ga4-page-engagement-sync edge function; top 40 pages/month). Returned as
+//    `pageEngagement` = { byMonth (monthly time-on-site totals), pages (top 20/month
+//    for the drill table) }. Powers the "Time spent on the website" graph + its
+//    click-a-month top-pages table on website_search.html.
 
 import { q, supabaseConfigured } from '../providers/supabase.js';
 
@@ -46,7 +54,8 @@ const SRC =
   'organic incl. unmatched = ' +
   'all organic-medium website form conversions from ga4_ac_event_matches; Google reviews from ' +
   'public.google_reviews (review_create_time, star_rating); phone enquiries = GA4 click_to_call ' +
-  'events by channel from public.ga4_click_to_call_monthly.';
+  'events by channel from public.ga4_click_to_call_monthly; time spent on the website = GA4 ' +
+  'userEngagementDuration by page/month from public.ga4_page_engagement_monthly.';
 
 // ---- Shared "enquiry" definition (one source of truth for every enquiry query) ----
 // An enquiry on this page = a GA4/Ads contact-source row attributable to Google/Bing
@@ -167,6 +176,46 @@ const TRAFFIC_MONTHLY_SQL = `
     ai_sources_breakdown                         AS "aiSources"
   FROM public.ga4_website_traffic_monthly
   ORDER BY year_month`;
+
+// "Time spent on the website" per month = SUM of per-page user-engagement seconds
+// (GA4 attributes engagement to the page it happened on, so the stored top-40 pages
+// sum back to the month's site total at this site's low page cardinality).
+const PAGE_ENGAGEMENT_MONTH_SQL = `
+  SELECT
+    year_month                       AS "yearMonth",
+    to_char(month_start, 'YYYY-MM')  AS "month",
+    fy_label                         AS fy,
+    fy_end                           AS "fyEnd",
+    sum(engagement_seconds)::bigint  AS seconds,
+    sum(page_views)::bigint          AS views
+  FROM public.ga4_page_engagement_monthly
+  GROUP BY year_month, month_start, fy_label, fy_end
+  ORDER BY year_month`;
+
+// Top pages (by engagement time) per month for the click-to-drill table — top 20/month.
+const PAGE_ENGAGEMENT_PAGES_SQL = `
+  WITH ranked AS (
+    SELECT
+      year_month, month_start, fy_label, fy_end, page_path, page_title,
+      engagement_seconds, page_views,
+      row_number() OVER (
+        PARTITION BY year_month
+        ORDER BY engagement_seconds DESC, page_views DESC
+      ) AS rn
+    FROM public.ga4_page_engagement_monthly
+  )
+  SELECT
+    year_month                       AS "yearMonth",
+    to_char(month_start, 'YYYY-MM')  AS "month",
+    fy_label                         AS fy,
+    fy_end                           AS "fyEnd",
+    page_path                        AS "pagePath",
+    page_title                       AS "pageTitle",
+    engagement_seconds               AS seconds,
+    page_views                       AS views
+  FROM ranked
+  WHERE rn <= 20
+  ORDER BY year_month, seconds DESC`;
 
 // Google reviews count + average star rating per AU FY.
 const REVIEWS_SQL = `
@@ -347,11 +396,12 @@ export async function getWebsiteSearch(opts = {}) {
       enquiries: [],
       reviewsByMonth: [],
       trafficByMonth: [],
+      pageEngagement: { byMonth: [], pages: [] },
       meta: { status: 'pending', source: SRC, note: 'Supabase not configured.' },
     };
   }
   const n = (v) => Number(v) || 0;
-  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows] = await Promise.all([
+  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows, pageEngMonthRows, pageEngPageRows] = await Promise.all([
     q(MATCHED_SQL),
     q(ORGANIC_ALL_SQL),
     q(TRAFFIC_SNAPSHOT_SQL).catch(() => []), // graceful fallback if migration not yet applied
@@ -361,7 +411,19 @@ export async function getWebsiteSearch(opts = {}) {
     q(REVIEWS_MONTH_SQL).catch(() => []),    // monthly reviews for the Compare-toggle windowing
     q(TRAFFIC_MONTHLY_SQL).catch(() => []),  // monthly website sessions + AI visits (traffic chart "Monthly" view)
     q(ENQUIRY_LIST_SQL).catch(() => []),     // per-enquiry detail list (the "All enquiries" table)
+    q(PAGE_ENGAGEMENT_MONTH_SQL).catch(() => []), // monthly time-on-site totals (engagement graph)
+    q(PAGE_ENGAGEMENT_PAGES_SQL).catch(() => []), // top pages per month (engagement drill table)
   ]);
+  // Time spent on the website: monthly totals + per-month top pages (the drill table).
+  const pageEngByMonth = (pageEngMonthRows || []).map((r) => ({
+    yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
+    seconds: n(r.seconds), views: n(r.views),
+  }));
+  const pageEngPages = (pageEngPageRows || []).map((r) => ({
+    yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
+    pagePath: r.pagePath || '', pageTitle: r.pageTitle || '',
+    seconds: n(r.seconds), views: n(r.views),
+  }));
   const clickToCall = buildClickToCall(clickRows);
   const trafficByMonth = trafficMonthRows.map((r) => ({
     yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
@@ -454,5 +516,9 @@ export async function getWebsiteSearch(opts = {}) {
 
   const range = (from || to) ? await rangeRollup(from, to) : null;
 
-  return { byFy, total, clickToCall, enqByMonth, enquiries, reviewsByMonth, trafficByMonth, range, meta: { status: 'live', source: SRC, note: null } };
+  return {
+    byFy, total, clickToCall, enqByMonth, enquiries, reviewsByMonth, trafficByMonth,
+    pageEngagement: { byMonth: pageEngByMonth, pages: pageEngPages },
+    range, meta: { status: 'live', source: SRC, note: null },
+  };
 }

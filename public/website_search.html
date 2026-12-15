@@ -416,6 +416,47 @@
       transition: width .25s ease;
     }
 
+    /* Time-spent-on-the-website: top-pages drill list (right panel) */
+    .ws-eng-pages {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 300px;
+    }
+    .ws-eng-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    }
+    .ws-eng-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .ws-eng-path {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .ws-eng-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--mkt-accent);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ws-eng-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .ws-eng-empty {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 8px 2px;
+    }
+
     /* Responsive accessible table (following modern-web-guidance responsive-table) */
     .ws-table-wrap {
       overflow-x: auto;
@@ -855,6 +896,37 @@
         </section>
       </div>
 
+      <!-- Row 2b: Time spent on the website (monthly engagement time) + click-a-month
+           top-pages drill table on the right. -->
+      <div class="ws-snapshots-grid">
+        <section class="card ws-section-card" id="wsEngGraphCard">
+          <div class="ws-card-head">
+            <h3 id="wsEngGraphHeading">Time spent on the website</h3>
+            <span class="head-info" id="wsEngGraphInfo"></span>
+            <div class="spacer" style="flex:1"></div>
+            <span class="ws-card-sub" id="wsEngTotal"></span>
+          </div>
+
+          <!-- Shown only while a custom date range has no monthly engagement data in it. -->
+          <div class="range-na" id="wsEngNA" style="display:none"></div>
+
+          <div class="ws-graph-split" id="wsEngSplit">
+            <div class="ws-chart-box">
+              <canvas id="wsEngCanvas"></canvas>
+            </div>
+            <!-- Top pages for the clicked month (time spent on each page). -->
+            <div class="ws-ai-panel" id="wsEngPanel">
+              <div class="ws-ai-panel-head">
+                <span class="ws-ai-panel-title" id="wsEngPanelTitle">Top pages</span>
+                <span class="ws-ai-panel-sub" id="wsEngPanelSub"></span>
+              </div>
+              <div class="ws-eng-pages" id="wsEngPages"></div>
+            </div>
+          </div>
+          <div class="ai-insight" id="wsEngIns"></div>
+        </section>
+      </div>
+
       <!-- Row 3: Phone enquiries · Click-to-call -->
       <div class="ws-snapshots-grid">
         <section class="card ws-section-card" id="wsC2cGraphCard">
@@ -1032,6 +1104,8 @@
     var CMP = 'yoy';        // Compare basis: 'yoy' (vs last year) | 'prev' (vs previous period)
     var _trafficChart = null;
     var _c2cChart = null;  // Chart.js instance for the click-to-call graph
+    var _engChart = null;  // Chart.js instance for the "Time spent on the website" graph
+    var _engSelMonth = null;  // the yearMonth ('YYYYMM') whose top pages are shown in the drill panel
     var ENQ_TABLE_STATE = {};  // persists the enquiries table's sort/search/column filters across re-renders
 
     // Fixed channel order + colors for the click-to-call (phone enquiries) section.
@@ -2377,6 +2451,187 @@
       });
     }
 
+    /* ============================================================
+       "Time spent on the website" — monthly user-engagement time (hours) with a
+       click-a-month top-pages drill table on the right. Data: WS.pageEngagement
+       ({ byMonth, pages }) from GA4 userEngagementDuration per page/month.
+       ============================================================ */
+    // Seconds → "Xh Ym" / "Xm Ys" / "Xs".
+    function fmtDuration(sec) {
+      sec = Math.round(Number(sec) || 0);
+      if (sec <= 0) return '0s';
+      var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      if (h > 0) return h + 'h ' + m + 'm';
+      if (m > 0) return m + 'm ' + s + 's';
+      return s + 's';
+    }
+    function engByMonthAll() {
+      return (WS && WS !== true && WS.pageEngagement && Array.isArray(WS.pageEngagement.byMonth))
+        ? WS.pageEngagement.byMonth : [];
+    }
+    // Months in the current view (selected FY, or the months inside a custom range).
+    function engMonths() {
+      var list = engByMonthAll().slice();
+      if (CUSTOM) {
+        var r = getDateRange();
+        var fromM = r.from ? r.from.slice(0, 7) : null, toM = r.to ? r.to.slice(0, 7) : null;
+        list = list.filter(function (m) { return (!fromM || m.month >= fromM) && (!toM || m.month <= toM); });
+      } else {
+        var k = selFyKey();
+        if (k !== 'all') list = list.filter(function (m) { return String(m.fy || '').toLowerCase() === k; });
+      }
+      return list.sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); });
+    }
+    // Top pages (desc by time) for a given 'YYYYMM'.
+    function engPagesForMonth(ym) {
+      var pages = (WS && WS !== true && WS.pageEngagement && Array.isArray(WS.pageEngagement.pages))
+        ? WS.pageEngagement.pages : [];
+      return pages.filter(function (p) { return p.yearMonth === ym; })
+        .sort(function (a, b) { return (b.seconds || 0) - (a.seconds || 0); });
+    }
+
+    // Fill the right-hand drill panel with the selected month's top pages.
+    function renderEngPanel(months) {
+      var subEl = document.getElementById('wsEngPanelSub');
+      var host = document.getElementById('wsEngPages');
+      if (!host) return;
+      var row = months.filter(function (m) { return m.yearMonth === _engSelMonth; })[0] || null;
+      if (subEl) subEl.textContent = row ? (fmtMonthLabel(row.month) + ' · ' + fmtDuration(row.seconds)) : '';
+      if (!row) {
+        host.innerHTML = '<div class="ws-eng-empty">Click a month to see the pages visitors spent the most time on.</div>';
+        return;
+      }
+      var pages = engPagesForMonth(_engSelMonth);
+      if (!pages.length) {
+        host.innerHTML = '<div class="ws-eng-empty">No page-level engagement recorded for ' + esc(fmtMonthLabel(row.month)) + '.</div>';
+        return;
+      }
+      var denom = row.seconds || pages.reduce(function (a, p) { return a + (p.seconds || 0); }, 0);
+      host.innerHTML = pages.map(function (p) {
+        return '<div class="ws-eng-row">' +
+          '<div class="ws-eng-path" title="' + esc(p.pageTitle || p.pagePath) + '">' + esc(p.pagePath) + '</div>' +
+          '<div class="ws-eng-time">' + esc(fmtDuration(p.seconds)) + '</div>' +
+          '<div class="ws-eng-meta">' + esc(fmtPct(p.seconds, denom, 0)) + ' of month</div>' +
+          '<div class="ws-eng-meta" style="text-align:right">' + esc(fmtNum(p.views)) + ' views</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderEngGraph() {
+      var infoEl = document.getElementById('wsEngGraphInfo');
+      if (infoEl && !infoEl.querySelector('.src-info')) {
+        infoEl.innerHTML = infoTip(
+          'Total time visitors spent engaged on the website each month (GA4 user-engagement time). Click a month to see which pages held attention longest.',
+          'GA4 website analytics (userEngagementDuration by page)'
+        );
+      }
+      var split = document.getElementById('wsEngSplit');
+      var naEl = document.getElementById('wsEngNA');
+      var totalEl = document.getElementById('wsEngTotal');
+      var canvas = document.getElementById('wsEngCanvas');
+
+      var months = engMonths();
+      // No data in view → show a note, hide the split.
+      if (!months.length) {
+        if (_engChart) { _engChart.destroy(); _engChart = null; }
+        if (split) split.style.display = 'none';
+        if (totalEl) totalEl.textContent = '';
+        if (naEl) {
+          naEl.style.display = '';
+          naEl.textContent = (engByMonthAll().length)
+            ? (CUSTOM ? 'No engagement-time data in the selected date range.'
+                      : 'No engagement-time data for this period.')
+            : 'Time-on-site appears here after the next page-engagement sync.';
+        }
+        return;
+      }
+      if (naEl) naEl.style.display = 'none';
+      if (split) split.style.display = '';
+
+      var totalSec = months.reduce(function (a, m) { return a + (m.seconds || 0); }, 0);
+      if (totalEl) {
+        totalEl.textContent = fmtDuration(totalSec) + ' total · ' + months.length +
+          (months.length === 1 ? ' month' : ' months');
+      }
+
+      // Default the drill to the latest month in view if nothing (valid) is selected.
+      var inView = months.some(function (m) { return m.yearMonth === _engSelMonth; });
+      if (!inView) _engSelMonth = months[months.length - 1].yearMonth;
+
+      if (!canvas || typeof Chart === 'undefined') { renderEngPanel(months); return; }
+      if (_engChart) { _engChart.destroy(); _engChart = null; }
+      var tc = themeColors();
+      var isDark = currentTheme() === 'dark';
+      var activeBg = isDark ? '#5b85ff' : '#3b6ef0';
+      var dimBg = isDark ? 'rgba(91, 133, 255, 0.30)' : 'rgba(59, 110, 240, 0.26)';
+      var barColors = function () {
+        return months.map(function (m) { return m.yearMonth === _engSelMonth ? activeBg : dimBg; });
+      };
+
+      _engChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months.map(function (m) { return fmtMonthLabel(m.month); }),
+          datasets: [{
+            label: 'Engagement time (hours)',
+            data: months.map(function (m) { return Math.round((m.seconds || 0) / 360) / 10; }),
+            backgroundColor: barColors(),
+            borderRadius: 4,
+            maxBarThickness: 26
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function (_e, els) {
+            if (els && els.length) {
+              var mm = months[els[0].index];
+              if (mm) {
+                _engSelMonth = mm.yearMonth;
+                _engChart.data.datasets[0].backgroundColor = barColors();
+                _engChart.update('none');
+                renderEngPanel(months);
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 10 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 } },
+            y: {
+              beginAtZero: true, grid: { color: tc.grid },
+              ticks: { color: tc.muted, font: { size: 11 }, callback: function (v) { return v + 'h'; } },
+              title: { display: true, text: 'Engagement time (hours)', color: tc.muted, font: { size: 11, weight: '600' } }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  var m = months[items[0].dataIndex];
+                  return m ? (fmtMonthLabel(m.month) + ' · ' + m.fy) : items[0].label;
+                },
+                label: function (ctx) {
+                  var m = months[ctx.dataIndex];
+                  return m ? ('Time spent: ' + fmtDuration(m.seconds)) : '';
+                },
+                afterLabel: function (ctx) {
+                  var m = months[ctx.dataIndex];
+                  return m ? (fmtNum(m.views) + ' page views') : '';
+                },
+                footer: function () { return 'Click for this month’s top pages'; }
+              }
+            }
+          }
+        }
+      });
+      renderEngPanel(months);
+      aiInsightForChart('wsEngIns', _engChart, {
+        key: 'ws-page-engagement',
+        title: 'Time spent on the website (monthly engagement)',
+        context: 'Bars: total GA4 user-engagement time (hours) visitors spent on the website each month, for the selected financial year.'
+      });
+    }
+
     function renderC2cTable() {
       var infoEl = document.getElementById('wsC2cTableInfo');
       if (infoEl && !infoEl.querySelector('.src-info')) {
@@ -2535,6 +2790,7 @@
       renderCmpRange();   // keep the Compare date label in step with the cards
       document.getElementById('wsTopKpis').innerHTML = TOP_CARDS.map(cardHtml).join('');
       renderTrafficGraph();
+      renderEngGraph();
       renderC2cGraph();
       renderC2cTable();
       renderEnqTable();
@@ -2576,6 +2832,7 @@
     wireDateRange({ onChange: applyRange });
     window.onThemeChange = function () {
       renderTrafficGraph();
+      renderEngGraph();
       renderC2cGraph();
     };
 

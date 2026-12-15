@@ -9,6 +9,33 @@
   to All years on load. Frontend-only (`selFyKey()` reads the active button; no JS init override),
   no `app.js` bump. Needs a Cloud Run redeploy.
 
+  **"Time spent on the website" graph + top-pages drill (2026-12-15):** NEW section card
+  (`#wsEngGraphCard`, placed right after the GA4 Traffic graph, before Phone enquiries). LEFT =
+  a monthly bar chart of total GA4 **user-engagement time (hours)** per month, honouring `#fySeg`
+  (and custom range); RIGHT (`.ws-graph-split` reusing `.ws-ai-panel`) = a click-a-month **top-pages
+  table** (`#wsEngPages`) showing each page's time spent + % of month + views. Clicking a bar sets
+  `_engSelMonth` and repaints only the panel (chart stays); the latest month in view is auto-selected.
+  DATA PIPELINE (all LIVE, no dashboard redeploy needed for these):
+   • new table `public.ga4_page_engagement_monthly` (PK (year_month, page_path); cols month_start/
+     fy_end/fy_label/page_title/engagement_seconds/page_views) — migration
+     `20261215120000_create_ga4_page_engagement_monthly.sql`, UPSERT-only RPC
+     `reload_ga4_page_engagement_monthly`.
+   • new edge fn **`ga4-page-engagement-sync`** (verify_jwt=false) — GA4 Data API runReport on
+     property 363754280, dims yearMonth+pagePath+pageTitle, metrics userEngagementDuration (seconds)
+     + screenPageViews; aggregates dupes by (month,path) [GA4 returns same path under >1 title], keeps
+     **top 40 pages/month**, refuses to write an empty snapshot. Mirrors ga4-website-traffic-sync
+     (shares GA4_PROPERTY_ID + GA4_SA_JSON_B64 secrets; NO new secrets). First backfill DONE: 45
+     months, 1800 rows, ~1106 engagement-hours. GOTCHA: like the other GA4 feeds, data effectively
+     starts **Apr 2023** (GA4 go-live) — FY22 is empty.
+   • weekly cron `ga4-page-engagement-sync-weekly` (pg_cron jobid 60, `25 20 * * 0` Sun 20:25 UTC,
+     after the traffic + c2c syncs).
+  SERVER: `marketing-website-search.js` adds `PAGE_ENGAGEMENT_MONTH_SQL` (monthly SUM) +
+  `PAGE_ENGAGEMENT_PAGES_SQL` (top-20/month window), returned as **`pageEngagement`** =
+  `{ byMonth, pages }` on `/api/marketing/website-search`. Monthly "site total" = SUM of the stored
+  top-40 pages' seconds (accurate at this site's low page cardinality). FRONTEND: `renderEngGraph`/
+  `renderEngPanel` + `fmtDuration`/`engMonths`/`engPagesForMonth`, state `_engChart`/`_engSelMonth`,
+  new `.ws-eng-*` CSS. Server + frontend → needs a **Cloud Run redeploy**. No `app.js` bump (self-rendering page).
+
   **"Enquiries" card renamed → "Website enquiries" (2026-12-15):** the existing search-sourced
   enquiries KPI card (`key:'total'`, from `ga4_ac_contact_source` + `ENQ_WHERE`, Google/Bing organic
   + paid) is now LABELLED **"Website enquiries"** — its metric/source/drill-table are UNCHANGED (still
