@@ -34,10 +34,10 @@
 
   **Executive X attendee-sourcing graph (added 2026-12-15, below the ROI table):** a two-column `.exx-row` —
   LEFT a bar chart "Attendees vs benchmark" (Chart.js, shared `_make`/`themeColors`), RIGHT a "Where attendees
-  come from" bucket table. The chart plots Executive X attendees with a **Monthly / By FY** segmented toggle
-  (`#exxViewSeg`, default Monthly): Monthly = one bar per session (`EXEC_X`); By FY = summed per FY (`seasons` =
-  sessions in that FY). A dashed red **target line** sits at the benchmark = **20 × seasons** (so flat 20 in
-  Monthly, scales in FY). **Independent of the top `#fySeg` filter** — always full history. **Click a bar** →
+  come from" bucket table. The chart plots Executive X attendees with a **By season / By FY** segmented toggle
+  (`#exxViewSeg`, default By season; internal `EXX_VIEW` value is still `'month'`/`data-view="month"`): By season =
+  one bar per session (`EXEC_X`); By FY = summed per FY (`seasons` = sessions in that FY). A dashed red **target
+  line** sits at the benchmark = **20 × seasons** (so flat 20 By season, scales in FY). **Independent of the top `#fySeg` filter** — always full history. **Click a bar** →
   `EXX_SEL` selects it (bar highlights via `exxRgba(accent,.35)` for the rest) and the right table fills for that
   period. **Benchmark mix** `BENCH` = 12 post-keynote / 1 influencer / 1 bureau / 1 media / 1 event organiser /
   1 partnership / 3 prior relationship = **20 (`BENCH_TOTAL`)**; the table's Benchmark col = `target × seasons`.
