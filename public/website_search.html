@@ -927,6 +927,36 @@
         </section>
       </div>
 
+      <!-- Website downloads: monthly download totals (clickable) + top-files table on the right. -->
+      <div class="ws-snapshots-grid">
+        <section class="card ws-section-card" id="wsDlGraphCard">
+          <div class="ws-card-head">
+            <h3 id="wsDlGraphHeading">Website downloads</h3>
+            <span class="head-info" id="wsDlGraphInfo"></span>
+            <div class="spacer" style="flex:1"></div>
+            <span class="ws-card-sub" id="wsDlTotal"></span>
+          </div>
+
+          <!-- Shown only while a custom date range has no monthly download data in it. -->
+          <div class="range-na" id="wsDlNA" style="display:none"></div>
+
+          <div class="ws-graph-split" id="wsDlSplit">
+            <div class="ws-chart-box">
+              <canvas id="wsDlCanvas"></canvas>
+            </div>
+            <!-- Top downloaded files (for the period, or the clicked month). -->
+            <div class="ws-ai-panel" id="wsDlPanel">
+              <div class="ws-ai-panel-head">
+                <span class="ws-ai-panel-title" id="wsDlPanelTitle">Top downloaded files</span>
+                <span class="ws-ai-panel-sub" id="wsDlPanelSub"></span>
+              </div>
+              <div class="ws-eng-pages" id="wsDlFiles"></div>
+            </div>
+          </div>
+          <div class="ai-insight" id="wsDlIns"></div>
+        </section>
+      </div>
+
       <!-- Row 3: Phone enquiries · Click-to-call -->
       <div class="ws-snapshots-grid">
         <section class="card ws-section-card" id="wsC2cGraphCard">
@@ -1106,6 +1136,8 @@
     var _c2cChart = null;  // Chart.js instance for the click-to-call graph
     var _engChart = null;  // Chart.js instance for the "Time spent on the website" graph
     var _engSelMonth = null;  // the yearMonth ('YYYYMM') whose top pages are shown in the drill panel
+    var _dlChart = null;   // Chart.js instance for the "Website downloads" graph
+    var _dlSelMonth = null;  // selected yearMonth for the top-files table (null = whole period)
     var ENQ_TABLE_STATE = {};  // persists the enquiries table's sort/search/column filters across re-renders
 
     // Fixed channel order + colors for the click-to-call (phone enquiries) section.
@@ -2632,6 +2664,199 @@
       });
     }
 
+    // ---- Website downloads: monthly totals + top-files table ----------------
+    function dlByMonthAll() {
+      return (WS && WS !== true && WS.downloads && Array.isArray(WS.downloads.byMonth))
+        ? WS.downloads.byMonth : [];
+    }
+    function dlMonths() {
+      var list = dlByMonthAll().slice();
+      if (CUSTOM) {
+        var r = getDateRange();
+        var fromM = r.from ? r.from.slice(0, 7) : null, toM = r.to ? r.to.slice(0, 7) : null;
+        list = list.filter(function (m) { return (!fromM || m.month >= fromM) && (!toM || m.month <= toM); });
+      } else {
+        var k = selFyKey();
+        if (k !== 'all') list = list.filter(function (m) { return String(m.fy || '').toLowerCase() === k; });
+      }
+      return list.sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); });
+    }
+    function dlFilesAll() {
+      return (WS && WS !== true && WS.downloads && Array.isArray(WS.downloads.files))
+        ? WS.downloads.files : [];
+    }
+    // Last path segment, for a compact file label (full path goes in the title attr).
+    function dlFileName(p) {
+      var s = String(p || '');
+      var i = s.lastIndexOf('/');
+      return (i >= 0 ? s.slice(i + 1) : s) || s;
+    }
+    // Top files for the months in view (aggregated across them), or for one selected month.
+    function dlTopFiles(months, selMonth) {
+      var files = dlFilesAll(), inView;
+      if (selMonth) {
+        inView = files.filter(function (f) { return f.yearMonth === selMonth; });
+      } else {
+        var ymSet = {};
+        months.forEach(function (m) { ymSet[m.yearMonth] = 1; });
+        inView = files.filter(function (f) { return ymSet[f.yearMonth]; });
+      }
+      var agg = {};
+      inView.forEach(function (f) {
+        var key = f.filePath || '';
+        var e = agg[key] || (agg[key] = { filePath: key, ext: f.ext || '', pagePath: f.pagePath || '', downloads: 0, _top: 0 });
+        e.downloads += (f.downloads || 0);
+        // Keep the source page (and extension) from the file's biggest single month.
+        if ((f.downloads || 0) > e._top) { e._top = f.downloads || 0; if (f.pagePath) e.pagePath = f.pagePath; if (f.ext) e.ext = f.ext; }
+      });
+      return Object.keys(agg).map(function (k) { return agg[k]; })
+        .sort(function (a, b) { return b.downloads - a.downloads; });
+    }
+    function renderDlPanel(months) {
+      var subEl = document.getElementById('wsDlPanelSub');
+      var host = document.getElementById('wsDlFiles');
+      if (!host) return;
+      var selRow = _dlSelMonth ? months.filter(function (m) { return m.yearMonth === _dlSelMonth; })[0] : null;
+      var scope = selRow ? fmtMonthLabel(selRow.month)
+        : (CUSTOM ? 'selected range'
+           : (months.length ? (months[0].fy === months[months.length - 1].fy ? months[0].fy : 'selected period') : ''));
+      var files = dlTopFiles(months, _dlSelMonth);
+      var total = files.reduce(function (a, f) { return a + (f.downloads || 0); }, 0);
+      if (subEl) {
+        subEl.textContent = (scope ? scope + ' · ' : '') + fmtNum(total) + ' downloads' +
+          (_dlSelMonth ? ' · click bar to reset' : '');
+      }
+      if (!files.length) {
+        host.innerHTML = '<div class="ws-eng-empty">No downloads recorded for this ' + (selRow ? 'month' : 'period') + '.</div>';
+        return;
+      }
+      host.innerHTML = files.slice(0, 15).map(function (f) {
+        return '<div class="ws-eng-row">' +
+          '<div class="ws-eng-path" title="' + esc(f.filePath) + '">' + esc(dlFileName(f.filePath)) +
+            (f.ext ? ' <span class="ws-eng-meta">.' + esc(f.ext) + '</span>' : '') + '</div>' +
+          '<div class="ws-eng-time">' + esc(fmtNum(f.downloads)) + '</div>' +
+          '<div class="ws-eng-meta" title="' + esc(f.pagePath) + '">from ' + esc(f.pagePath || '—') + '</div>' +
+          '<div class="ws-eng-meta" style="text-align:right">' + esc(fmtPct(f.downloads, total, 0)) +
+            ' of ' + (selRow ? 'month' : 'total') + '</div>' +
+        '</div>';
+      }).join('');
+    }
+    function renderDlGraph() {
+      var infoEl = document.getElementById('wsDlGraphInfo');
+      if (infoEl && !infoEl.querySelector('.src-info')) {
+        infoEl.innerHTML = infoTip(
+          'Total file downloads from the website each month (GA4 file_download events). Click a month to see the files downloaded most that month; click it again to return to the whole period.',
+          'GA4 website analytics (file_download events by file)'
+        );
+      }
+      var split = document.getElementById('wsDlSplit');
+      var naEl = document.getElementById('wsDlNA');
+      var totalEl = document.getElementById('wsDlTotal');
+      var canvas = document.getElementById('wsDlCanvas');
+
+      var months = dlMonths();
+      if (!months.length) {
+        if (_dlChart) { _dlChart.destroy(); _dlChart = null; }
+        if (split) split.style.display = 'none';
+        if (totalEl) totalEl.textContent = '';
+        if (naEl) {
+          naEl.style.display = '';
+          naEl.textContent = (dlByMonthAll().length)
+            ? (CUSTOM ? 'No downloads in the selected date range.' : 'No downloads for this period.')
+            : 'Website downloads appear here after the next file-downloads sync.';
+        }
+        return;
+      }
+      if (naEl) naEl.style.display = 'none';
+      if (split) split.style.display = '';
+
+      var totalDl = months.reduce(function (a, m) { return a + (m.downloads || 0); }, 0);
+      if (totalEl) {
+        totalEl.textContent = fmtNum(totalDl) + ' downloads · ' + months.length +
+          (months.length === 1 ? ' month' : ' months');
+      }
+
+      // Keep the month selection only while it is still in view.
+      if (_dlSelMonth && !months.some(function (m) { return m.yearMonth === _dlSelMonth; })) _dlSelMonth = null;
+
+      if (!canvas || typeof Chart === 'undefined') { renderDlPanel(months); return; }
+      if (_dlChart) { _dlChart.destroy(); _dlChart = null; }
+      var tc = themeColors();
+      var isDark = currentTheme() === 'dark';
+      var activeBg = isDark ? '#5b85ff' : '#3b6ef0';
+      var baseBg = isDark ? 'rgba(91, 133, 255, 0.55)' : 'rgba(59, 110, 240, 0.55)';
+      var dimBg = isDark ? 'rgba(91, 133, 255, 0.22)' : 'rgba(59, 110, 240, 0.20)';
+      var barColors = function () {
+        return months.map(function (m) {
+          if (!_dlSelMonth) return baseBg;
+          return m.yearMonth === _dlSelMonth ? activeBg : dimBg;
+        });
+      };
+
+      _dlChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months.map(function (m) { return fmtMonthLabel(m.month); }),
+          datasets: [{
+            label: 'Downloads',
+            data: months.map(function (m) { return m.downloads || 0; }),
+            backgroundColor: barColors(),
+            borderRadius: 4,
+            maxBarThickness: 26
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function (_e, els) {
+            if (els && els.length) {
+              var mm = months[els[0].index];
+              if (mm) {
+                _dlSelMonth = (_dlSelMonth === mm.yearMonth) ? null : mm.yearMonth;
+                _dlChart.data.datasets[0].backgroundColor = barColors();
+                _dlChart.update('none');
+                renderDlPanel(months);
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 10 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 } },
+            y: {
+              beginAtZero: true, grid: { color: tc.grid },
+              ticks: { color: tc.muted, font: { size: 11 }, precision: 0 },
+              title: { display: true, text: 'Downloads', color: tc.muted, font: { size: 11, weight: '600' } }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  var m = months[items[0].dataIndex];
+                  return m ? (fmtMonthLabel(m.month) + ' · ' + m.fy) : items[0].label;
+                },
+                label: function (ctx) {
+                  var m = months[ctx.dataIndex];
+                  return m ? (fmtNum(m.downloads) + ' downloads') : '';
+                },
+                afterLabel: function (ctx) {
+                  var m = months[ctx.dataIndex];
+                  return m ? (fmtNum(m.files) + (m.files === 1 ? ' file' : ' files')) : '';
+                },
+                footer: function () { return 'Click for this month’s top files'; }
+              }
+            }
+          }
+        }
+      });
+      renderDlPanel(months);
+      aiInsightForChart('wsDlIns', _dlChart, {
+        key: 'ws-downloads',
+        title: 'Website downloads (monthly)',
+        context: 'Bars: total GA4 file_download events from the website each month, for the selected financial year.'
+      });
+    }
+
     function renderC2cTable() {
       var infoEl = document.getElementById('wsC2cTableInfo');
       if (infoEl && !infoEl.querySelector('.src-info')) {
@@ -2791,6 +3016,7 @@
       document.getElementById('wsTopKpis').innerHTML = TOP_CARDS.map(cardHtml).join('');
       renderTrafficGraph();
       renderEngGraph();
+      renderDlGraph();
       renderC2cGraph();
       renderC2cTable();
       renderEnqTable();
@@ -2833,6 +3059,7 @@
     window.onThemeChange = function () {
       renderTrafficGraph();
       renderEngGraph();
+      renderDlGraph();
       renderC2cGraph();
     };
 

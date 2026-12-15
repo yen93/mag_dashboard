@@ -36,6 +36,33 @@
   `renderEngPanel` + `fmtDuration`/`engMonths`/`engPagesForMonth`, state `_engChart`/`_engSelMonth`,
   new `.ws-eng-*` CSS. Server + frontend → needs a **Cloud Run redeploy**. No `app.js` bump (self-rendering page).
 
+  **"Website downloads" graph + top-files table (2026-12-15):** NEW section card (`#wsDlGraphCard`,
+  placed right after the "Time spent on the website" card, before Phone enquiries). LEFT = a monthly
+  bar chart of total GA4 **file_download** events per month, honouring `#fySeg` (+ custom range);
+  RIGHT (`.ws-graph-split` reusing `.ws-ai-panel` + `.ws-eng-*` styles) = a **top-files table**
+  (`#wsDlFiles`) of the top 15 files for the selected period — filename (full path in title) + ext +
+  source page + downloads + % of total. The table defaults to the WHOLE selected period (aggregated
+  across its months); clicking a bar sets `_dlSelMonth` and filters the table to that one month
+  (clicking the same bar again resets to the whole period). DATA PIPELINE (all LIVE, no dashboard
+  redeploy for these):
+   • new table `public.ga4_file_downloads_monthly` (PK (year_month, file_path); cols month_start/
+     fy_end/fy_label/file_extension/page_path/downloads) — migration
+     `20261215140000_create_ga4_file_downloads_monthly.sql`, UPSERT-only RPC
+     `reload_ga4_file_downloads_monthly`.
+   • new edge fn **`ga4-file-downloads-sync`** (verify_jwt=false) — GA4 runReport on property
+     363754280, dims yearMonth+fileName+fileExtension+pagePath, metric eventCount, FILTERED to
+     eventName=`file_download`; aggregates per (month,file) summing across pages and keeping the
+     biggest-driving page as the representative source page, keeps **top 50 files/month**, refuses an
+     empty snapshot. Shares GA4_PROPERTY_ID + GA4_SA_JSON_B64 (NO new secrets). First backfill DONE:
+     43 months, 247 rows, **803 total downloads** (pdf 772 / zip 29 / mp4 2; top files are
+     /event-resources/ speaker-logistics PDFs). Data effectively starts Apr 2023 (GA4 go-live).
+   • weekly cron `ga4-file-downloads-sync-weekly` (pg_cron jobid 61, `30 20 * * 0` Sun 20:30 UTC,
+     after the page-engagement sync).
+  SERVER: `marketing-website-search.js` adds `DOWNLOADS_MONTH_SQL` (monthly SUM) + `DOWNLOADS_FILES_SQL`
+  (all per-(month,file) rows; low cardinality), returned as **`downloads`** = `{ byMonth, files }`.
+  FRONTEND: `renderDlGraph`/`renderDlPanel` + `dlMonths`/`dlTopFiles`/`dlFileName`, state
+  `_dlChart`/`_dlSelMonth`. Server + frontend → needs a **Cloud Run redeploy**. No `app.js` bump.
+
   **"Enquiries" card renamed → "Website enquiries" (2026-12-15):** the existing search-sourced
   enquiries KPI card (`key:'total'`, from `ga4_ac_contact_source` + `ENQ_WHERE`, Google/Bing organic
   + paid) is now LABELLED **"Website enquiries"** — its metric/source/drill-table are UNCHANGED (still

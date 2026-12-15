@@ -217,6 +217,34 @@ const PAGE_ENGAGEMENT_PAGES_SQL = `
   WHERE rn <= 20
   ORDER BY year_month, seconds DESC`;
 
+// "Website downloads" per month = SUM of per-file GA4 file_download counts.
+const DOWNLOADS_MONTH_SQL = `
+  SELECT
+    year_month                       AS "yearMonth",
+    to_char(month_start, 'YYYY-MM')  AS "month",
+    fy_label                         AS fy,
+    fy_end                           AS "fyEnd",
+    sum(downloads)::bigint           AS downloads,
+    count(*)::int                    AS files
+  FROM public.ga4_file_downloads_monthly
+  GROUP BY year_month, month_start, fy_label, fy_end
+  ORDER BY year_month`;
+
+// Per-(month, file) download rows for the top-files table. Low cardinality (~250 rows
+// total), so all are returned; the client aggregates per file across the selected period.
+const DOWNLOADS_FILES_SQL = `
+  SELECT
+    year_month                       AS "yearMonth",
+    to_char(month_start, 'YYYY-MM')  AS "month",
+    fy_label                         AS fy,
+    fy_end                           AS "fyEnd",
+    file_path                        AS "filePath",
+    file_extension                   AS ext,
+    page_path                        AS "pagePath",
+    downloads
+  FROM public.ga4_file_downloads_monthly
+  ORDER BY year_month, downloads DESC`;
+
 // Google reviews count + average star rating per AU FY.
 const REVIEWS_SQL = `
   WITH r AS (
@@ -401,7 +429,7 @@ export async function getWebsiteSearch(opts = {}) {
     };
   }
   const n = (v) => Number(v) || 0;
-  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows, pageEngMonthRows, pageEngPageRows] = await Promise.all([
+  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows, pageEngMonthRows, pageEngPageRows, dlMonthRows, dlFileRows] = await Promise.all([
     q(MATCHED_SQL),
     q(ORGANIC_ALL_SQL),
     q(TRAFFIC_SNAPSHOT_SQL).catch(() => []), // graceful fallback if migration not yet applied
@@ -413,6 +441,8 @@ export async function getWebsiteSearch(opts = {}) {
     q(ENQUIRY_LIST_SQL).catch(() => []),     // per-enquiry detail list (the "All enquiries" table)
     q(PAGE_ENGAGEMENT_MONTH_SQL).catch(() => []), // monthly time-on-site totals (engagement graph)
     q(PAGE_ENGAGEMENT_PAGES_SQL).catch(() => []), // top pages per month (engagement drill table)
+    q(DOWNLOADS_MONTH_SQL).catch(() => []),       // monthly download totals (downloads graph)
+    q(DOWNLOADS_FILES_SQL).catch(() => []),       // per-month file downloads (top-files table)
   ]);
   // Time spent on the website: monthly totals + per-month top pages (the drill table).
   const pageEngByMonth = (pageEngMonthRows || []).map((r) => ({
@@ -423,6 +453,16 @@ export async function getWebsiteSearch(opts = {}) {
     yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
     pagePath: r.pagePath || '', pageTitle: r.pageTitle || '',
     seconds: n(r.seconds), views: n(r.views),
+  }));
+  // Website downloads: monthly totals + per-(month, file) rows (the top-files table).
+  const downloadsByMonth = (dlMonthRows || []).map((r) => ({
+    yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
+    downloads: n(r.downloads), files: n(r.files),
+  }));
+  const downloadFiles = (dlFileRows || []).map((r) => ({
+    yearMonth: r.yearMonth, month: r.month, fy: r.fy, fyEnd: n(r.fyEnd),
+    filePath: r.filePath || '', ext: r.ext || '', pagePath: r.pagePath || '',
+    downloads: n(r.downloads),
   }));
   const clickToCall = buildClickToCall(clickRows);
   const trafficByMonth = trafficMonthRows.map((r) => ({
