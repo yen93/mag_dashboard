@@ -425,6 +425,7 @@ export async function getWebsiteSearch(opts = {}) {
       reviewsByMonth: [],
       trafficByMonth: [],
       pageEngagement: { byMonth: [], pages: [] },
+      downloads: { byMonth: [], files: [] },
       meta: { status: 'pending', source: SRC, note: 'Supabase not configured.' },
     };
   }
@@ -559,6 +560,7 @@ export async function getWebsiteSearch(opts = {}) {
   return {
     byFy, total, clickToCall, enqByMonth, enquiries, reviewsByMonth, trafficByMonth,
     pageEngagement: { byMonth: pageEngByMonth, pages: pageEngPages },
+    downloads: { byMonth: downloadsByMonth, files: downloadFiles },
     range, meta: { status: 'live', source: SRC, note: null },
   };
 }
