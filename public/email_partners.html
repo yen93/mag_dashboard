@@ -286,8 +286,8 @@
             <div class="chart-cap">Target: 12 campaigns per partner per year</div>
           </div>
           <div class="segmented" id="campModeSeg">
-            <button class="active" data-mode="fy">By FY</button>
-            <button data-mode="monthly">Monthly</button>
+            <button data-mode="fy">By FY</button>
+            <button class="active" data-mode="monthly">Monthly</button>
           </div>
         </div>
         <div class="chart-box"><canvas id="campCountCanvas"></canvas></div>
@@ -347,7 +347,7 @@
     var C_ENQ = '#17a673', C_BOOK = '#3b6ef0';
     // Number-of-campaigns chart: green at/above the target, red below.
     var C_CAMP_OK = '#17a673', C_CAMP_LOW = '#e0564b';
-    var _campMode = 'fy';   // 'fy' | 'monthly' — the Number-of-campaigns chart toggle
+    var _campMode = 'monthly';   // 'monthly' | 'fy' — the Number-of-campaigns chart toggle (monthly default)
     var EP_SRC = 'ActiveCampaign indirect deals (public.ac_indirect_deals). Won revenue uses the ' +
       'Xero engagement fee where the deal is invoiced, otherwise the ActiveCampaign deal value.';
 

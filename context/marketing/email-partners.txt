@@ -90,7 +90,7 @@
 - **"Number of campaigns" chart (2026-12-15).** New card between the two enquiries-vs-bookings
   charts and the Outreach Campaigns table, counting partner-outreach campaigns (from the
   `CAMPAIGNS` cache = `outreach_campaigns`, client-side only — NO backend change). Own **By FY /
-  Monthly** segmented toggle (`#campModeSeg`, state `_campMode`): "By FY" = one bar per financial
+  Monthly** segmented toggle (`#campModeSeg`, state `_campMode`, **Monthly default**): "By FY" = one bar per financial
   year across ALL years (ignores the top FY selector); "Monthly" = one bar per month in the current
   window (reuses `currentCampaignRows()`). Follows the Partner toggle. **Benchmark = 12 campaigns
   per partner per FY** (`campaignBenchmark()`): FY mode target = 12 (single partner) / 24 (All);
