@@ -60,10 +60,10 @@
       box-shadow: 0 5px 14px -4px color-mix(in srgb, var(--mkt-accent) 60%, transparent);
     }
 
-    /* Top row: 7 KPI cards — slimmer so they all fit on one line at full width */
+    /* Top row: 6 KPI cards — slimmer so they all fit on one line at full width */
     .ws-top-grid {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 12px;
       margin: 16px 0;
     }
@@ -814,7 +814,7 @@
         </div>
       </div>
 
-      <!-- Row 1: 7 KPI cards — all on one line at full width -->
+      <!-- Row 1: 6 KPI cards — all on one line at full width -->
       <div class="ws-top-grid" id="wsTopKpis"></div>
 
       <!-- Row 2: GA4 Website Traffic & AI Tool Visits — moved directly below the KPI cards.
@@ -1007,13 +1007,10 @@
       { label: 'Website sessions', kind: 'live', key: 'sessions', metric: 'sessions',
         desc: 'Total website visits this period.',
         source: 'GA4 website analytics' },
-      { label: 'Enquiries', kind: 'live', key: 'total', metric: 'total',
+      { label: 'Website enquiries', kind: 'live', key: 'total', metric: 'total',
         jump: 'wsEnquiriesTableCard',
         desc: 'Enquiries that reached us through Google or Bing — organic search or paid ads (including leads tagged as a Google Ads lead), excluding test and internal entries. Click to see every one.',
         source: 'Website & ad search enquiries (Google/Bing)' },
-      { label: 'Website enquiries', kind: 'live', key: 'formAll', metric: 'formAll',
-        desc: 'Enquiry-form submissions on the website from any channel — direct, referral, search, paid or social — counted from GA4 form conversions, whether or not they matched a saved contact.',
-        source: 'GA4 website form conversions (all channels)' },
       { label: 'Paid-search enquiries', kind: 'live', key: 'cpc', metric: 'cpc',
         desc: 'Of those enquiries, the ones that came from a paid Google or Bing ad.',
         source: 'Website & ad search enquiries (Google/Bing)' },
@@ -1272,14 +1269,14 @@
         var rr = WS_RANGE || {};
         return {
           total: rr.total || 0, organic: rr.organic || 0, cpc: rr.cpc || 0,
-          organicAll: rr.organicAll || 0, formAll: rr.formAll || 0,
+          organicAll: rr.organicAll || 0,
           sessions: null, aiVisits: null,
           reviews: rr.reviews, avgStars: rr.avgStars
         };
       }
       var tr = selTrafficRow();
       var zero = {
-        total: 0, organic: 0, cpc: 0, organicAll: 0, formAll: 0,
+        total: 0, organic: 0, cpc: 0, organicAll: 0,
         sessions: tr ? tr.sessions : 0,
         aiVisits: tr ? tr.aiVisits : 0
       };
@@ -1291,7 +1288,6 @@
         organic: raw.organic || 0,
         cpc: raw.cpc || 0,
         organicAll: raw.organicAll || 0,
-        formAll: raw.formAll || 0,
         sessions: raw.sessions != null ? raw.sessions : (tr ? tr.sessions : 0),
         aiVisits: raw.aiVisits != null ? raw.aiVisits : (tr ? tr.aiVisits : 0),
         reviews: raw.reviews,
@@ -1609,8 +1605,7 @@
 
     // The KPI metrics shown in the compare modal (label + value format + delta style).
     var COMPARE_METRICS = [
-      { metric: 'total', label: 'Enquiries', fmt: 'num' },
-      { metric: 'formAll', label: 'Website enquiries', fmt: 'num' },
+      { metric: 'total', label: 'Website enquiries', fmt: 'num' },
       { metric: 'cpc', label: 'Paid-search enquiries', fmt: 'num' },
       { metric: 'sessions', label: 'Website sessions', fmt: 'num' },
       { metric: 'aiVisits', label: 'Visits from AI tools', fmt: 'num' },

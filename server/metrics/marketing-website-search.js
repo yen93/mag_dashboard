@@ -16,11 +16,6 @@
 //    Enquiry form events only (form_submit / Contact_Form_Submit_Alt /
 //    form_submissions / Form_submission_thankyou_1).
 //
-// 2b. formAll ("Website enquiries"):
-//    EVERY website enquiry-form conversion (the same form events as organicAll) but
-//    across ALL channels — no medium='organic' filter — so direct / referral / paid /
-//    social form submissions are counted too. Drives the "Website enquiries" KPI card.
-//
 // 3. Website sessions + Visits from AI tools:
 //    Latest weekly snapshot per Australian FY from
 //    public.ga4_website_traffic_snapshots (filled weekly by the
@@ -49,8 +44,7 @@ const SRC =
   '(weekly GA4 Data API snapshot per AU FY); enquiries (total/organic/cpc) = GA4 & Ads leads ' +
   '(ga4_ac_contact_source) attributable to Google/Bing search or paid ads, excluding test/internal; ' +
   'organic incl. unmatched = ' +
-  'all organic-medium website form conversions from ga4_ac_event_matches; website enquiries = ' +
-  'all-channel website form conversions from ga4_ac_event_matches; Google reviews from ' +
+  'all organic-medium website form conversions from ga4_ac_event_matches; Google reviews from ' +
   'public.google_reviews (review_create_time, star_rating); phone enquiries = GA4 click_to_call ' +
   'events by channel from public.ga4_click_to_call_monthly.';
 
@@ -143,28 +137,6 @@ const ORGANIC_ALL_SQL = `
     'FY' || lpad((fy_end - 2000)::text, 2, '0') AS fy,
     fy_end                                       AS "fyEnd",
     coalesce(sum(event_count), 0)                AS organic_all
-  FROM e
-  GROUP BY fy_end
-  ORDER BY fy_end`;
-
-// "Website enquiries" = EVERY website enquiry-form conversion (ALL channels, matched
-// to an AC contact or not), per FY, from the event-level matches table. Same form-event
-// set as ORGANIC_ALL_SQL but WITHOUT the medium='organic' restriction, so it also
-// counts direct / referral / paid / social form submissions.
-const FORM_ALL_SQL = `
-  WITH e AS (
-    SELECT
-      event_count,
-      (extract(year FROM event_time)::int
-        + CASE WHEN extract(month FROM event_time) >= 7 THEN 1 ELSE 0 END) AS fy_end
-    FROM public.ga4_ac_event_matches
-    WHERE event_kind = 'ga4_form'
-      AND event_name IN ('form_submit', 'Contact_Form_Submit_Alt', 'form_submissions', 'Form_submission_thankyou_1')
-  )
-  SELECT
-    'FY' || lpad((fy_end - 2000)::text, 2, '0') AS fy,
-    fy_end                                       AS "fyEnd",
-    coalesce(sum(event_count), 0)                AS form_all
   FROM e
   GROUP BY fy_end
   ORDER BY fy_end`;
@@ -334,15 +306,6 @@ const ORGANIC_ALL_RANGE_SQL = `
     AND ($1::date IS NULL OR event_time::date >= $1::date)
     AND ($2::date IS NULL OR event_time::date <= $2::date)`;
 
-// "Website enquiries" (all-channel website form conversions) for a custom day range.
-const FORM_ALL_RANGE_SQL = `
-  SELECT coalesce(sum(event_count), 0) AS form_all
-  FROM public.ga4_ac_event_matches
-  WHERE event_kind = 'ga4_form'
-    AND event_name IN ('form_submit', 'Contact_Form_Submit_Alt', 'form_submissions', 'Form_submission_thankyou_1')
-    AND ($1::date IS NULL OR event_time::date >= $1::date)
-    AND ($2::date IS NULL OR event_time::date <= $2::date)`;
-
 const REVIEWS_RANGE_SQL = `
   WITH r AS (
     SELECT NULLIF(star_rating, '')::numeric AS stars
@@ -355,17 +318,15 @@ const REVIEWS_RANGE_SQL = `
 
 async function rangeRollup(from, to) {
   const n = (v) => Number(v) || 0;
-  const [m, oa, fa, rv] = await Promise.all([
+  const [m, oa, rv] = await Promise.all([
     q(MATCHED_RANGE_SQL, [from, to]).then((r) => r[0] || {}).catch(() => ({})),
     q(ORGANIC_ALL_RANGE_SQL, [from, to]).then((r) => r[0] || {}).catch(() => ({})),
-    q(FORM_ALL_RANGE_SQL, [from, to]).then((r) => r[0] || {}).catch(() => ({})),
     q(REVIEWS_RANGE_SQL, [from, to]).then((r) => r[0] || {}).catch(() => ({})),
   ]);
   return {
     from, to,
     total: n(m.total), organic: n(m.organic), cpc: n(m.cpc),
     organicAll: n(oa.organic_all),
-    formAll: n(fa.form_all),
     reviews: n(rv.reviews),
     avgStars: rv.avgStars != null ? Number(rv.avgStars) : null,
     sessions: null, aiVisits: null, // snapshot-only — greyed on the page under a custom range
@@ -378,7 +339,7 @@ export async function getWebsiteSearch(opts = {}) {
     return {
       byFy: {},
       total: {
-        total: 0, organic: 0, cpc: 0, organicAll: 0, formAll: 0,
+        total: 0, organic: 0, cpc: 0, organicAll: 0,
         sessions: null, aiVisits: null, reviews: 0, avgStars: null,
       },
       clickToCall: { channels: C2C_CHANNELS.slice(), byMonth: [], byFy: {}, total: { total: 0, channels: {} } },
@@ -390,10 +351,9 @@ export async function getWebsiteSearch(opts = {}) {
     };
   }
   const n = (v) => Number(v) || 0;
-  const [matched, organicAll, formAllRows, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows] = await Promise.all([
+  const [matched, organicAll, trafficRows, reviewRows, clickRows, matchedMonth, reviewMonth, trafficMonthRows, enquiryRows] = await Promise.all([
     q(MATCHED_SQL),
     q(ORGANIC_ALL_SQL),
-    q(FORM_ALL_SQL).catch(() => []),         // website enquiries = all-channel form conversions
     q(TRAFFIC_SNAPSHOT_SQL).catch(() => []), // graceful fallback if migration not yet applied
     q(REVIEWS_SQL).catch(() => []),
     q(CLICK_TO_CALL_SQL).catch(() => []),    // graceful fallback until ga4-click-to-call-sync has run
@@ -439,7 +399,7 @@ export async function getWebsiteSearch(opts = {}) {
 
   const byFy = {};                                  // keyed by "FY27"
   const total = {
-    total: 0, organic: 0, cpc: 0, organicAll: 0, formAll: 0,
+    total: 0, organic: 0, cpc: 0, organicAll: 0,
     sessions: trafficRows.length ? 0 : null,
     aiVisits: trafficRows.length ? 0 : null,
     reviews: 0, avgStars: null,
@@ -449,7 +409,7 @@ export async function getWebsiteSearch(opts = {}) {
   const ensure = (fy, fyEnd) => {
     if (!byFy[fy]) {
       byFy[fy] = {
-        total: 0, organic: 0, cpc: 0, organicAll: 0, formAll: 0,
+        total: 0, organic: 0, cpc: 0, organicAll: 0,
         sessions: null, aiVisits: null, reviews: 0, avgStars: null,
         fyEnd: n(fyEnd),
       };
@@ -466,11 +426,6 @@ export async function getWebsiteSearch(opts = {}) {
     const rec = ensure(r.fy, r.fyEnd);
     rec.organicAll = n(r.organic_all);
     total.organicAll += rec.organicAll;
-  }
-  for (const r of formAllRows) {
-    const rec = ensure(r.fy, r.fyEnd);
-    rec.formAll = n(r.form_all);
-    total.formAll += rec.formAll;
   }
   for (const r of trafficRows) {
     const rec = ensure(r.fy, r.fyEnd);
