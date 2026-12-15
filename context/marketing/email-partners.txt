@@ -87,6 +87,19 @@
   Bureau charts, so this covers all three partner-toggle states (All / Tailor / Bureau). Frontend-only,
   no app.js bump; needs a Cloud Run redeploy.
 
+- **"Number of campaigns" chart (2026-12-15).** New card between the two enquiries-vs-bookings
+  charts and the Outreach Campaigns table, counting partner-outreach campaigns (from the
+  `CAMPAIGNS` cache = `outreach_campaigns`, client-side only — NO backend change). Own **By FY /
+  Monthly** segmented toggle (`#campModeSeg`, state `_campMode`): "By FY" = one bar per financial
+  year across ALL years (ignores the top FY selector); "Monthly" = one bar per month in the current
+  window (reuses `currentCampaignRows()`). Follows the Partner toggle. **Benchmark = 12 campaigns
+  per partner per FY** (`campaignBenchmark()`): FY mode target = 12 (single partner) / 24 (All);
+  Monthly mode target = 1 / 2 (annual÷12). Bars **green (`C_CAMP_OK`) at/above target, red
+  (`C_CAMP_LOW`) below**, plus a dashed "Target" line dataset. Mixed bar+line Chart.js (top-level
+  `type:'bar'`, line dataset overrides). `renderCampaignCountChart()` called from `renderCharts()`;
+  per-graph AI insight via `aiInsightForChart('campCountIns', …)`. Frontend-only, NO app.js bump
+  (all helpers already at ?v=44); needs a Cloud Run redeploy.
+
 - **Enquiries-vs-bookings: removed maxBarThickness so bars are truly flush (2026-12-10b).** The prior
   `barPercentage:1.0`/`categoryPercentage:0.8` fix alone wasn't enough — the datasets still carried
   `maxBarThickness: 44`, which caps each bar below its slot width and CENTRES it when there are few months,

@@ -278,6 +278,22 @@
         </div>
       </div>
 
+      <!-- Number of campaigns — by FY or by month, vs the 12-per-partner target -->
+      <div class="card" id="campCountCard" style="margin-bottom:14px">
+        <div class="card-head" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px">
+          <div>
+            <h3 id="campCountHeading">Number of campaigns <span class="head-info" data-info="How many partner-outreach campaigns went out, by financial year or by month. The dashed line is the target of 12 campaigns per partner per year (one a month); bars are green at or above target and red below. Follows the Partner toggle." data-src="Monday.com partner-outreach boards (Speakers Bureau + The Tailor), mirrored into Supabase"></span></h3>
+            <div class="chart-cap">Target: 12 campaigns per partner per year</div>
+          </div>
+          <div class="segmented" id="campModeSeg">
+            <button class="active" data-mode="fy">By FY</button>
+            <button data-mode="monthly">Monthly</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="campCountCanvas"></canvas></div>
+        <div class="ai-insight" id="campCountIns"></div>
+      </div>
+
       <!-- Outreach campaigns table (from the Monday.com partner boards) -->
       <div class="card ep-deals-card">
         <div class="card-head block-head">
@@ -329,6 +345,9 @@
 
     // Enquiries green, bookings blue — side-by-side bars, per month.
     var C_ENQ = '#17a673', C_BOOK = '#3b6ef0';
+    // Number-of-campaigns chart: green at/above the target, red below.
+    var C_CAMP_OK = '#17a673', C_CAMP_LOW = '#e0564b';
+    var _campMode = 'fy';   // 'fy' | 'monthly' — the Number-of-campaigns chart toggle
     var EP_SRC = 'ActiveCampaign indirect deals (public.ac_indirect_deals). Won revenue uses the ' +
       'Xero engagement fee where the deal is invoiced, otherwise the ActiveCampaign deal value.';
 
@@ -674,6 +693,7 @@
       setChartCard('bureauChartCard', showB, p !== 'all');
       if (showT) renderPartnerChart('tailorCanvas', true); else destroyChart('tailorCanvas');
       if (showB) renderPartnerChart('bureauCanvas', false); else destroyChart('bureauCanvas');
+      renderCampaignCountChart();
     }
     function setChartCard(id, show, full) {
       var card = document.getElementById(id);
@@ -681,6 +701,87 @@
       card.style.display = show ? '' : 'none';
       card.classList.toggle('col-12', full);
       card.classList.toggle('col-6', !full);
+    }
+
+    // ---- Number of campaigns (by FY or by month) vs the per-partner target --
+    // The target is 12 campaigns per partner per financial year (one a month).
+    // On "All" both partners are counted, so the target doubles (24/yr, 2/mo).
+    // Bars are green at or above target, red below it, with a dashed target line.
+    function campaignBenchmark(mode) {
+      var partners = selPartner() === 'all' ? 2 : 1;
+      var annual = 12 * partners;
+      return mode === 'monthly' ? annual / 12 : annual;   // 12/24 per FY → 1/2 per month
+    }
+    // Campaigns per financial year (ALL years), partner-filtered.
+    function campaignsByFy() {
+      var by = {};
+      (CAMPAIGNS.rows || []).filter(inPartner).forEach(function (c) {
+        if (c.fyEnd) by[c.fyEnd] = (by[c.fyEnd] || 0) + 1;
+      });
+      var fys = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
+      return {
+        labels: fys.map(function (f) { return 'FY' + String(f).slice(-2); }),
+        counts: fys.map(function (f) { return by[f]; }),
+      };
+    }
+    // Campaigns per month within the current window, partner-filtered.
+    function campaignsByMonth() {
+      var by = {};
+      currentCampaignRows().forEach(function (c) {   // already partner + period filtered
+        if (c.month) by[c.month] = (by[c.month] || 0) + 1;
+      });
+      var months = Object.keys(by).sort();
+      return {
+        labels: months.map(monthSpanLabel),
+        counts: months.map(function (m) { return by[m]; }),
+      };
+    }
+    function renderCampaignCountChart() {
+      var el = document.getElementById('campCountCanvas');
+      if (!el) return;
+      if (CAMPAIGNS.rows === null) { destroyChart('campCountCanvas'); return; }
+      var mode = _campMode;
+      var agg = mode === 'monthly' ? campaignsByMonth() : campaignsByFy();
+      var bench = campaignBenchmark(mode);
+      var tc = themeColors();
+      var colors = agg.counts.map(function (n) { return n >= bench ? C_CAMP_OK : C_CAMP_LOW; });
+      var benchLine = agg.labels.map(function () { return bench; });
+      destroyChart('campCountCanvas');
+      _charts['campCountCanvas'] = new Chart(el.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: agg.labels,
+          datasets: [
+            { type: 'bar', label: 'Campaigns', data: agg.counts, backgroundColor: colors,
+              borderRadius: 3, barPercentage: 0.7, categoryPercentage: 0.8, order: 2 },
+            { type: 'line', label: 'Target (' + bench + ')', data: benchLine,
+              borderColor: tc.muted, borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0,
+              fill: false, tension: 0, order: 1 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tc.muted, font: { size: 11 }, autoSkip: true, maxRotation: 0 } },
+            y: { beginAtZero: true, grid: { color: tc.grid }, ticks: { color: tc.muted, font: { size: 11 }, precision: 0 } },
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { color: tc.text, usePointStyle: true, pointStyle: 'rect', boxWidth: 10, padding: 14 } },
+            tooltip: {
+              backgroundColor: tc.surface, titleColor: tc.text, bodyColor: tc.text,
+              borderColor: tc.border, borderWidth: 1,
+            },
+          },
+        },
+      });
+      aiInsightForChart('campCountIns', _charts['campCountCanvas'], {
+        key: 'ep-campaign-count-' + mode,
+        title: 'Number of partner-outreach campaigns ' + (mode === 'monthly' ? 'by month' : 'by financial year'),
+        context: 'Each bar is the campaign count for ' + (mode === 'monthly' ? 'a month' : 'a financial year') +
+          '; the target is ' + bench + ' (' + (selPartner() === 'all' ? 'both partners' : 'this partner') +
+          '). Bars at or above target are green, below are red.',
+      });
     }
 
     // ---- Indirect Deals table (per-deal rows, FY / date-range filtered) -----
@@ -884,6 +985,11 @@
     wireSeg('partnerSeg', renderAll); // partner page-toggle filters the whole page
     wireSeg('fySeg', renderAll);
     wireSeg('cmpSeg', renderKpiRow);   // Compare mode only changes the KPI delta lines
+    wireSeg('campModeSeg', function () {   // Number-of-campaigns FY / Monthly toggle
+      var b = document.querySelector('#campModeSeg button.active');
+      _campMode = b ? b.getAttribute('data-mode') : 'fy';
+      renderCampaignCountChart();
+    });
     wireDateRange({ onChange: applyRange });
     renderAll();                 // loading placeholders
     load();

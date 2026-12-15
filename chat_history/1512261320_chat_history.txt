@@ -1,0 +1,62 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-15
+Session: Nurture & Events (Executive X) page — new attendee-sourcing graph vs the 20-per-season benchmark
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Asked to update nurture_events.html and create an "exec_x_graph": (1) show the buckets
+attendees come from (post-keynote, influencers, bureau...) graphically; (2) benchmark of 20
+per season = 12 post-keynote, 1 influencer, 1 bureau, 1 media, 1 event organiser,
+1 partnership, 3 prior relationship, and show how we are trending; (3) historical + current
+season data; (4) with a per-FY and monthly toggle.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read context/marketing/nurture-events.txt and public/nurture_events.html, then read the
+Executive X ROI Report Google Sheet (1GO5hCbI4l0Jpn9GelbWeI61mM6A4NOiH0Qp_OdnonFg). Finding: the
+sheet lists attendees per session but does NOT tag each attendee's source, so the per-bucket
+split is not available. Checked app.js chart helpers (_make, _baseOptions, themeColors, infoTip,
+aiInsightForChart) and that nurture-events is a visible Marketing tab (so the per-graph AI
+insight convention applies).
+
+Asked the user two questions. Answers: attendees are shown per period, clicking a bar shows the
+bucket table on the right, with a "Mock data" chip on that table since real source data doesn't
+exist yet; benchmark shown as a target line at 20.
+
+--------------------------------------------------------------------------------
+ASSISTANT (build):
+Edited public/nurture_events.html: added vendor/chart.umd.min.js include; CSS for the new
+section; HTML two-column .exx-row (left: "Attendees vs benchmark" bar chart with segmented toggle
+#exxViewSeg and dashed target line at 20 x seasons; right: "Where attendees come from" bucket
+table with Mock data chip); JS (EXX_VIEW/EXX_SEL, BENCH mix, exxPoints, mockBuckets using
+largest-remainder so mock split sums to the real total, renderBucketTable, buildExxChart with
+click-a-bar selection and AI insight, theme-change redraw). Chart is independent of the top FY
+filter. Syntax-checked the inline script with node --check. Updated
+context/marketing/nurture-events.txt. Frontend-only; needs manual Cloud Run redeploy.
+
+--------------------------------------------------------------------------------
+USER:
+/cm — one-line git commit command.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Inspected git status/diff stat and supplied a feat(nurture-events) commit command.
+
+--------------------------------------------------------------------------------
+USER:
+Change the "Monthly" toggle to "By season".
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Renamed the first toggle button to "By season" (internal data-view="month" / EXX_VIEW value kept
+unchanged), updated the info tooltip text and the context file. Then /cm again produced an
+updated commit command mentioning By season/By FY.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp — save chat, update as_built, CLAUDE.md/context, .gitignore (no git commands).
+
+================================================================================
+END OF EXPORT
+================================================================================

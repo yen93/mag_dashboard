@@ -1,0 +1,9 @@
+## update nurture_events.html and create exec_x_graph
+
+**exec_x_graph:**
+1. show different buckets where attendees come from (how many are post keynote, influencers, bureau; graphically show this)
+2. benchmark: 20 per season (12 people from post-keynote, one influencer, one bureau, one media, one event organizer, one partnership, three prior relationship; how are we trending with them)
+3. historical and current season data 
+4. with per fy and monthly toggle
+
+

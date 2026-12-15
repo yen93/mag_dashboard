@@ -1,0 +1,12 @@
+## update email_partners.html
+- create new_graph for each of the 3_toggles
+
+**new_graph:**
+- Number of campaigns
+- by fy and monthly
+- benchmark is 12 for bureau and 12 for tailor; should have red and green graph indicator if it's below or above benchmark.
+
+**3_toggles:**
+Speaker Bureau
+The Tailor
+All
