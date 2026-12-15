@@ -5,9 +5,22 @@
   defaults to **All years** (was FY27) — the `class="active"` moved to `data-fy="all"`. This was
   driven by wanting the "GA4 Website Traffic & AI Tool Visits" graph to open on All years + Monthly
   (the `#wsChartModeSeg` "Monthly" mode was already the default). `#fySeg` is the SHARED period
-  control, so this also flips the 6 KPI cards, the Phone·Click-to-call graph and the enquiries table
+  control, so this also flips the 7 KPI cards, the Phone·Click-to-call graph and the enquiries table
   to All years on load. Frontend-only (`selFyKey()` reads the active button; no JS init override),
   no `app.js` bump. Needs a Cloud Run redeploy.
+
+  **"Website enquiries" KPI card (2026-12-15):** a 7th top KPI card (placed right after the search
+  "Enquiries" card). It counts **ALL-channel website enquiry-FORM conversions** (direct / referral /
+  search / paid / social), matched to an AC contact or not — NOT the same as the search-sourced
+  "Enquiries" card, and broader than "Organic enquiries incl. unmatched". Backend: new field
+  **`formAll`** on `/api/marketing/website-search` (per-FY + all-years total + custom-range rollup),
+  from new `FORM_ALL_SQL` / `FORM_ALL_RANGE_SQL` in `marketing-website-search.js` — identical to the
+  organicAll form-event query (`ga4_ac_event_matches`, `event_kind='ga4_form'`, same 4 form event
+  names) but WITHOUT the `medium='organic'` filter. GOTCHA: `ga4_ac_event_matches` only holds the
+  current window, so form data exists for **FY27 only** (validated FY27 = **632** all-channel vs 111
+  organic-only); older FYs show 0, and "All years" = the FY27 figure. Frontend: new TOP_CARDS entry
+  (`key:'formAll'`), `selData()` returns `formAll` (FY + custom branches + zero), a Δ-Compare modal
+  row, and `.ws-top-grid` moved `repeat(6)`→`repeat(7)`. No `app.js` bump. Needs a Cloud Run redeploy.
 
   **Website & Search page (`website_search.html` = Marketing sub-tab "Website & Search", now PARTIALLY LIVE as
   of 2026-11-06):** a self-rendering page (`initPage('marketing')` + `renderMarketingHead(true)` +
