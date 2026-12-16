@@ -165,6 +165,28 @@
     .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 560px) { .field-row { grid-template-columns: 1fr; } }
     .form-err { color: var(--neg); font-size: 12.5px; min-height: 16px; }
+    .field .hint { font-size: 11.5px; color: var(--text-muted); font-weight: 400; }
+
+    /* Check-in modal extras */
+    .ci-locked { display: flex; align-items: center; gap: 8px; }
+    .ci-locked input[readonly] { background: var(--surface-2); color: var(--text-muted); cursor: not-allowed; }
+    .ci-locked input[readonly]:focus { outline: none; border-color: var(--border); }
+    .ci-locked .lock { color: var(--text-muted); font-size: 13px; }
+    .senti-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .senti {
+      flex: 1 1 96px; cursor: pointer; text-align: center; user-select: none;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px;
+      background: var(--surface); transition: all .14s ease;
+    }
+    .senti:hover { border-color: var(--accent); }
+    .senti .emoji { font-size: 22px; display: block; line-height: 1.2; }
+    .senti .lbl { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-top: 3px; }
+    .senti.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+    .senti.sel .lbl { color: var(--text); }
+    .check-inline { display: flex; align-items: flex-start; gap: 9px; }
+    .check-inline input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); }
+    .check-inline label { font-size: 12.5px; color: var(--text); font-weight: 600; }
+    .check-inline label .hint { display: block; margin-top: 2px; }
 
     /* Detail modal rows */
     .dt-row { font-size: 13px; line-height: 1.5; }
@@ -210,7 +232,7 @@
           <h1>🎫 Ticketing</h1>
           <div class="header-actions">
             <button class="btn-primary" id="newTicketBtn">+ Request</button>
-            <a class="btn-secondary" id="teamCheckinBtn" href="checkin.html">+ Team Checkin</a>
+            <button class="btn-secondary" id="teamCheckinBtn">+ Team Checkin</button>
           </div>
         </div>
         <p class="header-desc">
@@ -377,6 +399,81 @@
         <div class="modal-footer">
           <button type="button" class="icon-btn" onclick="closeNew()">Cancel</button>
           <button type="submit" class="btn-primary" id="submitBtn">Submit ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Team check-in modal -->
+  <div class="modal-backdrop" id="checkinModal" onclick="closeCheckin(event)">
+    <div class="modal-window" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>💬 Team check-in</h3>
+        <button class="icon-btn" onclick="closeCheckin()">✕</button>
+      </div>
+      <form id="checkinForm" onsubmit="submitCheckin(event)">
+        <div class="modal-body">
+          <p class="hint" style="margin:0 0 2px;color:var(--text-muted);font-size:12px">
+            A quick pulse-check on how the AI &amp; Automation systems are working for you — there are no wrong answers.
+          </p>
+          <div class="field">
+            <label for="ciName">Your name <span class="hint">(from your login — this check-in is attributed to you)</span></label>
+            <div class="ci-locked">
+              <input type="text" id="ciName" readonly aria-readonly="true" tabindex="-1" placeholder="Signed-in user" />
+              <span class="lock" title="Auto-filled from your login — can't be edited">🔒</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Overall, how has this fortnight felt? <span class="hint">(optional)</span></label>
+            <div class="senti-row" id="ciSentiRow">
+              <div class="senti" data-val="great" onclick="pickSenti(this)"><span class="emoji">😄</span><span class="lbl">Great</span></div>
+              <div class="senti" data-val="good"  onclick="pickSenti(this)"><span class="emoji">🙂</span><span class="lbl">Good</span></div>
+              <div class="senti" data-val="okay"  onclick="pickSenti(this)"><span class="emoji">😐</span><span class="lbl">Okay</span></div>
+              <div class="senti" data-val="rough" onclick="pickSenti(this)"><span class="emoji">😟</span><span class="lbl">Rough</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ciWorking">🤖 How can I improve your AI systems?</label>
+            <textarea id="ciWorking" maxlength="4000" placeholder="What's working, what's clunky, what you'd want the AI tools to do better…"></textarea>
+          </div>
+          <div class="field">
+            <label for="ciNotWorking">🧱 Within your department, what frictions/roadblocks can I help address?</label>
+            <textarea id="ciNotWorking" maxlength="4000" placeholder="Bottlenecks, manual/repetitive work, things that slow your team down…"></textarea>
+          </div>
+          <div class="field">
+            <label for="ciImprove">💡 Any AI &amp; Automation ideas that can help MAG &amp; the team?</label>
+            <textarea id="ciImprove" maxlength="4000" placeholder="Any idea, big or small — a new automation, a tool, an experiment to try…"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="ciArea">Which area is this mostly about? <span class="hint">(optional)</span></label>
+              <select id="ciArea">
+                <option value="">General — not a specific area</option>
+                <option>Sales</option>
+                <option>Marketing</option>
+                <option>Operations</option>
+                <option>AI &amp; Automation</option>
+                <option>Team &amp; culture</option>
+                <option>Tools &amp; systems</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ciElse">Anything else? <span class="hint">(optional)</span></label>
+              <input type="text" id="ciElse" maxlength="4000" placeholder="One more thing you want us to know…" />
+            </div>
+          </div>
+          <div class="check-inline">
+            <input type="checkbox" id="ciNeedsAttention" />
+            <label for="ciNeedsAttention">This needs attention soon
+              <span class="hint">Flags the check-in as higher priority on the team's board.</span>
+            </label>
+          </div>
+          <div class="form-err" id="ciErr"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="icon-btn" onclick="closeCheckin()">Cancel</button>
+          <button type="submit" class="btn-primary" id="ciSubmitBtn">Submit check-in</button>
         </div>
       </form>
     </div>
@@ -557,6 +654,61 @@
       });
     }
 
+    /* ---- Team check-in ---- */
+    var ciSentiment = '';
+    function pickSenti(el) {
+      var val = el.getAttribute('data-val');
+      var already = el.classList.contains('sel');
+      document.querySelectorAll('#ciSentiRow .senti').forEach(function (s) { s.classList.remove('sel'); });
+      if (already) { ciSentiment = ''; return; }   // click again to clear
+      el.classList.add('sel');
+      ciSentiment = val;
+    }
+    function openCheckin() {
+      document.getElementById('checkinForm').reset();
+      ciSentiment = '';
+      document.querySelectorAll('#ciSentiRow .senti').forEach(function (s) { s.classList.remove('sel'); });
+      document.getElementById('ciErr').textContent = '';
+      document.getElementById('ciName').value = ME.name || ME.email || '';
+      var btn = document.getElementById('ciSubmitBtn');
+      btn.disabled = false; btn.textContent = 'Submit check-in';
+      document.getElementById('checkinModal').classList.add('open');
+      setTimeout(function () { document.getElementById('ciWorking').focus(); }, 40);
+    }
+    function closeCheckin(e) {
+      if (!e || e.target.id === 'checkinModal' || e.target.tagName === 'BUTTON') {
+        document.getElementById('checkinModal').classList.remove('open');
+      }
+    }
+    function submitCheckin(e) {
+      e.preventDefault();
+      var errEl = document.getElementById('ciErr');
+      var btn = document.getElementById('ciSubmitBtn');
+      var payload = {
+        sentiment: ciSentiment,
+        working: document.getElementById('ciWorking').value.trim(),
+        notWorking: document.getElementById('ciNotWorking').value.trim(),
+        improve: document.getElementById('ciImprove').value.trim(),
+        anythingElse: document.getElementById('ciElse').value.trim(),
+        area: document.getElementById('ciArea').value,
+        needsAttention: document.getElementById('ciNeedsAttention').checked
+      };
+      if (!payload.working && !payload.notWorking && !payload.improve && !payload.anythingElse && !payload.sentiment) {
+        errEl.textContent = 'Please fill in at least one part of the check-in.';
+        return;
+      }
+      errEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Submitting…';
+      postJSON('/api/checkin', payload).then(function () {
+        btn.disabled = false; btn.textContent = 'Submit check-in';
+        document.getElementById('checkinModal').classList.remove('open');
+        load();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Submit check-in';
+        errEl.textContent = err.message || 'Could not submit the check-in.';
+      });
+    }
+
     /* ---- Detail / triage ---- */
     function openDetail(id) {
       var t = ALL.find(function (x) { return x.id === id; });
@@ -631,10 +783,12 @@
     }
 
     document.getElementById('newTicketBtn').addEventListener('click', openNew);
+    document.getElementById('teamCheckinBtn').addEventListener('click', openCheckin);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         document.getElementById('newModal').classList.remove('open');
         document.getElementById('detailModal').classList.remove('open');
+        document.getElementById('checkinModal').classList.remove('open');
       }
     });
 

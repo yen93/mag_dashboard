@@ -1,0 +1,89 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-16
+Session: Redesigned the AI & Automation Overview page (public/ai_overview.html)
+from the prompt file prompts/161226_ai_overview.txt. Removed the Group-by
+Department|System toggle and the live tables; replaced with a STATIC curated
+nested-dropdown department map (Sales / Marketing / Operations) for non-technical
+viewers, each system with a description and an iMAG guide link or Dashboard tab
+link; kept the 3 live KPI cards; replaced the timezone note with a "See backend
+processes" button to mag_systems.html; departments are an always-expanded,
+non-collapsible "floor view". Frontend-only (ai_overview.html), app.js still v44.
+Needs a manual Cloud Run redeploy. No git run by this skill.
+================================================================================
+
+NOTE ON REDACTIONS: none. No secret, token or connection string appeared in this
+chat.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/161226_ai_overview.txt: remove the Department|System toggle,
+keep a Department view with a curated tree per department, replace the
+"All times are Philippine time" note with a "See backend processes" button that
+goes to mag_systems.html.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt and the current ai_overview.html / mag_systems_data.js. Asked
+two questions: page style (live automations vs only the listed nodes) and
+whether to keep the KPI cards.
+
+--------------------------------------------------------------------------------
+USER:
+Answers: do NOT list all automations — only the systems specifically listed in
+the prompt, because the intended users are non-technical people who want a
+high-level view of the systems in place. Keep the KPI cards (recommended).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Rewrote ai_overview.html: header, 3 live KPI cards (still fetched from
+/api/operations/{db-automations,claude-routines,n8n-automations}), a
+"Systems by department" bar with the "See backend processes" button, and a static
+curated tree for Sales / Marketing / Operations. Noted two oddities in the prompt:
+lead_scrapers listed twice under MAG Outbound Hub (second one rendered as Batch
+Mailers, matching the existing taxonomy, with Bureau pulled out to Operations as
+Bureau Batch Mailer) and "Renew Gmail Watch" listed twice (rendered as written).
+Syntax-checked the inline script with node --check. Updated
+context/ai-automation/overview.txt and memory. Provided the /cm commit command.
+
+--------------------------------------------------------------------------------
+USER:
+They should be nested dropdowns where each system has a description and an iMAG
+link / Dashboard tab link if it is under dashboard.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Rebuilt the tree as a recursive nested-dropdown structure: each node has a name,
+description, and either page: (dashboard tab link, "Open tab") or imag: (iMAG
+guide link built from IMAG_BASE in mag_systems_data.js, opens in a new tab).
+Verified all 15 linked dashboard pages exist. Executive X has no single page so
+no link. Collapse state is keyed by index path. Updated the context file and
+provided the /cm command.
+
+--------------------------------------------------------------------------------
+USER:
+With a screenshot of all three departments expanded: this should be the default
+view, and it should no longer be compressed smaller than this — allow expanding
+but not collapsing further.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Made departments always open and non-collapsible: removed the department chevron,
+click handler, openDepts/toggleDept and the collapsed CSS; systems and sub-nodes
+remain expandable/collapsible. Grepped for dangling references (none) and
+re-ran node --check (OK). Updated the context file. Provided the /cm commit
+command (committed by the user as e0b957d).
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Saved this chat history, updated as_built.txt with the redesign, and checked
+CLAUDE.md (context map already points ai_overview to
+context/ai-automation/overview.txt, which was updated during the session) and
+.gitignore (no new sensitive files). No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================
