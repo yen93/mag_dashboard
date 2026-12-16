@@ -1,0 +1,68 @@
+## update ai_overview.html 
+- remove Group by: Department and System
+- only display the Group by: Department page but each department dropdown should just expand as follows: sales_automations, marketing_automations, operations_automations
+- replace "All times are Philippine time." with "See backend processes" button. this button should route to mag_systems.html
+
+**sales_automations:**
+1. Dashboard: sales_tab_syncs
+2. MAG Outbound Hub: lead_scrapers, lead_scrapers, follow_up_sequence, sales_gmail_routers
+3. Proposal Automations: all claude routines related
+
+**marketing_automations:**
+1. Dashboard: marketing_tab_syncs
+2. Calendly-AC UTM Tracker
+
+**operations_automations:**
+1. Dashboard: operations_tab_syncs
+2. Bureau Batch Mailer
+3. email_responding_automations
+
+**email_responding_automations:**
+Renew Gmail Watch
+Renew Gmail Watch
+
+**operations_tab_syncs:**
+Buyer Analysis
+Invoices
+
+**sales_tab_syncs:**
+Sales & Enquiries
+Conference
+Inbound
+Outbound
+Post Conference
+Trojan Horse
+
+**marketing_tab_syncs:**
+ROI
+ROAS
+EDM
+Website & Search
+Executive X
+Outreach Partners
+Socials
+
+**lead_scrapers:**
+Instagram
+LinkedIn Scrapers
+Education Sector
+Cold
+
+**lead_scrapers:**
+Social Media
+Cold
+Education Sector
+
+**follow_up_sequence:**
+Social Media
+Cold
+Education Sector
+
+**sales_gmail_routers:**
+Social Media
+Cold
+Education Sector
+
+
+
+

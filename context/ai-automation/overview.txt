@@ -41,31 +41,54 @@ THREE KPI CARDS (top, always shown) — same figures as mag_systems.html's updat
 (These rename mag_systems' "Healthy / Nominal" -> "Healthy" and "Warnings & Issues" -> "Needs
 attention"; mag_systems.html keeps its own 4-card row incl. "Major MAG Systems".)
 
-GROUP-BY TOGGLE (.segmented, house period/filter control): Department | System.
-- Department view: 3-level accordion. Department (Sales / Marketing / Operations / AI & Automation)
-  -> expand to Systems present in that dept -> expand a system to the automations table
-  (Workflow | What it does | Schedule | Status | Last run | Guide/Page). deptOf(category) maps the
-  catalog `category` (Sales/Marketing/Operations/General) to the 4 depts; **General -> "AI &
-  Automation"**. First department (Sales) opens by default; systems start collapsed.
-- System view: lists the Major MAG Systems as cards (icon, name, summary, count, health chip) with
-  NO per-system KPI cards — a compact "what depends on what" overview. Each card is an `<a>` that
-  DEEP-LINKS to that system in mag_systems.html: `href="mag_systems.html#sys-card-<sys.id>"`
-  (sys.id = top-level SYSTEMS id, a plain slug; styled as a hover-lift link, not a plain div).
-  mag_systems.html honours this hash on first load — see its applyDeepLink()/scrollToDeepLink():
-  if `#sys-card-<id>` names a known top-level system it sets activeSystem=id (page opens focused on
-  that one system) and smooth-scrolls its `id="sys-card-<id>"` section into view. Guarded by a
-  `deepLinkApplied` flag so the 2-min auto-refresh never re-focuses after the user navigates. The
-  anchor id (`sys-card-<id>`) already existed on mag_systems.html's cards in both overview and
-  single-system render branches — the deep link reuses it, no id scheme change.
-- Guide/Page cell: dashboard-system rows link to the dashboard page (DASHBOARD_PAGES); others link
-  to the iMAG guide (IMAG_LINKS). Both from the shared data file.
+CURATED DEPARTMENT TREE (2026-12-16 redesign) — the Group-by toggle (Department | System) and the
+  live per-system automations TABLE + the System-cards view were ALL REMOVED. The page body is now
+  a single STATIC, curated, non-technical accordion of ONLY the nodes a `TREE` literal in the inline
+  script lists — a plain "what systems are in place" map, not live telemetry. Requested so the page
+  reads for non-technical viewers; the live backend detail lives on mag_systems.html.
+- Shape: Department (Sales / Marketing / Operations — NOTE only 3; no "AI & Automation" dept) ->
+  System -> either a flat list of leaf CHIPS, or sub-GROUPS each with their own chips, or a leaf
+  system (no children, a flat row with an italic note, no chevron). First dept (Sales) open; systems
+  collapsed. Dept chip = "N systems"; expandable system chip = "N items".
+- The exact TREE (edit the `TREE` literal in ai_overview.html to change it — it is self-contained,
+  it does NOT read SYSTEMS/PLACEMENT_MAP from mag_systems_data.js):
+    Sales:
+      Dashboard -> Sales & Enquiries, Conference, Inbound, Outbound, Post Conference, Trojan Horse
+                   (each links to its sales_*.html tab)
+      MAG Outbound Hub -> groups: Lead Scrapers (Instagram, LinkedIn Scrapers, Education Sector, Cold)
+                   · Batch Mailers (Social Media, Cold, Education Sector) · Follow-up Sequences (same 3)
+                   · Sales Gmail Routers (same 3)
+      Proposal Automations -> Keynote / Interactive Keynote / Team Offsite / Uncharted Ice / Proposal Router
+    Marketing:
+      Dashboard -> ROI, ROAS, EDM, Website & Search, Executive X (unlinked), Outreach Partners, Socials
+                   (linked except Executive X — no single page)
+      Calendly-AC UTM Tracker (leaf system, note only)
+    Operations:
+      Dashboard -> Buyer Analysis (mag_buyer_sheet.html), Invoices (invoice_tracking.html)
+      Bureau Batch Mailer (leaf system, note only)
+      Email Responding Automations -> Renew Gmail Watch, Renew Gmail Watch
+- Leaf links: only the dashboard-tab leaves link (to the real dashboard page a non-technical user
+  recognises); all other leaves are plain text (their backend detail is on mag_systems.html). Link
+  targets were verified to exist. Leaf chips use the dashboard tokens; department/system accordion
+  reuses the SAME dept-card/sys-block/chevron CSS as before.
+- Prompt-interpretation notes (from prompts/161226_ai_overview.txt): the spec listed `lead_scrapers`
+  TWICE under MAG Outbound Hub — the 2nd (Social Media/Cold/Education Sector) was rendered as
+  "Batch Mailers" (matches the existing taxonomy; Bureau was pulled out to Operations as
+  "Bureau Batch Mailer"). "Renew Gmail Watch" is listed twice verbatim and rendered as-is.
+
+SEE BACKEND PROCESSES BUTTON — the old "All times are Philippine time." tz-note was replaced by an
+  accent `.backend-btn` anchor ("See backend processes →") that routes to mag_systems.html. The
+  section bar (`.group-bar`) now holds a "Systems by department" label on the left and that button
+  on the right (the `.segmented` #groupToggle is gone).
 
 INFO TOOL (§6): one `head-info` ⓘ on the page intro (filled by fillHeadInfo() at init). mag_systems
   itself carries no info tools, so Overview stays light — one ⓘ, no per-card/per-table ⓘ.
 
 CACHE-BUST: adding the Overview tab required editing app.js (renderAiAutomationSidebar), so
   `app.js?v=39` -> `app.js?v=40` was bumped across ALL 45 pages. 2-minute auto-refresh like
-  mag_systems.html.
+  mag_systems.html. The 2026-12-16 curated-tree redesign was ai_overview.html-ONLY (no app.js or
+  mag_systems_data.js change) — no cache-bust, the page still loads app.js?v=44. KPIs still auto-
+  refresh every 2 min; the curated tree is static and rendered once on load.
 
 GOTCHAS
 - Needs a manual Cloud Run redeploy (frontend-only, but app.js changed). Claude never deploys.

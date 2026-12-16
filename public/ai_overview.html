@@ -57,16 +57,25 @@
     .kpi-card.ov-healthy { border-top: 3px solid var(--pos); }
     .kpi-card.ov-attention { border-top: 3px solid #f0a63b; }
 
-    /* Group-by control bar */
+    /* Section control bar */
     .group-bar {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
     }
     .group-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .group-left .lbl { font-size: 13px; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
-    .tz-note { font-size: 12.5px; color: var(--text-muted); }
+    .group-left .lbl { font-size: 13px; color: var(--text-muted); font-weight: 700; display: flex; align-items: center; gap: 6px; }
 
-    /* Accordion (Department > System > automations) */
+    /* "See backend processes" button */
+    .backend-btn {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700;
+      color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 9px;
+      padding: 8px 15px; text-decoration: none; white-space: nowrap; transition: all .15s ease;
+      box-shadow: var(--ov-shadow);
+    }
+    .backend-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .backend-btn .ar { font-weight: 800; }
+
+    /* Accordion (Department > System > items) */
     .ov-stack { display: flex; flex-direction: column; gap: 14px; }
 
     .dept-card {
@@ -88,15 +97,6 @@
       padding: 4px 10px; border-radius: 999px; background: var(--surface-2);
       border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap;
     }
-    .health-chip {
-      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
-      padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-      background: color-mix(in srgb, var(--pos) 13%, transparent); color: var(--pos);
-    }
-    .health-chip.has-issues {
-      background: color-mix(in srgb, #f0a63b 16%, transparent); color: #b9791d;
-    }
-    html[data-theme='dark'] .health-chip.has-issues { color: #f0a63b; }
 
     .chevron {
       font-size: 11px; color: var(--text-muted); transition: transform .2s ease;
@@ -107,8 +107,6 @@
     .sys-block.collapsed > .sys-header .chevron { transform: rotate(-90deg); }
     .dept-card.collapsed .dept-body { display: none; }
     .dept-body { border-top: 1px solid var(--border); }
-
-    .dept-empty { padding: 16px 20px; font-size: 13px; color: var(--text-muted); font-style: italic; }
 
     /* System block inside a department */
     .sys-block { border-bottom: 1px solid var(--border); }
@@ -128,65 +126,36 @@
     .sys-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
     .sys-block.collapsed .sys-body { display: none; }
 
-    /* Automations table */
-    .table-container { width: 100%; overflow-x: auto; }
-    table.ov-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
-    table.ov-table th {
-      background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); color: var(--text-muted);
-      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .45px;
-      padding: 8px 18px; border-bottom: 1px solid var(--border); white-space: nowrap;
-    }
-    table.ov-table td { padding: 11px 18px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    table.ov-table tbody tr:last-child td { border-bottom: none; }
-    table.ov-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
-    .fn-name { font-weight: 700; color: var(--text); font-size: 13px; }
-    .fn-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
-    .desc-cell { max-width: 360px; line-height: 1.4; color: var(--text); font-size: 12.5px; }
-    .sched-cell { min-width: 150px; font-size: 12.5px; font-weight: 600; color: var(--text); }
-    .time-cell { white-space: nowrap; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    /* Leaf system (no children) — a flat row, no chevron */
+    .sys-block.leaf-sys .sys-header { cursor: default; }
+    .sys-block.leaf-sys .sys-header:hover { background: var(--surface-2); }
+    .leaf-sys-note { font-size: 12px; color: var(--text-muted); font-style: italic; text-align: right; }
 
-    .src-badge {
-      display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700;
-      padding: 2px 7px; border-radius: 5px; border: 1px solid transparent; white-space: nowrap;
+    /* Curated leaf chips + sub-groups (static overview tree) */
+    .leaf-wrap { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
+    .leaf-chip {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600;
+      color: var(--text); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 11px; white-space: nowrap; text-decoration: none;
+      transition: all .15s ease;
     }
-    .src-db { color: #0d9488; background: color-mix(in srgb, #0d9488 12%, transparent); border-color: color-mix(in srgb, #0d9488 28%, transparent); }
-    .src-claude { color: #7c3aed; background: color-mix(in srgb, #7c3aed 12%, transparent); border-color: color-mix(in srgb, #7c3aed 28%, transparent); }
-    html[data-theme='dark'] .src-claude { color: #a78bfa; }
-    .src-n8n { color: #d97706; background: color-mix(in srgb, #d97706 12%, transparent); border-color: color-mix(in srgb, #d97706 28%, transparent); }
-    html[data-theme='dark'] .src-n8n { color: #fbbf24; }
-    .src-app { color: #2563eb; background: color-mix(in srgb, #2563eb 12%, transparent); border-color: color-mix(in srgb, #2563eb 28%, transparent); }
-    html[data-theme='dark'] .src-app { color: #60a5fa; }
-
-    .link-chip {
-      display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
-      color: var(--accent); text-decoration: none; padding: 3px 9px;
-      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 6px;
-      background: color-mix(in srgb, var(--accent) 7%, transparent); white-space: nowrap; transition: all .15s ease;
-    }
-    .link-chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
-
-    /* System-grouping view: major-system cards */
-    .system-cards { display: flex; flex-direction: column; gap: 12px; }
-    .system-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      border-left: 3px solid var(--sys-color, var(--accent)); box-shadow: var(--ov-shadow);
-      padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-      text-decoration: none; color: inherit; cursor: pointer; transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease;
-    }
-    a.system-card:hover {
+    a.leaf-chip:hover {
       border-color: color-mix(in srgb, var(--sys-color, var(--accent)) 55%, var(--border));
-      box-shadow: 0 4px 14px rgba(0,0,0,.10); transform: translateY(-1px);
+      background: color-mix(in srgb, var(--sys-color, var(--accent)) 8%, var(--surface));
+      transform: translateY(-1px);
     }
-    a.system-card:focus-visible { outline: 2px solid var(--sys-color, var(--accent)); outline-offset: 2px; }
-    .system-card-left { display: flex; align-items: flex-start; gap: 12px; flex: 1 1 440px; min-width: 0; }
-    .system-card-icon {
-      width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center;
-      justify-content: center; font-size: 16px; flex-shrink: 0;
-      background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent); color: var(--sys-color, var(--accent));
+    a.leaf-chip .arr { color: var(--sys-color, var(--accent)); font-weight: 700; }
+
+    /* Sub-group (e.g. Lead Scrapers inside MAG Outbound Hub) */
+    .grp-block { border-top: 1px dashed var(--border); }
+    .grp-block:first-child { border-top: none; }
+    .grp-label {
+      display: flex; align-items: center; gap: 7px; padding: 12px 20px 0;
+      font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--text-muted);
     }
-    .system-card-name { font-weight: 800; font-size: 15px; color: var(--text); letter-spacing: -.01em; }
-    .system-card-sum { color: var(--text-muted); font-size: 13px; line-height: 1.45; margin-top: 2px; }
-    .system-card-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .grp-label .grp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sys-color, var(--accent)); flex-shrink: 0; }
+    .grp-block .leaf-wrap { padding-top: 8px; }
 
     .empty-state {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
@@ -195,6 +164,7 @@
 
     @media (max-width: 720px) {
       .dept-header, .sys-header { flex-wrap: wrap; }
+      .leaf-sys-note { display: none; }
     }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
@@ -232,10 +202,11 @@
           </div>
         </div>
         <p class="header-desc">
-          The big-picture health of everything built for MAG. Group by
-          <strong>Department</strong> to see each team's workflows (expand a department, then a
-          system), or by <strong>System</strong> to see the Major MAG Systems and what depends on what.
-          <span class="head-info" data-info="A roll-up of every live Database Automation, Claude Code Routine and n8n Workflow across MAG, grouped by department or by major system." data-src="Live telemetry from /api/operations/db-automations, /api/operations/claude-routines and /api/operations/n8n-automations (same sources as the MAG Systems page)."></span>
+          A high-level map of the systems we've built for MAG, grouped by
+          <strong>department</strong>. Expand a department to see its systems and what each one covers.
+          For the live backend detail — the schedule, status and last run of every underlying
+          automation — use <strong>See backend processes</strong>.
+          <span class="head-info" data-info="A plain-language overview of MAG's automation systems, organised by department (Sales, Marketing, Operations). It shows what's in place at a glance; the technical backend detail lives on the MAG Systems page." data-src="The health counters at the top are live from /api/operations/db-automations, /api/operations/claude-routines and /api/operations/n8n-automations. The department map below is a curated high-level view."></span>
         </p>
       </div>
 
@@ -258,21 +229,17 @@
         </div>
       </div>
 
-      <!-- Group-by control -->
+      <!-- Section bar -->
       <div class="group-bar">
         <div class="group-left">
-          <span class="lbl">Group by:</span>
-          <div class="segmented" id="groupToggle" role="tablist" aria-label="Group by">
-            <button type="button" data-group="dept" class="active" role="tab" aria-selected="true" onclick="setGroup('dept')">Department</button>
-            <button type="button" data-group="system" role="tab" aria-selected="false" onclick="setGroup('system')">System</button>
-          </div>
+          <span class="lbl">Systems by department</span>
         </div>
-        <span class="tz-note">All times are Philippine time.</span>
+        <a class="backend-btn" href="mag_systems.html">See backend processes <span class="ar">→</span></a>
       </div>
 
       <!-- Content -->
       <div id="ovContainer">
-        <div class="empty-state">Loading all MAG automations across DB, Claude Code, and n8n…</div>
+        <div class="empty-state">Loading the MAG systems map…</div>
       </div>
     </main>
   </div>
@@ -284,127 +251,183 @@
     renderAiAutomationSidebar('ai-overview');
 
     // =========================================================================
-    // Departments (the 4 MAG depts). `category` from the catalog maps here:
-    //   Sales / Marketing / Operations -> same; everything else (General) -> AI & Automation.
+    // CURATED, HIGH-LEVEL OVERVIEW TREE (static, for non-technical viewers).
+    // Only the systems/leaves curated here are shown — a plain "what's in place"
+    // map. The live backend detail (every underlying automation, its schedule /
+    // status / last-run) lives on mag_systems.html, reached via the
+    // "See backend processes" button. The 3 KPI cards up top STAY live.
     // =========================================================================
-    var DEPTS = [
-      { id: 'sales',      name: 'Sales',           color: '#2563eb' },
-      { id: 'marketing',  name: 'Marketing',       color: '#7c3aed' },
-      { id: 'operations', name: 'Operations',      color: '#0d9488' },
-      { id: 'ai',         name: 'AI & Automation', color: '#e11d48' }
+    var TREE = [
+      {
+        id: 'sales', name: 'Sales', color: '#2563eb',
+        systems: [
+          {
+            name: 'Dashboard', icon: '📊',
+            leaves: [
+              { name: 'Sales & Enquiries', href: 'sales_enquiries.html' },
+              { name: 'Conference', href: 'sales_conference.html' },
+              { name: 'Inbound', href: 'sales_inbound.html' },
+              { name: 'Outbound', href: 'sales_outbound.html' },
+              { name: 'Post Conference', href: 'sales_post_conference.html' },
+              { name: 'Trojan Horse', href: 'sales_trojan_horse.html' }
+            ]
+          },
+          {
+            name: 'MAG Outbound Hub', icon: '🚀',
+            groups: [
+              { name: 'Lead Scrapers',       leaves: ['Instagram', 'LinkedIn Scrapers', 'Education Sector', 'Cold'] },
+              { name: 'Batch Mailers',       leaves: ['Social Media', 'Cold', 'Education Sector'] },
+              { name: 'Follow-up Sequences', leaves: ['Social Media', 'Cold', 'Education Sector'] },
+              { name: 'Sales Gmail Routers', leaves: ['Social Media', 'Cold', 'Education Sector'] }
+            ]
+          },
+          {
+            name: 'Proposal Automations', icon: '📑',
+            leaves: ['Keynote Proposal', 'Interactive Keynote Proposal', 'Team Offsite Proposal', 'Uncharted Ice Proposal', 'Proposal Router']
+          }
+        ]
+      },
+      {
+        id: 'marketing', name: 'Marketing', color: '#7c3aed',
+        systems: [
+          {
+            name: 'Dashboard', icon: '📊',
+            leaves: [
+              { name: 'ROI', href: 'roi.html' },
+              { name: 'ROAS', href: 'roas.html' },
+              { name: 'EDM', href: 'edm.html' },
+              { name: 'Website & Search', href: 'website_search.html' },
+              { name: 'Executive X' },
+              { name: 'Outreach Partners', href: 'email_partners.html' },
+              { name: 'Socials', href: 'social_platforms.html' }
+            ]
+          },
+          { name: 'Calendly-AC UTM Tracker', icon: '🔗', note: 'Tags Calendly bookings with their UTM source for attribution.' }
+        ]
+      },
+      {
+        id: 'operations', name: 'Operations', color: '#0d9488',
+        systems: [
+          {
+            name: 'Dashboard', icon: '📊',
+            leaves: [
+              { name: 'Buyer Analysis', href: 'mag_buyer_sheet.html' },
+              { name: 'Invoices', href: 'invoice_tracking.html' }
+            ]
+          },
+          { name: 'Bureau Batch Mailer', icon: '📨', note: 'Prepares first-touch outreach drafts for bureau leads.' },
+          {
+            name: 'Email Responding Automations', icon: '✉️',
+            leaves: ['Renew Gmail Watch', 'Renew Gmail Watch']
+          }
+        ]
+      }
     ];
-    function deptOf(category) {
-      var c = String(category || '').toLowerCase();
-      if (c.indexOf('sale') === 0) return 'sales';
-      if (c === 'marketing') return 'marketing';
-      if (c === 'operations') return 'operations';
-      return 'ai'; // General + anything unmapped
-    }
 
-    // State
-    var allItems = [];
-    var activeGroup = 'dept';
-    var openDepts = { sales: true };   // first department open by default
-    var openSys = {};                   // keyed by "deptId::sysId"
+    // Which accordions are open. First department open by default.
+    var openDepts = { sales: true };
+    var openSys = {};   // keyed by "deptId::systemName"
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
     function esc(s) {
       if (s === null || s === undefined) return '';
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-    function formatSchedulePH(it) {
-      var s = (it && (it.cronHuman || it.scheduleDesc)) || '';
-      s = s.replace(/\s*\(cron:[^)]*\)/gi, '');
-      s = s.replace(/\s*\([^)]*UTC[^)]*\)/gi, '');
-      s = s.replace(/Monday through Friday/gi, 'Daily Mon–Fri');
-      s = s.replace(/Mon[–-]Fri/g, 'Daily Mon–Fri');
-      s = s.replace(/\s{2,}/g, ' ').trim();
-      return s || 'On-Demand';
+
+    // ---- counts / shape ----
+    function hasChildren(sys) { return !!(sys.leaves || sys.groups); }
+    function leafCountOfSystem(sys) {
+      if (sys.leaves) return sys.leaves.length;
+      if (sys.groups) return sys.groups.reduce(function (n, g) { return n + (g.leaves ? g.leaves.length : 0); }, 0);
+      return 0;
     }
-    function timeAgo(iso) {
-      if (!iso) return '—';
-      var d = new Date(iso);
-      var diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
-      if (diffSec < 60) return 'Just now';
-      var m = Math.floor(diffSec / 60); if (m < 60) return m + 'm ago';
-      var h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
-      var dd = Math.floor(h / 24);
-      if (dd === 1) return 'Yesterday';
-      if (dd < 30) return dd + 'd ago';
-      return d.toLocaleDateString('en-AU', { month: 'short', day: 'numeric' });
+
+    // ---- leaf / group rendering ----
+    function leafChip(leaf) {
+      var l = (typeof leaf === 'string') ? { name: leaf } : (leaf || {});
+      if (l.href) {
+        return '<a class="leaf-chip" href="' + esc(l.href) + '">' + esc(l.name) + ' <span class="arr">→</span></a>';
+      }
+      return '<span class="leaf-chip">' + esc(l.name) + '</span>';
     }
-    function formatFullDate(iso) {
-      if (!iso) return 'No execution logged yet';
-      return new Date(iso).toLocaleString('en-AU', {
-        year: 'numeric', month: 'short', day: 'numeric',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short'
-      });
+    function leavesWrap(leaves) {
+      return '<div class="leaf-wrap">' + (leaves || []).map(leafChip).join('') + '</div>';
     }
+    function systemBodyHtml(sys) {
+      if (sys.leaves) return leavesWrap(sys.leaves);
+      if (sys.groups) {
+        return sys.groups.map(function (g) {
+          return '<div class="grp-block">' +
+            '<div class="grp-label"><span class="grp-dot"></span>' + esc(g.name) + '</div>' +
+            leavesWrap(g.leaves) +
+          '</div>';
+        }).join('');
+      }
+      return '';
+    }
+
+    // ---- toggles ----
+    function toggleDept(id) { openDepts[id] = !openDepts[id]; renderTree(); }
+    function toggleSys(key) { openSys[key] = !openSys[key]; renderTree(); }
+
+    function systemHtml(dept, sys) {
+      // Leaf system (no children): a flat, non-expandable row.
+      if (!hasChildren(sys)) {
+        return '<div class="sys-block leaf-sys" style="--sys-color:' + dept.color + '">' +
+          '<div class="sys-header">' +
+            '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + (sys.icon || '•') + '</span>' +
+              '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
+            (sys.note ? '<span class="leaf-sys-note">' + esc(sys.note) + '</span>' : '') +
+          '</div>' +
+        '</div>';
+      }
+      var key = dept.id + '::' + sys.name;
+      var open = !!openSys[key];
+      var count = leafCountOfSystem(sys);
+      return '<div class="sys-block' + (open ? '' : ' collapsed') + '" style="--sys-color:' + dept.color + '">' +
+        '<div class="sys-header" role="button" tabindex="0" onclick="toggleSys(\'' + esc(key) + '\')" ' +
+          'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSys(\'' + esc(key) + '\');}">' +
+          '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + (sys.icon || '•') + '</span>' +
+            '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
+          '<div class="dept-right">' +
+            '<span class="count-chip">' + count + ' item' + (count === 1 ? '' : 's') + '</span>' +
+            '<span class="chevron">▼</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sys-body">' + systemBodyHtml(sys) + '</div>' +
+      '</div>';
+    }
+
+    function deptHtml(dept) {
+      var open = !!openDepts[dept.id];
+      var n = dept.systems.length;
+      return '<section class="dept-card' + (open ? '' : ' collapsed') + '" style="--dept-color:' + dept.color + '">' +
+        '<div class="dept-header" role="button" tabindex="0" onclick="toggleDept(\'' + dept.id + '\')" ' +
+          'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleDept(\'' + dept.id + '\');}">' +
+          '<div class="dept-title-wrap"><span class="dept-dot"></span><h2 class="dept-title">' + esc(dept.name) + '</h2></div>' +
+          '<div class="dept-right">' +
+            '<span class="count-chip">' + n + ' system' + (n === 1 ? '' : 's') + '</span>' +
+            '<span class="chevron">▼</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="dept-body">' + dept.systems.map(function (s) { return systemHtml(dept, s); }).join('') + '</div>' +
+      '</section>';
+    }
+
+    function renderTree() {
+      var c = document.getElementById('ovContainer');
+      if (!c) return;
+      c.innerHTML = '<div class="ov-stack">' + TREE.map(deptHtml).join('') + '</div>';
+    }
+
+    // =========================================================================
+    // KPI cards — stay LIVE (roll-up of every active automation across DB,
+    // Claude Code and n8n). Independent of the curated tree above.
+    // =========================================================================
     function isHealthy(it) { return it.status === 'succeeded' || it.status === 'active'; }
     function isIssue(it)   { return it.status === 'failed' || it.status === 'warning'; }
 
-    function statusPill(it) {
-      if (it.active === false || it.status === 'inactive')
-        return '<span class="pill muted" style="opacity:.75">' + esc(it.statusLabel || 'Paused') + '</span>';
-      var cls = 'pill';
-      if (it.status === 'succeeded') cls += ' pos';
-      else if (it.status === 'warning' || it.status === 'pending') cls += ' partial';
-      else if (it.status === 'failed') cls += ' neg';
-      else cls += ' pos';
-      return '<span class="' + cls + '">' + esc(it.statusLabel || it.status || 'Active') + '</span>';
-    }
-    function sourceBadge(source) {
-      if (source === 'db') return '<span class="src-badge src-db">DB</span>';
-      if (source === 'claude') return '<span class="src-badge src-claude">Claude</span>';
-      if (source === 'n8n') return '<span class="src-badge src-n8n">n8n</span>';
-      return '<span class="src-badge src-app">App</span>';
-    }
-    function linkCell(it) {
-      if (it.sysId === 'dashboard' && typeof DASHBOARD_PAGES !== 'undefined' && DASHBOARD_PAGES[it.slug]) {
-        var pg = DASHBOARD_PAGES[it.slug];
-        return '<a class="link-chip" href="' + esc(pg.href) + '">' + esc(pg.label) + ' →</a>';
-      }
-      if (typeof IMAG_LINKS !== 'undefined' && IMAG_LINKS[it.slug]) {
-        return '<a class="link-chip" href="' + esc(IMAG_LINKS[it.slug]) + '" target="_blank" rel="noopener">Guide ↗</a>';
-      }
-      return '<span class="muted" style="font-size:12px">—</span>';
-    }
-
-    function resolvePlacement(source, item) {
-      var k1 = source + ':' + (item.slug || item.id);
-      if (PLACEMENT_MAP[k1]) return PLACEMENT_MAP[k1];
-      if (PLACEMENT_MAP[item.slug]) return PLACEMENT_MAP[item.slug];
-      if (PLACEMENT_MAP[item.id]) return PLACEMENT_MAP[item.id];
-      return { sys: 'others', group: 'others-internal' };
-    }
-    function normalizeItem(source, raw) {
-      var placement = resolvePlacement(source, raw);
-      var isActive = (raw.active === undefined) ? true : Boolean(raw.active);
-      return {
-        source: source,
-        id: raw.id,
-        slug: raw.slug || raw.id,
-        name: raw.name,
-        category: raw.category || 'General',
-        description: raw.description || '',
-        scheduleDesc: raw.scheduleDesc || '',
-        cronHuman: raw.cronHuman || '',
-        workflowName: raw.workflowName || '',
-        status: raw.status || 'active',
-        statusLabel: raw.statusLabel || (isActive ? 'Active' : 'Paused'),
-        active: isActive,
-        lastRunAt: raw.lastRunAt || null,
-        sysId: placement.sys
-      };
-    }
-
-    // -------------------------------------------------------------------------
-    // Data loading
-    // -------------------------------------------------------------------------
-    function loadOverview(isFresh) {
+    function loadKPIs(isFresh) {
       var label = document.getElementById('lastUpdatedLabel');
       var refreshBtn = document.getElementById('refreshBtn');
       if (refreshBtn) refreshBtn.disabled = true;
@@ -417,186 +440,41 @@
         fetchJSON('/api/operations/n8n-automations' + qs).catch(function () { return { automations: [] }; })
       ]).then(function (res) {
         if (refreshBtn) refreshBtn.disabled = false;
-        var db = (res[0].automations || []).map(function (it) { return normalizeItem('db', it); }).filter(function (it) { return it.active; });
-        var cl = (res[1].routines || []).map(function (it) { return normalizeItem('claude', it); }).filter(function (it) { return it.active; });
-        var n8 = (res[2].automations || []).map(function (it) { return normalizeItem('n8n', it); }).filter(function (it) { return it.active; });
-        allItems = db.concat(cl, n8);
+        var isActive = function (it) { return (it.active === undefined) ? true : Boolean(it.active); };
+        var db = (res[0].automations || []).filter(isActive);
+        var cl = (res[1].routines   || []).filter(isActive);
+        var n8 = (res[2].automations || []).filter(isActive);
+        var all = db.concat(cl, n8);
 
-        updateKPIs(db.length, cl.length, n8.length);
+        var total = all.length;
+        var healthy = all.filter(isHealthy).length;
+        var issues = all.filter(isIssue).length;
+        var pct = total > 0 ? Math.round((healthy / total) * 100) : 100;
+
+        document.getElementById('kpiActive').textContent = total;
+        document.getElementById('kpiBreakdown').textContent = db.length + ' DB · ' + cl.length + ' Claude · ' + n8.length + ' n8n';
+        document.getElementById('kpiHealthy').innerHTML = healthy + ' <small>(' + pct + '%)</small>';
+        var issuesEl = document.getElementById('kpiIssues');
+        issuesEl.textContent = issues;
+        issuesEl.style.color = issues > 0 ? '#f0a63b' : 'var(--text-muted)';
+
         if (label) {
           label.textContent = 'Last synced ' + new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
-        render();
-      }).catch(function (err) {
+      }).catch(function () {
         if (refreshBtn) refreshBtn.disabled = false;
-        if (label) label.textContent = 'Sync error';
-        document.getElementById('ovContainer').innerHTML =
-          '<div class="empty-state" style="color:var(--neg)">Failed to load automations: ' + esc(err.message || 'Unknown error') + '</div>';
+        if (label) label.textContent = 'Live status unavailable';
       });
     }
 
-    function updateKPIs(dbCount, claudeCount, n8nCount) {
-      var total = allItems.length;
-      var healthy = allItems.filter(isHealthy).length;
-      var issues = allItems.filter(isIssue).length;
-      var pct = total > 0 ? Math.round((healthy / total) * 100) : 100;
+    // The Refresh button markup calls loadOverview(true) — keep it working.
+    function loadOverview(isFresh) { loadKPIs(isFresh); }
 
-      document.getElementById('kpiActive').textContent = total;
-      document.getElementById('kpiBreakdown').textContent = dbCount + ' DB · ' + claudeCount + ' Claude · ' + n8nCount + ' n8n';
-      document.getElementById('kpiHealthy').innerHTML = healthy + ' <small>(' + pct + '%)</small>';
-      var issuesEl = document.getElementById('kpiIssues');
-      issuesEl.textContent = issues;
-      issuesEl.style.color = issues > 0 ? '#f0a63b' : 'var(--text-muted)';
-    }
-
-    // -------------------------------------------------------------------------
-    // Toggles
-    // -------------------------------------------------------------------------
-    function setGroup(g) {
-      activeGroup = g;
-      document.querySelectorAll('#groupToggle button[data-group]').forEach(function (b) {
-        var on = b.getAttribute('data-group') === g;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      render();
-    }
-    function toggleDept(id) {
-      openDepts[id] = !openDepts[id];
-      render();
-    }
-    function toggleSys(key) {
-      openSys[key] = !openSys[key];
-      render();
-    }
-
-    // -------------------------------------------------------------------------
-    // Rendering
-    // -------------------------------------------------------------------------
-    function tableHtml(items) {
-      var rows = items.map(function (it) {
-        return '<tr>' +
-          '<td>' +
-            '<div class="fn-name">' + esc(it.name) + '</div>' +
-            '<div class="fn-meta-row">' + sourceBadge(it.source) +
-              (it.workflowName ? '<span class="muted" style="font-size:11px;">' + esc(it.workflowName) + '</span>' : '') +
-            '</div>' +
-          '</td>' +
-          '<td><div class="desc-cell">' + esc(it.description) + '</div></td>' +
-          '<td><div class="sched-cell">' + esc(formatSchedulePH(it)) + '</div></td>' +
-          '<td>' + statusPill(it) + '</td>' +
-          '<td><div class="time-cell" title="' + esc(formatFullDate(it.lastRunAt)) + '">' + esc(timeAgo(it.lastRunAt)) + '</div></td>' +
-          '<td>' + linkCell(it) + '</td>' +
-        '</tr>';
-      }).join('');
-      return '<div class="table-container"><table class="ov-table"><thead><tr>' +
-        '<th style="min-width:210px">Workflow</th>' +
-        '<th style="min-width:260px">What it does</th>' +
-        '<th style="min-width:150px">Schedule</th>' +
-        '<th style="min-width:105px">Status</th>' +
-        '<th style="min-width:100px">Last run</th>' +
-        '<th style="min-width:110px">Guide / Page</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
-    }
-
-    function renderDeptView() {
-      var html = '';
-      DEPTS.forEach(function (dept) {
-        var deptItems = allItems.filter(function (it) { return deptOf(it.category) === dept.id; });
-        var open = !!openDepts[dept.id];
-        var issues = deptItems.filter(isIssue).length;
-        var healthChip = issues > 0
-          ? '<span class="health-chip has-issues">' + issues + ' issue' + (issues > 1 ? 's' : '') + '</span>'
-          : '<span class="health-chip">All healthy</span>';
-
-        html += '<section class="dept-card' + (open ? '' : ' collapsed') + '" style="--dept-color:' + dept.color + '">' +
-          '<div class="dept-header" role="button" tabindex="0" onclick="toggleDept(\'' + dept.id + '\')" ' +
-            'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleDept(\'' + dept.id + '\');}">' +
-            '<div class="dept-title-wrap"><span class="dept-dot"></span><h2 class="dept-title">' + esc(dept.name) + '</h2></div>' +
-            '<div class="dept-right">' + (deptItems.length ? healthChip : '') +
-              '<span class="count-chip">' + deptItems.length + ' automation' + (deptItems.length === 1 ? '' : 's') + '</span>' +
-              '<span class="chevron">▼</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="dept-body">' + renderSystemsInDept(dept, deptItems) + '</div>' +
-        '</section>';
-      });
-      return html;
-    }
-
-    function renderSystemsInDept(dept, deptItems) {
-      if (deptItems.length === 0) {
-        return '<div class="dept-empty">No active automations in this department right now.</div>';
-      }
-      var html = '';
-      SYSTEMS.forEach(function (sys) {
-        var sysItems = deptItems.filter(function (it) { return it.sysId === sys.id; });
-        if (sysItems.length === 0) return;
-        var key = dept.id + '::' + sys.id;
-        var open = !!openSys[key];
-        var issues = sysItems.filter(isIssue).length;
-        var chip = issues > 0
-          ? '<span class="health-chip has-issues">' + issues + ' issue' + (issues > 1 ? 's' : '') + '</span>'
-          : '<span class="health-chip">All healthy</span>';
-
-        html += '<div class="sys-block' + (open ? '' : ' collapsed') + '" style="--sys-color:' + sys.color + '">' +
-          '<div class="sys-header" role="button" tabindex="0" onclick="toggleSys(\'' + esc(key) + '\')" ' +
-            'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSys(\'' + esc(key) + '\');}">' +
-            '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + sys.icon + '</span>' +
-              '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
-            '<div class="dept-right">' + chip +
-              '<span class="count-chip">' + sysItems.length + '</span>' +
-              '<span class="chevron">▼</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="sys-body">' + tableHtml(sysItems) + '</div>' +
-        '</div>';
-      });
-      return html || '<div class="dept-empty">No systems to show.</div>';
-    }
-
-    function renderSystemView() {
-      var html = '<div class="system-cards">';
-      SYSTEMS.forEach(function (sys) {
-        var sysItems = allItems.filter(function (it) { return it.sysId === sys.id; });
-        var issues = sysItems.filter(isIssue).length;
-        var chip = issues > 0
-          ? '<span class="health-chip has-issues">' + issues + ' need' + (issues > 1 ? '' : 's') + ' attention</span>'
-          : '<span class="health-chip">All healthy</span>';
-
-        html += '<a class="system-card" href="mag_systems.html#sys-card-' + encodeURIComponent(sys.id) + '" style="--sys-color:' + sys.color + '" aria-label="Open ' + esc(sys.name) + ' in MAG Systems">' +
-          '<div class="system-card-left">' +
-            '<span class="system-card-icon" aria-hidden="true">' + sys.icon + '</span>' +
-            '<div><div class="system-card-name">' + esc(sys.name) + '</div>' +
-              '<div class="system-card-sum">' + esc(sys.summary) + '</div></div>' +
-          '</div>' +
-          '<div class="system-card-right">' +
-            '<span class="count-chip">' + sysItems.length + ' automation' + (sysItems.length === 1 ? '' : 's') + '</span>' +
-            chip +
-          '</div>' +
-        '</a>';
-      });
-      return html + '</div>';
-    }
-
-    function render() {
-      var c = document.getElementById('ovContainer');
-      if (!c) return;
-      if (!allItems.length) {
-        c.innerHTML = '<div class="empty-state">No active automations found.</div>';
-        return;
-      }
-      if (activeGroup === 'dept') {
-        c.innerHTML = '<div class="ov-stack">' + renderDeptView() + '</div>';
-      } else {
-        c.innerHTML = renderSystemView();
-      }
-    }
-
-    // Fill the one static head-info ⓘ, then load.
+    // Render the curated tree once, fill the info ⓘ, then load the live KPIs.
+    renderTree();
     if (typeof fillHeadInfo === 'function') fillHeadInfo();
-    loadOverview(false);
-    setInterval(function () { loadOverview(false); }, 120000);
+    loadKPIs(false);
+    setInterval(function () { loadKPIs(false); }, 120000);
   </script>
 </body>
 </html>
