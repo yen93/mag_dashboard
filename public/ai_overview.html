@@ -84,9 +84,8 @@
     }
     .dept-header {
       padding: 15px 20px; display: flex; align-items: center; justify-content: space-between;
-      gap: 14px; cursor: pointer; user-select: none; transition: background .15s ease;
+      gap: 14px; cursor: default;
     }
-    .dept-header:hover { background: color-mix(in srgb, var(--dept-color, var(--accent)) 4%, var(--surface)); }
     .dept-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dept-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dept-color, var(--accent)); flex-shrink: 0; }
     .dept-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.015em; color: var(--text); }
@@ -103,9 +102,7 @@
       width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
       border-radius: 6px; background: var(--surface-2);
     }
-    .dept-card.collapsed > .dept-header .chevron,
     .tnode.collapsed > .tnode-head .chevron { transform: rotate(-90deg); }
-    .dept-card.collapsed .dept-body { display: none; }
     .dept-body { border-top: 1px solid var(--border); }
 
     /* Nested tree node (expandable) + leaf row */
@@ -374,8 +371,8 @@
       }
     ];
 
-    // Which accordions are open. First department open by default; systems collapsed.
-    var openDepts = { sales: true };
+    // Departments are ALWAYS expanded (the default / floor view — you cannot collapse past it).
+    // Only systems and their sub-nodes collapse; they start collapsed.
     var openNodes = {};   // keyed by index-path, e.g. "sales.1.0"
 
     function esc(s) {
@@ -425,19 +422,16 @@
     }
 
     function toggleNode(key) { openNodes[key] = !openNodes[key]; renderTree(); }
-    function toggleDept(id) { openDepts[id] = !openDepts[id]; renderTree(); }
 
     function deptHtml(dept) {
-      var open = !!openDepts[dept.id];
       var n = dept.children.length;
       var body = dept.children.map(function (c, i) { return nodeHtml(c, dept.color, 0, dept.id + '.' + i); }).join('');
-      return '<section class="dept-card' + (open ? '' : ' collapsed') + '" style="--dept-color:' + dept.color + '">' +
-        '<div class="dept-header" role="button" tabindex="0" onclick="toggleDept(\'' + dept.id + '\')" ' +
-          'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleDept(\'' + dept.id + '\');}">' +
+      // Department is always open — no chevron, header not clickable.
+      return '<section class="dept-card" style="--dept-color:' + dept.color + '">' +
+        '<div class="dept-header">' +
           '<div class="dept-title-wrap"><span class="dept-dot"></span><h2 class="dept-title">' + esc(dept.name) + '</h2></div>' +
           '<div class="dept-right">' +
             '<span class="count-chip">' + n + ' system' + (n === 1 ? '' : 's') + '</span>' +
-            '<span class="chevron">▼</span>' +
           '</div>' +
         '</div>' +
         '<div class="dept-body">' + body + '</div>' +

@@ -49,11 +49,15 @@ CURATED DEPARTMENT TREE (2026-12-16 redesign) — the Group-by toggle (Departmen
 - Shape: NESTED DROPDOWNS, rendered by a single recursive `nodeHtml(node, color, depth, key)`.
   Department (Sales / Marketing / Operations — NOTE only 3; no "AI & Automation" dept) -> System ->
   sub-group -> item, to any depth. A node WITH children = a collapsible `.tnode` dropdown; a node
-  with NO children = a `.tleaf` row. First dept (Sales) open; ALL systems/sub-nodes collapsed by
-  default. Open-state keys: departments in `openDepts` by id; every other node in `openNodes` by its
-  INDEX-PATH (e.g. "sales.1.0") — index-based because node names repeat (Social Media, Cold,
-  Education Sector, Renew Gmail Watch). Dept chip = "N systems"; each expandable node shows a count
-  chip = its number of direct children. Indentation = inline `padding-left: 18 + depth*20 px`.
+  with NO children = a `.tleaf` row.
+- DEFAULT / FLOOR VIEW (2026-12-16 follow-up): ALL departments are ALWAYS expanded and NON-collapsible
+  — the dept header has no chevron, is not clickable, and the dept-body is always shown. This
+  "departments -> their systems" layout is the floor; you can expand systems downward but cannot
+  collapse past it. `openDepts`/`toggleDept` were removed; systems/sub-nodes still collapse (start
+  collapsed) via `openNodes`, keyed by INDEX-PATH (e.g. "sales.1.0") — index-based because node names
+  repeat (Social Media, Cold, Education Sector, Renew Gmail Watch). Dept chip = "N systems"; each
+  expandable node shows a count chip = its number of direct children. Indent = inline
+  `padding-left: 18 + depth*20 px`.
 - EVERY node carries: a plain-language `desc` (shown muted under the name) AND a link chip, per the
   2026-12-16 follow-up request ("nested dropdowns where each system has a description and an iMAG
   link / Dashboard tab link if it's under dashboard"):
