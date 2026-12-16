@@ -46,10 +46,22 @@ CURATED DEPARTMENT TREE (2026-12-16 redesign) — the Group-by toggle (Departmen
   a single STATIC, curated, non-technical accordion of ONLY the nodes a `TREE` literal in the inline
   script lists — a plain "what systems are in place" map, not live telemetry. Requested so the page
   reads for non-technical viewers; the live backend detail lives on mag_systems.html.
-- Shape: Department (Sales / Marketing / Operations — NOTE only 3; no "AI & Automation" dept) ->
-  System -> either a flat list of leaf CHIPS, or sub-GROUPS each with their own chips, or a leaf
-  system (no children, a flat row with an italic note, no chevron). First dept (Sales) open; systems
-  collapsed. Dept chip = "N systems"; expandable system chip = "N items".
+- Shape: NESTED DROPDOWNS, rendered by a single recursive `nodeHtml(node, color, depth, key)`.
+  Department (Sales / Marketing / Operations — NOTE only 3; no "AI & Automation" dept) -> System ->
+  sub-group -> item, to any depth. A node WITH children = a collapsible `.tnode` dropdown; a node
+  with NO children = a `.tleaf` row. First dept (Sales) open; ALL systems/sub-nodes collapsed by
+  default. Open-state keys: departments in `openDepts` by id; every other node in `openNodes` by its
+  INDEX-PATH (e.g. "sales.1.0") — index-based because node names repeat (Social Media, Cold,
+  Education Sector, Renew Gmail Watch). Dept chip = "N systems"; each expandable node shows a count
+  chip = its number of direct children. Indentation = inline `padding-left: 18 + depth*20 px`.
+- EVERY node carries: a plain-language `desc` (shown muted under the name) AND a link chip, per the
+  2026-12-16 follow-up request ("nested dropdowns where each system has a description and an iMAG
+  link / Dashboard tab link if it's under dashboard"):
+    * nodes under the "Dashboard" system have `page:` -> renders "Open tab →" to that dashboard .html
+    * every other node has `imag:` -> renders "iMAG guide ↗" (new tab) built from `IB` (= IMAG_BASE
+      from mag_systems_data.js, with a hardcoded fallback) + the guide path.
+  Link `<a>` uses onclick="event.stopPropagation()" so clicking it does NOT toggle the dropdown.
+  Two nodes intentionally have NO link: "Executive X" (no single dashboard page) renders plain.
 - The exact TREE (edit the `TREE` literal in ai_overview.html to change it — it is self-contained,
   it does NOT read SYSTEMS/PLACEMENT_MAP from mag_systems_data.js):
     Sales:
@@ -67,10 +79,11 @@ CURATED DEPARTMENT TREE (2026-12-16 redesign) — the Group-by toggle (Departmen
       Dashboard -> Buyer Analysis (mag_buyer_sheet.html), Invoices (invoice_tracking.html)
       Bureau Batch Mailer (leaf system, note only)
       Email Responding Automations -> Renew Gmail Watch, Renew Gmail Watch
-- Leaf links: only the dashboard-tab leaves link (to the real dashboard page a non-technical user
-  recognises); all other leaves are plain text (their backend detail is on mag_systems.html). Link
-  targets were verified to exist. Leaf chips use the dashboard tokens; department/system accordion
-  reuses the SAME dept-card/sys-block/chevron CSS as before.
+- CSS: department card unchanged (dept-card/dept-header/dept-dot/chevron). Tree uses `.tnode`
+  (+`.tnode-head`/`.tnode-body`) for expandables and `.tleaf` for leaf rows; `.sys-icon` reused for
+  node icons, `.tleaf-bullet` for icon-less leaves, `.node-link` for the link chips. The old
+  sys-block / leaf-wrap / leaf-chip / grp-* CSS and the group-vs-leaf split were REMOVED in favour
+  of the one recursive renderer. Dashboard page link targets were verified to exist.
 - Prompt-interpretation notes (from prompts/161226_ai_overview.txt): the spec listed `lead_scrapers`
   TWICE under MAG Outbound Hub — the 2nd (Social Media/Cold/Education Sector) was rendered as
   "Batch Mailers" (matches the existing taxonomy; Bureau was pulled out to Operations as

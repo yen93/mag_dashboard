@@ -75,7 +75,7 @@
     .backend-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
     .backend-btn .ar { font-weight: 800; }
 
-    /* Accordion (Department > System > items) */
+    /* Accordion: Department > System > sub-group > item (nested dropdowns) */
     .ov-stack { display: flex; flex-direction: column; gap: 14px; }
 
     .dept-card {
@@ -103,59 +103,47 @@
       width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
       border-radius: 6px; background: var(--surface-2);
     }
-    .collapsed > .dept-header .chevron,
-    .sys-block.collapsed > .sys-header .chevron { transform: rotate(-90deg); }
+    .dept-card.collapsed > .dept-header .chevron,
+    .tnode.collapsed > .tnode-head .chevron { transform: rotate(-90deg); }
     .dept-card.collapsed .dept-body { display: none; }
     .dept-body { border-top: 1px solid var(--border); }
 
-    /* System block inside a department */
-    .sys-block { border-bottom: 1px solid var(--border); }
-    .sys-block:last-child { border-bottom: none; }
-    .sys-header {
-      padding: 11px 20px; background: var(--surface-2); display: flex; align-items: center;
-      justify-content: space-between; gap: 10px; cursor: pointer; user-select: none;
-      transition: background .15s ease;
+    /* Nested tree node (expandable) + leaf row */
+    .tnode > .tnode-head, .tleaf {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 18px; border-top: 1px solid var(--border); transition: background .15s ease;
     }
-    .sys-header:hover { background: color-mix(in srgb, var(--sys-color, var(--accent)) 6%, var(--surface-2)); }
-    .sys-header-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .dept-body > .tnode:first-child > .tnode-head,
+    .dept-body > .tleaf:first-child,
+    .tnode-body > .tnode:first-child > .tnode-head,
+    .tnode-body > .tleaf:first-child { border-top: none; }
+
+    .tnode > .tnode-head { cursor: pointer; user-select: none; background: var(--surface-2); }
+    .tnode > .tnode-head:hover { background: color-mix(in srgb, var(--sys-color, var(--accent)) 7%, var(--surface-2)); }
+    .tnode.collapsed > .tnode-body { display: none; }
+    .tnode-body { background: var(--surface); }
+    .tleaf { background: var(--surface); }
+    .tleaf:hover { background: color-mix(in srgb, var(--sys-color, var(--accent)) 4%, var(--surface)); }
+
+    .tnode-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 auto; }
     .sys-icon {
       width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center;
       justify-content: center; font-size: 13px; flex-shrink: 0;
       background: color-mix(in srgb, var(--sys-color, var(--accent)) 14%, transparent); color: var(--sys-color, var(--accent));
     }
-    .sys-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
-    .sys-block.collapsed .sys-body { display: none; }
+    .tleaf-bullet { width: 7px; height: 7px; border-radius: 50%; background: var(--sys-color, var(--accent)); opacity: .5; flex-shrink: 0; margin-top: 5px; }
+    .tnode-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .tnode-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .tnode-desc { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+    .tnode-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
-    /* Leaf system (no children) — a flat row, no chevron */
-    .sys-block.leaf-sys .sys-header { cursor: default; }
-    .sys-block.leaf-sys .sys-header:hover { background: var(--surface-2); }
-    .leaf-sys-note { font-size: 12px; color: var(--text-muted); font-style: italic; text-align: right; }
-
-    /* Curated leaf chips + sub-groups (static overview tree) */
-    .leaf-wrap { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
-    .leaf-chip {
-      display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600;
-      color: var(--text); background: var(--surface); border: 1px solid var(--border);
-      border-radius: 8px; padding: 6px 11px; white-space: nowrap; text-decoration: none;
-      transition: all .15s ease;
+    .node-link {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600;
+      color: var(--accent); text-decoration: none; padding: 3px 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 7%, transparent); white-space: nowrap; transition: all .15s ease;
     }
-    a.leaf-chip:hover {
-      border-color: color-mix(in srgb, var(--sys-color, var(--accent)) 55%, var(--border));
-      background: color-mix(in srgb, var(--sys-color, var(--accent)) 8%, var(--surface));
-      transform: translateY(-1px);
-    }
-    a.leaf-chip .arr { color: var(--sys-color, var(--accent)); font-weight: 700; }
-
-    /* Sub-group (e.g. Lead Scrapers inside MAG Outbound Hub) */
-    .grp-block { border-top: 1px dashed var(--border); }
-    .grp-block:first-child { border-top: none; }
-    .grp-label {
-      display: flex; align-items: center; gap: 7px; padding: 12px 20px 0;
-      font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
-      color: var(--text-muted);
-    }
-    .grp-label .grp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sys-color, var(--accent)); flex-shrink: 0; }
-    .grp-block .leaf-wrap { padding-top: 8px; }
+    .node-link:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     .empty-state {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
@@ -163,8 +151,7 @@
     }
 
     @media (max-width: 720px) {
-      .dept-header, .sys-header { flex-wrap: wrap; }
-      .leaf-sys-note { display: none; }
+      .dept-header, .tnode > .tnode-head, .tleaf { flex-wrap: wrap; }
     }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
@@ -203,10 +190,11 @@
         </div>
         <p class="header-desc">
           A high-level map of the systems we've built for MAG, grouped by
-          <strong>department</strong>. Expand a department to see its systems and what each one covers.
+          <strong>department</strong>. Expand a department, then a system, to see what each one covers
+          — every system has a short description and a link to its dashboard tab or iMAG guide.
           For the live backend detail — the schedule, status and last run of every underlying
           automation — use <strong>See backend processes</strong>.
-          <span class="head-info" data-info="A plain-language overview of MAG's automation systems, organised by department (Sales, Marketing, Operations). It shows what's in place at a glance; the technical backend detail lives on the MAG Systems page." data-src="The health counters at the top are live from /api/operations/db-automations, /api/operations/claude-routines and /api/operations/n8n-automations. The department map below is a curated high-level view."></span>
+          <span class="head-info" data-info="A plain-language overview of MAG's automation systems, organised by department (Sales, Marketing, Operations). Expand each system to read what it does and open its dashboard tab or iMAG guide. The technical backend detail lives on the MAG Systems page." data-src="The health counters at the top are live from /api/operations/db-automations, /api/operations/claude-routines and /api/operations/n8n-automations. The department map below is a curated high-level view."></span>
         </p>
       </div>
 
@@ -252,81 +240,143 @@
 
     // =========================================================================
     // CURATED, HIGH-LEVEL OVERVIEW TREE (static, for non-technical viewers).
-    // Only the systems/leaves curated here are shown — a plain "what's in place"
-    // map. The live backend detail (every underlying automation, its schedule /
-    // status / last-run) lives on mag_systems.html, reached via the
-    // "See backend processes" button. The 3 KPI cards up top STAY live.
+    // A nested set of dropdowns: Department > System > sub-group > item. Every
+    // node carries a plain-language description and (where one exists) a link:
+    //   - nodes UNDER the "Dashboard" system link to their dashboard tab (page)
+    //   - every other node links to its iMAG guide (imag)
+    // Only the systems/leaves curated here are shown. The live backend detail
+    // (schedule / status / last-run of every underlying automation) lives on
+    // mag_systems.html, reached via the "See backend processes" button. The 3
+    // KPI cards up top STAY live (fetched from /api/operations/*).
     // =========================================================================
+    var IB = (typeof IMAG_BASE !== 'undefined' && IMAG_BASE)
+      ? IMAG_BASE
+      : 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
+
     var TREE = [
       {
         id: 'sales', name: 'Sales', color: '#2563eb',
-        systems: [
+        children: [
           {
-            name: 'Dashboard', icon: '📊',
-            leaves: [
-              { name: 'Sales & Enquiries', href: 'sales_enquiries.html' },
-              { name: 'Conference', href: 'sales_conference.html' },
-              { name: 'Inbound', href: 'sales_inbound.html' },
-              { name: 'Outbound', href: 'sales_outbound.html' },
-              { name: 'Post Conference', href: 'sales_post_conference.html' },
-              { name: 'Trojan Horse', href: 'sales_trojan_horse.html' }
+            name: 'Dashboard', icon: '📊', page: 'sales_overview.html',
+            desc: 'The Sales section of MAG Metrics — live pipeline, enquiry and conference reporting.',
+            children: [
+              { name: 'Sales & Enquiries', page: 'sales_enquiries.html', desc: 'Enquiry volume and the ActiveCampaign sales pipeline.' },
+              { name: 'Conference', page: 'sales_conference.html', desc: 'Conference deal KPIs and performance.' },
+              { name: 'Inbound', page: 'sales_inbound.html', desc: 'Inbound-enquiry LIV deals tracked per financial year.' },
+              { name: 'Outbound', page: 'sales_outbound.html', desc: 'Cold and social-media outreach deals per financial year.' },
+              { name: 'Post Conference', page: 'sales_post_conference.html', desc: 'Won deals plus post-conference gift and video upsells.' },
+              { name: 'Trojan Horse', page: 'sales_trojan_horse.html', desc: 'Project Trojan Horse and Executive X Master debrief ratios.' }
             ]
           },
           {
-            name: 'MAG Outbound Hub', icon: '🚀',
-            groups: [
-              { name: 'Lead Scrapers',       leaves: ['Instagram', 'LinkedIn Scrapers', 'Education Sector', 'Cold'] },
-              { name: 'Batch Mailers',       leaves: ['Social Media', 'Cold', 'Education Sector'] },
-              { name: 'Follow-up Sequences', leaves: ['Social Media', 'Cold', 'Education Sector'] },
-              { name: 'Sales Gmail Routers', leaves: ['Social Media', 'Cold', 'Education Sector'] }
+            name: 'MAG Outbound Hub', icon: '🚀', imag: IB + 'sales/outbound-lead-response-automation',
+            desc: 'End-to-end outbound engine: scrapes prospects, sends first-touch mailers, runs follow-ups and routes replies.',
+            children: [
+              {
+                name: 'Lead Scrapers',
+                desc: 'Automated prospect discovery across Instagram, LinkedIn, the education sector and cold directories.',
+                children: [
+                  { name: 'Instagram', imag: IB + 'sales/instagram-story-scraper', desc: 'Scrapes Instagram story engagers as leads.' },
+                  { name: 'LinkedIn Scrapers', imag: IB + 'sales/linkedin-outbound-sales-automations', desc: 'Finds leads from LinkedIn comments, companies and competitors.' },
+                  { name: 'Education Sector', imag: IB + 'sales/education-sector-lead-finder', desc: 'Discovers school and association leads.' },
+                  { name: 'Cold', imag: IB + 'sales/cold-leads-scraper', desc: 'Scrapes cold prospect directories.' }
+                ]
+              },
+              {
+                name: 'Batch Mailers', imag: IB + 'sales/sales-batch-mailer',
+                desc: 'Prepares personalized first-touch outreach drafts in Gmail.',
+                children: [
+                  { name: 'Social Media', imag: IB + 'sales/sales-batch-mailer', desc: 'First-touch drafts for social-media leads.' },
+                  { name: 'Cold', imag: IB + 'sales/sales-batch-mailer', desc: 'First-touch drafts for cold leads.' },
+                  { name: 'Education Sector', imag: IB + 'sales/education-sector-batch-mailer', desc: 'First-touch drafts for education-sector leads.' }
+                ]
+              },
+              {
+                name: 'Follow-up Sequences', imag: IB + 'sales/ac-notes-automation-follow-up-sequence',
+                desc: 'Multi-step follow-up engines with ActiveCampaign timeline logging.',
+                children: [
+                  { name: 'Social Media', imag: IB + 'sales/social-media-scrolling-strategy-automation', desc: 'Follow-up sequence for social-media leads.' },
+                  { name: 'Cold', imag: IB + 'sales/cold-leads-follow-up-sequence', desc: 'Follow-up sequence for cold leads.' },
+                  { name: 'Education Sector', imag: IB + 'sales/education-sector-follow-ups-1-to-3', desc: 'Follow-up sequence for education-sector leads.' }
+                ]
+              },
+              {
+                name: 'Sales Gmail Routers', imag: IB + 'sales/outbound-lead-response-automation',
+                desc: 'Classifies inbound replies and cleans up bounced emails across outbound channels.',
+                children: [
+                  { name: 'Social Media', imag: IB + 'sales/social-media-scrolling-strategy-automation', desc: 'Routes replies from social-media outreach.' },
+                  { name: 'Cold', imag: IB + 'sales/outbound-lead-response-automation', desc: 'Routes replies from cold outreach.' },
+                  { name: 'Education Sector', imag: IB + 'sales/education-leads-gmail-label-watchers', desc: 'Routes replies from education-sector outreach.' }
+                ]
+              }
             ]
           },
           {
-            name: 'Proposal Automations', icon: '📑',
-            leaves: ['Keynote Proposal', 'Interactive Keynote Proposal', 'Team Offsite Proposal', 'Uncharted Ice Proposal', 'Proposal Router']
+            name: 'Proposal Automations', icon: '📑', imag: IB + 'sales/proposal-automation',
+            desc: 'AI proposal builders that read demo notes and Fathom transcripts and tailor Google Slides decks.',
+            children: [
+              { name: 'Keynote Proposal', imag: IB + 'sales/proposal-automation', desc: 'Crossing-the-Ice keynote proposal builder.' },
+              { name: 'Interactive Keynote Proposal', imag: IB + 'sales/proposal-automation', desc: 'Interactive keynote proposal builder.' },
+              { name: 'Team Offsite Proposal', imag: IB + 'sales/proposal-automation', desc: 'Team offsite proposal builder.' },
+              { name: 'Uncharted Ice Proposal', imag: IB + 'sales/proposal-automation', desc: 'Uncharted Ice proposal builder.' },
+              { name: 'Proposal Router', imag: IB + 'sales/proposal-automation', desc: 'Routes incoming demo notes to the right proposal builder.' }
+            ]
           }
         ]
       },
       {
         id: 'marketing', name: 'Marketing', color: '#7c3aed',
-        systems: [
+        children: [
           {
-            name: 'Dashboard', icon: '📊',
-            leaves: [
-              { name: 'ROI', href: 'roi.html' },
-              { name: 'ROAS', href: 'roas.html' },
-              { name: 'EDM', href: 'edm.html' },
-              { name: 'Website & Search', href: 'website_search.html' },
-              { name: 'Executive X' },
-              { name: 'Outreach Partners', href: 'email_partners.html' },
-              { name: 'Socials', href: 'social_platforms.html' }
+            name: 'Dashboard', icon: '📊', page: 'marketing_overview.html',
+            desc: 'The Marketing section of MAG Metrics — spend, ROI, attribution, EDMs and socials.',
+            children: [
+              { name: 'ROI', page: 'roi.html', desc: 'Whole-business revenue vs marketing spend by financial year.' },
+              { name: 'ROAS', page: 'roas.html', desc: 'Return on ad spend by financial year (Google, Bing, Simple Digital).' },
+              { name: 'EDM', page: 'edm.html', desc: 'Email campaign performance and list health.' },
+              { name: 'Website & Search', page: 'website_search.html', desc: 'GA4 website traffic, phone enquiries, downloads and engagement.' },
+              { name: 'Executive X', desc: 'Executive X attendee sourcing and year-on-year performance.' },
+              { name: 'Outreach Partners', page: 'email_partners.html', desc: 'Partner and bureau outreach campaigns and deals.' },
+              { name: 'Socials', page: 'social_platforms.html', desc: 'Follower, reach and engagement stats across social platforms.' }
             ]
           },
-          { name: 'Calendly-AC UTM Tracker', icon: '🔗', note: 'Tags Calendly bookings with their UTM source for attribution.' }
+          {
+            name: 'Calendly-AC UTM Tracker', icon: '🔗', imag: IB + 'marketing/calendly-to-marketingiq-tracking-webhook',
+            desc: 'Tags Calendly bookings with their UTM source and reconciles the channel into ActiveCampaign.'
+          }
         ]
       },
       {
         id: 'operations', name: 'Operations', color: '#0d9488',
-        systems: [
+        children: [
           {
-            name: 'Dashboard', icon: '📊',
-            leaves: [
-              { name: 'Buyer Analysis', href: 'mag_buyer_sheet.html' },
-              { name: 'Invoices', href: 'invoice_tracking.html' }
+            name: 'Dashboard', icon: '📊', page: 'operations.html',
+            desc: 'The Operations section of MAG Metrics — buyer analysis and invoicing.',
+            children: [
+              { name: 'Buyer Analysis', page: 'mag_buyer_sheet.html', desc: 'AI-built buyer profiles from ActiveCampaign.' },
+              { name: 'Invoices', page: 'invoice_tracking.html', desc: 'Xero invoice tracking (read-only).' }
             ]
           },
-          { name: 'Bureau Batch Mailer', icon: '📨', note: 'Prepares first-touch outreach drafts for bureau leads.' },
           {
-            name: 'Email Responding Automations', icon: '✉️',
-            leaves: ['Renew Gmail Watch', 'Renew Gmail Watch']
+            name: 'Bureau Batch Mailer', icon: '📨', imag: IB + 'sales/sales-batch-mailer',
+            desc: 'Prepares first-touch outreach drafts for bureau leads.'
+          },
+          {
+            name: 'Email Responding Automations', icon: '✉️', imag: IB + 'general/mag-gmail-assistant-gw-add-on',
+            desc: 'Keeps Gmail inbox-watch subscriptions alive so the reply-routing automations keep working.',
+            children: [
+              { name: 'Renew Gmail Watch', imag: IB + 'general/mag-gmail-assistant-gw-add-on', desc: 'Renews the Gmail watch subscription.' },
+              { name: 'Renew Gmail Watch', imag: IB + 'general/mag-gmail-assistant-gw-add-on', desc: 'Renews a second Gmail watch subscription.' }
+            ]
           }
         ]
       }
     ];
 
-    // Which accordions are open. First department open by default.
+    // Which accordions are open. First department open by default; systems collapsed.
     var openDepts = { sales: true };
-    var openSys = {};   // keyed by "deptId::systemName"
+    var openNodes = {};   // keyed by index-path, e.g. "sales.1.0"
 
     function esc(s) {
       if (s === null || s === undefined) return '';
@@ -334,73 +384,53 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    // ---- counts / shape ----
-    function hasChildren(sys) { return !!(sys.leaves || sys.groups); }
-    function leafCountOfSystem(sys) {
-      if (sys.leaves) return sys.leaves.length;
-      if (sys.groups) return sys.groups.reduce(function (n, g) { return n + (g.leaves ? g.leaves.length : 0); }, 0);
-      return 0;
-    }
+    function hasKids(n) { return !!(n.children && n.children.length); }
 
-    // ---- leaf / group rendering ----
-    function leafChip(leaf) {
-      var l = (typeof leaf === 'string') ? { name: leaf } : (leaf || {});
-      if (l.href) {
-        return '<a class="leaf-chip" href="' + esc(l.href) + '">' + esc(l.name) + ' <span class="arr">→</span></a>';
-      }
-      return '<span class="leaf-chip">' + esc(l.name) + '</span>';
-    }
-    function leavesWrap(leaves) {
-      return '<div class="leaf-wrap">' + (leaves || []).map(leafChip).join('') + '</div>';
-    }
-    function systemBodyHtml(sys) {
-      if (sys.leaves) return leavesWrap(sys.leaves);
-      if (sys.groups) {
-        return sys.groups.map(function (g) {
-          return '<div class="grp-block">' +
-            '<div class="grp-label"><span class="grp-dot"></span>' + esc(g.name) + '</div>' +
-            leavesWrap(g.leaves) +
-          '</div>';
-        }).join('');
-      }
+    function linkChip(n) {
+      if (n.page) return '<a class="node-link" href="' + esc(n.page) + '" onclick="event.stopPropagation()">Open tab →</a>';
+      if (n.imag) return '<a class="node-link" href="' + esc(n.imag) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">iMAG guide ↗</a>';
       return '';
     }
 
-    // ---- toggles ----
-    function toggleDept(id) { openDepts[id] = !openDepts[id]; renderTree(); }
-    function toggleSys(key) { openSys[key] = !openSys[key]; renderTree(); }
+    // ---- recursive node renderer ----
+    function nodeHtml(n, color, depth, key) {
+      var indent = 18 + depth * 20;
+      var link = linkChip(n);
+      var iconHtml = n.icon ? '<span class="sys-icon" aria-hidden="true">' + n.icon + '</span>' : '';
+      var textHtml = '<div class="tnode-text"><span class="tnode-name">' + esc(n.name) + '</span>' +
+        (n.desc ? '<span class="tnode-desc">' + esc(n.desc) + '</span>' : '') + '</div>';
 
-    function systemHtml(dept, sys) {
-      // Leaf system (no children): a flat, non-expandable row.
-      if (!hasChildren(sys)) {
-        return '<div class="sys-block leaf-sys" style="--sys-color:' + dept.color + '">' +
-          '<div class="sys-header">' +
-            '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + (sys.icon || '•') + '</span>' +
-              '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
-            (sys.note ? '<span class="leaf-sys-note">' + esc(sys.note) + '</span>' : '') +
+      if (hasKids(n)) {
+        var open = !!openNodes[key];
+        var cnt = n.children.length;
+        var kids = n.children.map(function (c, i) { return nodeHtml(c, color, depth + 1, key + '.' + i); }).join('');
+        return '<div class="tnode' + (open ? '' : ' collapsed') + '" style="--sys-color:' + color + '">' +
+          '<div class="tnode-head" role="button" tabindex="0" style="padding-left:' + indent + 'px" ' +
+            'onclick="toggleNode(\'' + esc(key) + '\')" ' +
+            'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleNode(\'' + esc(key) + '\');}">' +
+            '<div class="tnode-left">' + iconHtml + textHtml + '</div>' +
+            '<div class="tnode-right">' + link +
+              '<span class="count-chip">' + cnt + '</span>' +
+              '<span class="chevron">▼</span>' +
+            '</div>' +
           '</div>' +
+          '<div class="tnode-body">' + kids + '</div>' +
         '</div>';
       }
-      var key = dept.id + '::' + sys.name;
-      var open = !!openSys[key];
-      var count = leafCountOfSystem(sys);
-      return '<div class="sys-block' + (open ? '' : ' collapsed') + '" style="--sys-color:' + dept.color + '">' +
-        '<div class="sys-header" role="button" tabindex="0" onclick="toggleSys(\'' + esc(key) + '\')" ' +
-          'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSys(\'' + esc(key) + '\');}">' +
-          '<div class="sys-header-left"><span class="sys-icon" aria-hidden="true">' + (sys.icon || '•') + '</span>' +
-            '<span class="sys-name">' + esc(sys.name) + '</span></div>' +
-          '<div class="dept-right">' +
-            '<span class="count-chip">' + count + ' item' + (count === 1 ? '' : 's') + '</span>' +
-            '<span class="chevron">▼</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="sys-body">' + systemBodyHtml(sys) + '</div>' +
+      // leaf row
+      return '<div class="tleaf" style="--sys-color:' + color + '; padding-left:' + indent + 'px">' +
+        '<div class="tnode-left">' + (n.icon ? iconHtml : '<span class="tleaf-bullet"></span>') + textHtml + '</div>' +
+        '<div class="tnode-right">' + link + '</div>' +
       '</div>';
     }
 
+    function toggleNode(key) { openNodes[key] = !openNodes[key]; renderTree(); }
+    function toggleDept(id) { openDepts[id] = !openDepts[id]; renderTree(); }
+
     function deptHtml(dept) {
       var open = !!openDepts[dept.id];
-      var n = dept.systems.length;
+      var n = dept.children.length;
+      var body = dept.children.map(function (c, i) { return nodeHtml(c, dept.color, 0, dept.id + '.' + i); }).join('');
       return '<section class="dept-card' + (open ? '' : ' collapsed') + '" style="--dept-color:' + dept.color + '">' +
         '<div class="dept-header" role="button" tabindex="0" onclick="toggleDept(\'' + dept.id + '\')" ' +
           'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleDept(\'' + dept.id + '\');}">' +
@@ -410,7 +440,7 @@
             '<span class="chevron">▼</span>' +
           '</div>' +
         '</div>' +
-        '<div class="dept-body">' + dept.systems.map(function (s) { return systemHtml(dept, s); }).join('') + '</div>' +
+        '<div class="dept-body">' + body + '</div>' +
       '</section>';
     }
 
