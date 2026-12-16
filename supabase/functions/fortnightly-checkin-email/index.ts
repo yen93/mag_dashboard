@@ -1,8 +1,10 @@
 // supabase/functions/fortnightly-checkin-email/index.ts
 //
 // AI & Automation Team Check-in invite. Emails EVERYONE in public.organization_users a
-// link to the dashboard's Team Check-in form (AI & Automation > Team Check-in), so the
-// team can proactively flag what's working, what's not, and where we can improve.
+// link to the dashboard's Team Check-in form, so the team can proactively flag what's
+// working, what's not, and where we can improve. The link now deep-links into the
+// Ticketing page (AI & Automation > Ticketing) with ?checkin=1, which auto-opens the
+// Team check-in modal there (same form, no separate page).
 // The check-in is ATTRIBUTED (de-anonymised 2026-12-02) — the form auto-fills the
 // signed-in user's name, so the invite no longer promises anonymity.
 //
@@ -31,10 +33,11 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "";
 const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD") ?? "";
 
-// The live Team Check-in form (behind the dashboard login).
+// The live Team Check-in form (behind the dashboard login). Deep-links into the Ticketing
+// page with ?checkin=1 so the Team check-in modal opens automatically.
 const CHECKIN_FORM_URL =
   Deno.env.get("CHECKIN_FORM_URL") ??
-  "https://dashboard-659687081407.australia-southeast1.run.app/checkin.html";
+  "https://dashboard-659687081407.australia-southeast1.run.app/ticketing.html?checkin=1";
 
 // Fortnight anchor: a Friday on which a send is DUE. Weeks are counted from here; an
 // even number of whole weeks since the anchor => due. Default 2026-11-20 (first send).

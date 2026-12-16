@@ -792,6 +792,13 @@
       }
     });
 
+    // Deep-link from the fortnightly check-in email: /ticketing.html?checkin=1 (or #checkin)
+    // opens the Team check-in modal straight away.
+    (function () {
+      var qs = new URLSearchParams(location.search);
+      if (qs.get('checkin') === '1' || location.hash === '#checkin') openCheckin();
+    })();
+
     load();
   </script>
 </body>
