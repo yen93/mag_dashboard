@@ -1,0 +1,5 @@
+## update ai_overview.html
+1. instead of collapsing and expanding the rows, add per department toggles below the cards.
+2. remove Dashboard from each dept
+3. in each dept toggle, display a table instead of expandable rows. columns: System, Where the team opens it, Is it working? (based on the run history of the automations involved), iMAG. ex: Instagram Lead Scraper, MAG Outbound Hub, Working, iMAG guide button
+4. remove the long description below "AI & Automation Overview" that says "A high-level map of the systems..."

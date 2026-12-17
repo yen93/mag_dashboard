@@ -1,0 +1,96 @@
+================================================================================
+UPDATE DOCUMENTATION: TICKETING DETAIL, COMMENTS, RESOLVE & EMAIL NOTIFICATIONS
+Timestamp: 17/12/26 14:28 (UTC+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. TICKET OPENING BUG FIX (BIGINT ID TYPE MISMATCH)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Admins (Julienne / admin@myadventuregroup.com.au) and team members could not
+  open tickets by clicking rows in public/ticketing.html. PostgreSQL bigint IDs
+  are returned as strings by node-postgres (pg), while row onclick handlers
+  passed numeric literals (openDetail(12)), causing strict equality
+  (x.id === id) to fail silently.
+
+* Technical Changes:
+  - server/metrics/tickets.js: Coerced r.id to Number(r.id) in toApi() and
+    toCommentApi().
+  - public/ticketing.html: Updated openDetail(id) and deep-link lookups to
+    compare String(x.id) === String(id).
+
+2. ADMIN COMMENTS THREAD & DATABASE MIGRATION
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Admins needed to post timestamped comments on tickets and team check-ins
+  instead of only overwriting a single admin_notes field.
+
+* Technical Changes:
+  - supabase/migrations/20261217120000_create_dashboard_ticket_comments.sql:
+    Created public.dashboard_ticket_comments (id, ticket_id FK ->
+    public.dashboard_tickets ON DELETE CASCADE, author_email, author_name,
+    body, created_at) with index (ticket_id, created_at asc) and RLS enabled
+    (no policies, owner pooled connection only).
+  - server/metrics/tickets.js:
+    * Added commentCount aggregation (LEFT JOIN) in getTickets() with graceful
+      42P01 fallback if the migration has not been applied yet.
+    * Added getTicketById(), getTicketComments() (with graceful 42P01
+      fallback), and addTicketComment() (inserts comment and bumps
+      dashboard_tickets.updated_at).
+  - server/index.js:
+    * Added GET /api/tickets/:id/comments (authenticated full-access users).
+    * Added POST /api/tickets/:id/comments (admin-only).
+
+3. REQUESTER EMAIL NOTIFICATIONS ON ADMIN UPDATES
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Whenever an admin posts a comment, changes status, marks a ticket resolved,
+  or updates priority/assignee/notes, the requester who submitted the ticket
+  or check-in must be notified by email.
+
+* Technical Changes:
+  - server/config.js: Added config.dashboardUrl (env.DASHBOARD_URL with live
+    Cloud Run URL fallback) for constructing ticket deep links in emails.
+  - server/lib/mailer.js: Added sendTicketUpdateEmail() using the existing
+    Gmail SMTP nodemailer transport (with console dev fallback when
+    GMAIL_APP_PASSWORD is unset). Formats HTML + plain-text emails showing the
+    actor, exact field diffs (e.g., Status: Open -> Resolved), new comment
+    block, ticket metadata, and a "View ticket in MAG Metrics" button linking
+    to /ticketing.html?ticket=<id>.
+  - server/metrics/tickets.js: Updated updateTicket() to fetch the before-state
+    and return { ticket, changes } containing exact field-level diffs.
+  - server/index.js: Added notifyTicketRequester() helper wrapping
+    sendTicketUpdateEmail() in try/catch so transient SMTP errors never fail DB
+    writes. Wired notifications into both POST /api/tickets/:id/update (when
+    changes.length > 0) and POST /api/tickets/:id/comments.
+
+4. TICKETING.HTML UI & DEEP-LINKING UPDATES
+--------------------------------------------------------------------------------
+* Technical Changes:
+  - public/ticketing.html:
+    * Expanded detail modal (.modal-lg, 720px max-width) with full ticket
+      details, chronological Comments section, and admin comment form
+      (supports Ctrl/Cmd+Enter to post).
+    * Added comment count pills (💬 N) on ticket table rows.
+    * Added one-click "✓ Mark as resolved" button (.btn-resolve) alongside
+      "Save changes" in the admin modal footer.
+    * Added live footer feedback showing save/email status (e.g., "Marked as
+      resolved · Email sent to ...").
+    * Added ?ticket=<id> query parameter deep-linking so clicking the button in
+      a notification email automatically opens that ticket (and switches the
+      status filter to "all" if the ticket is resolved/closed).
+
+5. VERIFICATION & MANUAL NEXT STEPS
+--------------------------------------------------------------------------------
+* Verification:
+  - node --check passed with exit code 0 on server/config.js,
+    server/lib/mailer.js, server/metrics/tickets.js, and server/index.js.
+  - Inline <script> syntax validation on public/ticketing.html passed
+    (script 0 OK, script 1 OK).
+  - Direct ESM test of sendTicketUpdateEmail() verified subject, plain-text,
+    HTML generation, deep-link URL, and dev fallback behavior.
+* Manual Next Steps (not executed per read-only DB/deploy rules):
+  - Run supabase/migrations/20261217120000_create_dashboard_ticket_comments.sql
+    in the Supabase SQL Editor.
+  - Deploy the updated dashboard service to Cloud Run.
+================================================================================
