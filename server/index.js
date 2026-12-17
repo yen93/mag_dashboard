@@ -58,7 +58,8 @@ import { getWebsiteSearch } from './metrics/marketing-website-search.js';
 import { getDbAutomations } from './metrics/db-automations.js';
 import { getClaudeRoutines } from './metrics/claude-routines.js';
 import { getN8nAutomations } from './metrics/n8n-automations.js';
-import { getTickets, createTicket, updateTicket, createCheckin } from './metrics/tickets.js';
+import { getTickets, createTicket, updateTicket, createCheckin, getTicketComments, addTicketComment } from './metrics/tickets.js';
+import { sendTicketUpdateEmail } from './lib/mailer.js';
 import { ga4AgentRouter } from './ga4Agent.js';
 import { roasAssistantRouter } from './roasAssistant.js';
 import { roiAssistantRouter } from './roiAssistant.js';
@@ -1151,6 +1152,22 @@ tickets.post('/', async (req, res) => {
   }
 });
 
+async function notifyTicketRequester(ticket, actor, { changes = [], comment = null } = {}) {
+  try {
+    const mail = await sendTicketUpdateEmail({
+      ticket,
+      actorName: actor?.name || actor?.email || 'Admin',
+      actorEmail: actor?.email || '',
+      changes,
+      comment,
+    });
+    return { emailNotified: Boolean(mail.sent), emailReason: mail.reason || null };
+  } catch (err) {
+    console.error('[tickets:notify] failed to email requester:', err.message);
+    return { emailNotified: false, emailReason: err.message || 'smtp_error' };
+  }
+}
+
 tickets.post('/:id/update', async (req, res) => {
   if (!req.user || req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Only admins can triage tickets.' });
@@ -1158,13 +1175,57 @@ tickets.post('/:id/update', async (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
   try {
-    const ticket = await updateTicket(id, req.body);
-    if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
-    res.json({ ticket });
+    const result = await updateTicket(id, req.body);
+    if (!result) return res.status(404).json({ error: 'Ticket not found.' });
+    let notify = { emailNotified: false, emailReason: 'no_changes' };
+    if (result.changes.length > 0) {
+      notify = await notifyTicketRequester(result.ticket, req.user, { changes: result.changes });
+    }
+    res.json({
+      ticket: result.ticket,
+      changes: result.changes,
+      emailNotified: notify.emailNotified,
+      emailReason: notify.emailReason,
+    });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
     console.error('[tickets:update]', err);
     res.status(502).json({ error: 'Failed to update the ticket.', detail: err.message });
+  }
+});
+
+tickets.get('/:id/comments', async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
+  try {
+    res.json(await getTicketComments(id));
+  } catch (err) {
+    console.error('[tickets:comments:list]', err);
+    res.status(502).json({ error: 'Failed to load comments.', detail: err.message });
+  }
+});
+
+tickets.post('/:id/comments', async (req, res) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only admins can comment on tickets.' });
+  }
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
+  try {
+    const result = await addTicketComment(id, req.user, req.body?.body);
+    if (!result) return res.status(404).json({ error: 'Ticket not found.' });
+    const notify = await notifyTicketRequester(result.ticket, req.user, { comment: result.comment });
+    res.status(201).json({
+      comment: result.comment,
+      ticket: result.ticket,
+      emailNotified: notify.emailNotified,
+      emailReason: notify.emailReason,
+    });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    if (err.status === 503) return res.status(503).json({ error: err.message });
+    console.error('[tickets:comments:create]', err);
+    res.status(502).json({ error: 'Failed to post comment.', detail: err.message });
   }
 });
 

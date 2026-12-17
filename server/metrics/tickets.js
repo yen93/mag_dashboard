@@ -17,10 +17,10 @@ function clip(v, max) {
   return s.length > max ? s.slice(0, max) : s;
 }
 
-/** Shape a DB row for the API (camelCase, ISO dates). */
+/** Shape a DB row for the API (camelCase, ISO dates, numeric id). */
 function toApi(r) {
   return {
-    id: r.id,
+    id: Number(r.id),
     ticketType: r.ticket_type,
     title: r.title,
     description: r.description || '',
@@ -31,20 +31,54 @@ function toApi(r) {
     submittedByName: r.submitted_by_name || '',
     assignee: r.assignee || '',
     adminNotes: r.admin_notes || '',
+    commentCount: Number(r.comment_count || 0),
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
     updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null,
   };
 }
 
+function toCommentApi(r) {
+  return {
+    id: Number(r.id),
+    ticketId: Number(r.ticket_id),
+    authorEmail: r.author_email,
+    authorName: r.author_name || '',
+    body: r.body,
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
+  };
+}
+
 /** List every ticket (newest first) + summary counts for the KPI tiles. */
 export async function getTickets() {
-  const rows = await q(
-    `select id, ticket_type, title, description, related_build, priority, status,
-            submitted_by_email, submitted_by_name, assignee, admin_notes,
-            created_at, updated_at
-       from public.dashboard_tickets
-      order by created_at desc`
-  );
+  let rows;
+  try {
+    rows = await q(
+      `select t.id, t.ticket_type, t.title, t.description, t.related_build,
+              t.priority, t.status, t.submitted_by_email, t.submitted_by_name,
+              t.assignee, t.admin_notes, t.created_at, t.updated_at,
+              coalesce(c.cnt, 0) as comment_count
+         from public.dashboard_tickets t
+         left join (
+           select ticket_id, count(*)::int as cnt
+             from public.dashboard_ticket_comments
+            group by ticket_id
+         ) c on c.ticket_id = t.id
+        order by t.created_at desc`
+    );
+  } catch (err) {
+    // Graceful fallback if the comments table migration hasn't been applied yet.
+    if (err && err.code === '42P01') {
+      rows = await q(
+        `select id, ticket_type, title, description, related_build, priority, status,
+                submitted_by_email, submitted_by_name, assignee, admin_notes,
+                created_at, updated_at
+           from public.dashboard_tickets
+          order by created_at desc`
+      );
+    } else {
+      throw err;
+    }
+  }
   const tickets = rows.map(toApi);
 
   const summary = {
@@ -63,6 +97,19 @@ export async function getTickets() {
   }
 
   return { tickets, summary, lastPolledAt: new Date().toISOString() };
+}
+
+/** Fetch a single ticket by id, or null if not found. */
+export async function getTicketById(id) {
+  const rows = await q(
+    `select id, ticket_type, title, description, related_build, priority, status,
+            submitted_by_email, submitted_by_name, assignee, admin_notes,
+            created_at, updated_at
+       from public.dashboard_tickets
+      where id = $1`,
+    [id]
+  );
+  return rows.length ? toApi(rows[0]) : null;
 }
 
 /**
@@ -185,8 +232,8 @@ export async function createCheckin(user, body) {
 
 /**
  * Triage an existing ticket (admins only — the route enforces that). Only the
- * fields present in `body` are updated. Returns the updated ticket, or null if
- * the id doesn't exist. Throws Error with `.status` for an invalid value.
+ * fields present in `body` are updated. Returns `{ ticket, changes }`, or null
+ * if the id doesn't exist. Throws Error with `.status` for an invalid value.
  */
 export async function updateTicket(id, body) {
   body = body || {};
@@ -225,6 +272,9 @@ export async function updateTicket(id, body) {
     throw err;
   }
 
+  const before = await getTicketById(id);
+  if (!before) return null;
+
   params.push(id);
   const rows = await q(
     `update public.dashboard_tickets
@@ -235,5 +285,90 @@ export async function updateTicket(id, body) {
                created_at, updated_at`,
     params
   );
-  return rows.length ? toApi(rows[0]) : null;
+  if (!rows.length) return null;
+
+  const ticket = toApi(rows[0]);
+  const changes = [];
+  if (body.status !== undefined && ticket.status !== before.status) {
+    changes.push({ field: 'status', label: 'Status', from: before.status, to: ticket.status });
+  }
+  if (body.priority !== undefined && ticket.priority !== before.priority) {
+    changes.push({ field: 'priority', label: 'Priority', from: before.priority, to: ticket.priority });
+  }
+  if (body.assignee !== undefined && ticket.assignee !== before.assignee) {
+    changes.push({ field: 'assignee', label: 'Assignee', from: before.assignee, to: ticket.assignee });
+  }
+  if (body.adminNotes !== undefined && ticket.adminNotes !== before.adminNotes) {
+    changes.push({ field: 'adminNotes', label: 'Notes', from: before.adminNotes, to: ticket.adminNotes });
+  }
+
+  return { ticket, changes };
+}
+
+/** List comments for a ticket (oldest first). Gracefully degrades if table not yet migrated. */
+export async function getTicketComments(ticketId) {
+  try {
+    const rows = await q(
+      `select id, ticket_id, author_email, author_name, body, created_at
+         from public.dashboard_ticket_comments
+        where ticket_id = $1
+        order by created_at asc, id asc`,
+      [ticketId]
+    );
+    return { comments: rows.map(toCommentApi), tableReady: true };
+  } catch (err) {
+    if (err && err.code === '42P01') {
+      return { comments: [], tableReady: false };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Add an admin comment to a ticket and bump `dashboard_tickets.updated_at`.
+ * Returns `{ comment, ticket }`, or null if the ticket doesn't exist.
+ */
+export async function addTicketComment(ticketId, user, bodyText) {
+  const body = clip(bodyText, 4000);
+  if (!body) {
+    const err = new Error('Comment text is required.');
+    err.status = 400;
+    throw err;
+  }
+
+  const existing = await getTicketById(ticketId);
+  if (!existing) return null;
+
+  let rows;
+  try {
+    rows = await q(
+      `insert into public.dashboard_ticket_comments
+         (ticket_id, author_email, author_name, body)
+       values ($1, $2, $3, $4)
+       returning id, ticket_id, author_email, author_name, body, created_at`,
+      [ticketId, user.email, user.name || null, body]
+    );
+  } catch (err) {
+    if (err && err.code === '42P01') {
+      const mErr = new Error('Comments table is not set up yet. Please run migration 20261217120000_create_dashboard_ticket_comments.sql in Supabase.');
+      mErr.status = 503;
+      throw mErr;
+    }
+    throw err;
+  }
+
+  const updatedRows = await q(
+    `update public.dashboard_tickets
+        set updated_at = now()
+      where id = $1
+     returning id, ticket_type, title, description, related_build, priority, status,
+               submitted_by_email, submitted_by_name, assignee, admin_notes,
+               created_at, updated_at`,
+    [ticketId]
+  );
+
+  return {
+    comment: toCommentApi(rows[0]),
+    ticket: updatedRows.length ? toApi(updatedRows[0]) : existing,
+  };
 }

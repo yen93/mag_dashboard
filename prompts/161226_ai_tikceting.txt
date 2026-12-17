@@ -1,0 +1,2 @@
+## update ticketing.html
+Allow me (Julienne's access) to open tickets, see ticket details, add comments, change status, mark tickets as resolved. whenever a comment is made, or status is changed, or anytime the ticket is updated by admin (me), the requester or person who submitted the check-in tix should be notified thru email.

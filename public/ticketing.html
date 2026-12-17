@@ -34,6 +34,14 @@
       white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center;
     }
     .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-resolve {
+      background: var(--pos); border: 1px solid var(--pos); color: #fff;
+      padding: 9px 15px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; transition: filter .15s ease; white-space: nowrap;
+    }
+    .btn-resolve:hover { filter: brightness(1.07); }
+    .btn-resolve:disabled, .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-sm { padding: 7px 13px; font-size: 12.5px; }
 
     /* KPI tiles */
     .kpi-row {
@@ -95,7 +103,12 @@
     table.tix-table tr.tix-row { cursor: pointer; }
     table.tix-table tr.tix-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
 
-    .tix-title { font-weight: 700; color: var(--text); font-size: 13.5px; }
+    .tix-title { font-weight: 700; color: var(--text); font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .tix-comment-pill {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+    }
     .tix-desc {
       color: var(--text-muted); font-size: 12px; margin-top: 3px; line-height: 1.45;
       max-width: 420px; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -141,6 +154,7 @@
       max-width: 640px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;
       box-shadow: 0 16px 40px rgba(0,0,0,.3); overflow: hidden;
     }
+    .modal-window.modal-lg { max-width: 720px; }
     .modal-header {
       padding: 16px 20px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
@@ -199,7 +213,40 @@
       border-top: 1px dashed var(--border); padding-top: 14px; margin-top: 2px;
       display: flex; flex-direction: column; gap: 12px;
     }
-    .dt-admin h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
+    .dt-admin h4, .dt-comments h4 {
+      margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .dt-comments {
+      border-top: 1px solid var(--border); padding-top: 14px; margin-top: 2px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .dt-comment-list { display: flex; flex-direction: column; gap: 8px; }
+    .dt-comment-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 13px;
+    }
+    .dt-comment-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .dt-comment-author { font-weight: 700; color: var(--text); }
+    .dt-comment-body { font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: var(--text); }
+    .dt-comment-empty { font-size: 12.5px; color: var(--text-muted); font-style: italic; }
+    .dt-comment-form { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .dt-comment-form textarea {
+      padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface); color: var(--text); font-size: 13px; font-family: inherit;
+      width: 100%; resize: vertical; min-height: 70px; line-height: 1.45;
+    }
+    .dt-comment-form textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .dt-comment-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .dt-notify-hint { font-size: 11.5px; color: var(--text-muted); }
+    .dt-feedback { font-size: 12.5px; margin-right: auto; min-height: 16px; }
+    .dt-feedback.err { color: var(--neg); }
+    .dt-feedback.ok  { color: var(--pos); font-weight: 600; }
 
     .empty-wrap { padding: 46px 16px; text-align: center; color: var(--text-muted); }
     .empty-wrap h3 { margin: 0 0 6px; color: var(--text); }
@@ -481,14 +528,15 @@
 
   <!-- Detail modal -->
   <div class="modal-backdrop" id="detailModal" onclick="closeDetail(event)">
-    <div class="modal-window" onclick="event.stopPropagation()">
+    <div class="modal-window modal-lg" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h3 id="dtTitle">Ticket</h3>
         <button class="icon-btn" onclick="closeDetail()">✕</button>
       </div>
       <div class="modal-body" id="dtBody"></div>
       <div class="modal-footer" id="dtFooter" style="display:none">
-        <span class="form-err" id="dtErr" style="margin-right:auto"></span>
+        <span class="dt-feedback" id="dtMsg"></span>
+        <button type="button" class="btn-resolve" id="dtResolveBtn" onclick="markResolved()" style="display:none">✓ Mark as resolved</button>
         <button type="button" class="btn-primary" id="dtSaveBtn" onclick="saveTriage()">Save changes</button>
       </div>
     </div>
@@ -507,6 +555,7 @@
     var statusFilter = 'active';
     var searchQuery = '';
     var detailId = null;
+    var pendingDeepLinkTicketId = null;
 
     var TYPE_LABELS = {
       issue: 'Issue', feedback: 'Feedback', build_feedback: 'Build feedback',
@@ -565,6 +614,19 @@
         if (sm.urgent_open > 0) { urg.textContent = '⚠ ' + sm.urgent_open + ' urgent'; urg.style.color = 'var(--neg)'; }
         else { urg.textContent = 'Awaiting triage'; urg.style.color = ''; }
         renderTable();
+        if (pendingDeepLinkTicketId != null) {
+          var targetId = pendingDeepLinkTicketId;
+          pendingDeepLinkTicketId = null;
+          var found = ALL.find(function (x) { return String(x.id) === String(targetId); });
+          if (found) {
+            if (found.status === 'resolved' || found.status === 'closed') {
+              statusFilter = 'all';
+              document.getElementById('statusFilter').value = 'all';
+              renderTable();
+            }
+            openDetail(found.id);
+          }
+        }
       }).catch(function (err) {
         document.getElementById('tixTbody').innerHTML =
           '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--neg)">Failed to load tickets: ' + esc(err.message || 'error') + '</td></tr>';
@@ -603,9 +665,11 @@
       }
 
       tbody.innerHTML = rows.map(function (t) {
-        return '<tr class="tix-row" onclick="openDetail(' + t.id + ')">' +
+        return '<tr class="tix-row" onclick="openDetail(' + Number(t.id) + ')">' +
           '<td>' + typeBadge(t.ticketType) + '</td>' +
-          '<td><div class="tix-title">' + esc(t.title) + '</div>' +
+          '<td><div class="tix-title"><span>' + esc(t.title) + '</span>' +
+            (t.commentCount > 0 ? '<span class="tix-comment-pill" title="' + t.commentCount + ' comment' + (t.commentCount === 1 ? '' : 's') + '">💬 ' + t.commentCount + '</span>' : '') +
+            '</div>' +
             (t.description ? '<div class="tix-desc">' + esc(t.description) + '</div>' : '') + '</td>' +
           '<td><div class="tix-build">' + (t.relatedBuild ? esc(t.relatedBuild) : '<span class="muted">—</span>') + '</div></td>' +
           '<td>' + prioTag(t.priority) + '</td>' +
@@ -709,78 +773,226 @@
       });
     }
 
-    /* ---- Detail / triage ---- */
-    function openDetail(id) {
-      var t = ALL.find(function (x) { return x.id === id; });
+    /* ---- Detail / comments / triage ---- */
+    function setDtMsg(text, kind) {
+      var el = document.getElementById('dtMsg');
+      if (!el) return;
+      el.className = 'dt-feedback' + (kind ? ' ' + kind : '');
+      el.textContent = text || '';
+    }
+
+    function emailStatusSuffix(res, email) {
+      if (res && res.emailNotified) return ' · Email sent to ' + (email || 'requester');
+      if (res && res.emailReason === 'no_changes') return ' (no fields changed)';
+      if (res && res.emailReason === 'email_not_configured') return ' · Email logged (SMTP not configured locally)';
+      if (res && res.emailReason === 'no_requester_email') return ' · No requester email on file';
+      if (res && res.emailReason) return ' · Email failed (' + res.emailReason + ')';
+      return '';
+    }
+
+    function renderComments(comments, tableReady) {
+      var listEl = document.getElementById('dtCommentsList');
+      var cntEl = document.getElementById('dtCommentsCount');
+      if (!listEl) return;
+      if (cntEl) cntEl.textContent = comments.length ? '(' + comments.length + ')' : '';
+      if (tableReady === false) {
+        listEl.innerHTML = '<div class="dt-comment-empty">Comments table not yet created in Supabase — run migration <code>20261217120000_create_dashboard_ticket_comments.sql</code>.</div>';
+        return;
+      }
+      if (!comments.length) {
+        listEl.innerHTML = '<div class="dt-comment-empty">No comments yet.</div>';
+        return;
+      }
+      listEl.innerHTML = comments.map(function (c) {
+        return '<div class="dt-comment-item">' +
+          '<div class="dt-comment-meta">' +
+            '<span class="dt-comment-author">' + esc(c.authorName || c.authorEmail) + '</span>' +
+            '<span title="' + esc(fullDate(c.createdAt)) + '">' + esc(fullDate(c.createdAt)) + '</span>' +
+          '</div>' +
+          '<div class="dt-comment-body">' + esc(c.body) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function loadComments(id) {
+      var listEl = document.getElementById('dtCommentsList');
+      if (listEl) listEl.innerHTML = '<div class="dt-comment-empty">Loading comments…</div>';
+      fetchJSON('/api/tickets/' + id + '/comments').then(function (res) {
+        if (String(detailId) !== String(id)) return;
+        renderComments(res.comments || [], res.tableReady);
+      }).catch(function (err) {
+        if (String(detailId) !== String(id)) return;
+        if (listEl) listEl.innerHTML = '<div class="dt-comment-empty" style="color:var(--neg)">Failed to load comments: ' + esc(err.message || 'error') + '</div>';
+      });
+    }
+
+    function openDetail(id, keepMsg) {
+      var t = ALL.find(function (x) { return String(x.id) === String(id); });
       if (!t) return;
-      detailId = id;
+      detailId = Number(t.id);
       document.getElementById('dtTitle').textContent = '#' + t.id + ' · ' + t.title;
-      document.getElementById('dtErr').textContent = '';
+      if (!keepMsg) setDtMsg('', '');
+
+      var hasReqEmail = Boolean(t.submittedByEmail && t.submittedByEmail.indexOf('@') !== -1);
+      var notifyLabel = hasReqEmail
+        ? '📧 Updates & comments automatically email ' + esc(t.submittedByEmail)
+        : 'ℹ️ No requester email on file for notifications';
 
       var html = '' +
         '<div class="dt-row">' + typeBadge(t.ticketType) + ' &nbsp; ' + prioTag(t.priority) + ' &nbsp; ' + statusPill(t.status) + '</div>' +
-        '<div class="dt-row"><strong>Build:</strong> ' + (t.relatedBuild ? esc(t.relatedBuild) : 'General — not a specific build') + '</div>' +
-        '<div class="dt-row"><strong>Filed by:</strong> ' + esc(t.submittedByName || t.submittedByEmail) +
-          ' &lt;' + esc(t.submittedByEmail) + '&gt; · ' + esc(fullDate(t.createdAt)) + '</div>' +
+        '<div class="dt-row"><strong>Build / Area:</strong> ' + (t.relatedBuild ? esc(t.relatedBuild) : 'General — not a specific build') + '</div>' +
+        '<div class="dt-row"><strong>Filed by:</strong> ' + esc(t.submittedByName || t.submittedByEmail || 'Unknown') +
+          (t.submittedByEmail ? ' &lt;' + esc(t.submittedByEmail) + '&gt;' : '') + ' · ' + esc(fullDate(t.createdAt)) + '</div>' +
         (t.updatedAt && t.updatedAt !== t.createdAt ? '<div class="dt-row"><strong>Last updated:</strong> ' + esc(fullDate(t.updatedAt)) + '</div>' : '') +
         '<div class="dt-row"><strong>Details</strong></div>' +
         '<div class="dt-desc">' + (t.description ? esc(t.description) : 'No further details provided.') + '</div>';
 
-      if (t.assignee) html += '<div class="dt-row"><strong>Assigned to:</strong> ' + esc(t.assignee) + '</div>';
-      if (t.adminNotes) html += '<div class="dt-row"><strong>Triage notes:</strong> ' + esc(t.adminNotes) + '</div>';
+      if (!IS_ADMIN) {
+        if (t.assignee) html += '<div class="dt-row"><strong>Assigned to:</strong> ' + esc(t.assignee) + '</div>';
+        if (t.adminNotes) html += '<div class="dt-row"><strong>Triage notes:</strong> ' + esc(t.adminNotes) + '</div>';
+      }
+
+      html += '<div class="dt-comments">' +
+        '<h4>Comments <span id="dtCommentsCount" style="font-weight:600;text-transform:none"></span></h4>' +
+        '<div class="dt-comment-list" id="dtCommentsList"><div class="dt-comment-empty">Loading comments…</div></div>';
+
+      if (IS_ADMIN) {
+        html += '<div class="dt-comment-form">' +
+          '<textarea id="dtCommentInput" maxlength="4000" placeholder="Add a comment or reply to the requester… (Ctrl+Enter to post)"></textarea>' +
+          '<div class="dt-comment-actions">' +
+            '<span class="dt-notify-hint">' + (hasReqEmail ? '📧 Emails ' + esc(t.submittedByEmail) : 'No requester email') + '</span>' +
+            '<button type="button" class="btn-secondary btn-sm" id="dtCommentBtn" onclick="postComment()">Post comment</button>' +
+          '</div>' +
+        '</div>';
+      }
+      html += '</div>';
 
       if (IS_ADMIN) {
         html += '<div class="dt-admin">' +
-          '<h4>Triage (admin)</h4>' +
+          '<h4>Triage &amp; Status (Admin)</h4>' +
           '<div class="field-row">' +
             '<div class="field"><label for="dtStatus">Status</label>' + sel('dtStatus', STATUS_LABELS, t.status) + '</div>' +
             '<div class="field"><label for="dtPriority">Priority</label>' + sel('dtPriority', PRIO_LABELS, t.priority) + '</div>' +
           '</div>' +
           '<div class="field"><label for="dtAssignee">Assignee</label>' +
             '<input type="text" id="dtAssignee" maxlength="200" value="' + esc(t.assignee) + '" placeholder="Who owns this?" /></div>' +
-          '<div class="field"><label for="dtNotes">Internal triage notes</label>' +
-            '<textarea id="dtNotes" maxlength="8000" placeholder="Notes for the team…">' + esc(t.adminNotes) + '</textarea></div>' +
+          '<div class="field"><label for="dtNotes">Triage notes</label>' +
+            '<textarea id="dtNotes" maxlength="8000" placeholder="Notes on this ticket…">' + esc(t.adminNotes) + '</textarea></div>' +
+          '<div class="dt-notify-hint">' + notifyLabel + '</div>' +
         '</div>';
       }
 
       document.getElementById('dtBody').innerHTML = html;
       document.getElementById('dtFooter').style.display = IS_ADMIN ? 'flex' : 'none';
+      var resolveBtn = document.getElementById('dtResolveBtn');
+      if (resolveBtn) {
+        resolveBtn.style.display = (IS_ADMIN && t.status !== 'resolved') ? 'inline-flex' : 'none';
+        resolveBtn.disabled = false;
+        resolveBtn.textContent = '✓ Mark as resolved';
+      }
+      if (IS_ADMIN) {
+        var cInput = document.getElementById('dtCommentInput');
+        if (cInput) {
+          cInput.addEventListener('keydown', function (ev) {
+            if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+              ev.preventDefault();
+              postComment();
+            }
+          });
+        }
+      }
       document.getElementById('detailModal').classList.add('open');
+      loadComments(detailId);
     }
+
     function sel(id, labels, current) {
       var opts = Object.keys(labels).map(function (k) {
         return '<option value="' + k + '"' + (k === current ? ' selected' : '') + '>' + esc(labels[k]) + '</option>';
       }).join('');
       return '<select id="' + id + '">' + opts + '</select>';
     }
+
     function closeDetail(e) {
       if (!e || e.target.id === 'detailModal' || e.target.tagName === 'BUTTON') {
         document.getElementById('detailModal').classList.remove('open');
         detailId = null;
       }
     }
-    function saveTriage() {
+
+    function syncTicketInMemory(updated) {
+      if (!updated) return;
+      for (var i = 0; i < ALL.length; i++) {
+        if (String(ALL[i].id) === String(updated.id)) {
+          updated.commentCount = updated.commentCount != null ? updated.commentCount : (ALL[i].commentCount || 0);
+          ALL[i] = updated;
+          break;
+        }
+      }
+    }
+
+    function postComment() {
       if (!detailId || !IS_ADMIN) return;
-      var errEl = document.getElementById('dtErr');
-      var btn = document.getElementById('dtSaveBtn');
+      var input = document.getElementById('dtCommentInput');
+      var btn = document.getElementById('dtCommentBtn');
+      var body = (input && input.value || '').trim();
+      if (!body) { setDtMsg('Please write a comment first.', 'err'); return; }
+
+      setDtMsg('', '');
+      btn.disabled = true; btn.textContent = 'Posting…';
+      var currentId = detailId;
+      postJSON('/api/tickets/' + currentId + '/comments', { body: body }).then(function (res) {
+        btn.disabled = false; btn.textContent = 'Post comment';
+        if (input) input.value = '';
+        if (res.ticket) {
+          var existing = ALL.find(function (x) { return String(x.id) === String(currentId); });
+          res.ticket.commentCount = ((existing && existing.commentCount) || 0) + 1;
+          syncTicketInMemory(res.ticket);
+        }
+        var t = ALL.find(function (x) { return String(x.id) === String(currentId); });
+        setDtMsg('Comment posted' + emailStatusSuffix(res, t && t.submittedByEmail), 'ok');
+        loadComments(currentId);
+        load();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Post comment';
+        setDtMsg(err.message || 'Could not post comment.', 'err');
+      });
+    }
+
+    function applyTriageUpdate(overrideStatus) {
+      if (!detailId || !IS_ADMIN) return;
+      var saveBtn = document.getElementById('dtSaveBtn');
+      var resolveBtn = document.getElementById('dtResolveBtn');
+      var currentId = detailId;
+      var statusVal = overrideStatus || document.getElementById('dtStatus').value;
       var payload = {
-        status: document.getElementById('dtStatus').value,
+        status: statusVal,
         priority: document.getElementById('dtPriority').value,
         assignee: document.getElementById('dtAssignee').value.trim(),
         adminNotes: document.getElementById('dtNotes').value.trim()
       };
-      errEl.textContent = '';
-      btn.disabled = true; btn.textContent = 'Saving…';
-      postJSON('/api/tickets/' + detailId + '/update', payload).then(function () {
-        btn.disabled = false; btn.textContent = 'Save changes';
-        document.getElementById('detailModal').classList.remove('open');
-        detailId = null;
+      setDtMsg('', '');
+      saveBtn.disabled = true;
+      if (resolveBtn) resolveBtn.disabled = true;
+      if (overrideStatus === 'resolved' && resolveBtn) resolveBtn.textContent = 'Resolving…';
+      else saveBtn.textContent = 'Saving…';
+
+      postJSON('/api/tickets/' + currentId + '/update', payload).then(function (res) {
+        saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
+        if (res.ticket) syncTicketInMemory(res.ticket);
+        var email = res.ticket && res.ticket.submittedByEmail;
+        var label = overrideStatus === 'resolved' ? 'Marked as resolved' : 'Changes saved';
+        setDtMsg(label + emailStatusSuffix(res, email), 'ok');
+        openDetail(currentId, true);
         load();
       }).catch(function (err) {
-        btn.disabled = false; btn.textContent = 'Save changes';
-        errEl.textContent = err.message || 'Could not save.';
+        saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
+        if (resolveBtn) { resolveBtn.disabled = false; resolveBtn.textContent = '✓ Mark as resolved'; }
+        setDtMsg(err.message || 'Could not save.', 'err');
       });
     }
+
+    function saveTriage() { applyTriageUpdate(null); }
+    function markResolved() { applyTriageUpdate('resolved'); }
 
     document.getElementById('newTicketBtn').addEventListener('click', openNew);
     document.getElementById('teamCheckinBtn').addEventListener('click', openCheckin);
@@ -792,11 +1004,13 @@
       }
     });
 
-    // Deep-link from the fortnightly check-in email: /ticketing.html?checkin=1 (or #checkin)
-    // opens the Team check-in modal straight away.
+    // Deep-link from emails:
+    //   /ticketing.html?checkin=1 (or #checkin) opens the Team check-in modal
+    //   /ticketing.html?ticket=<id> opens that specific ticket's detail modal
     (function () {
       var qs = new URLSearchParams(location.search);
       if (qs.get('checkin') === '1' || location.hash === '#checkin') openCheckin();
+      if (qs.get('ticket')) pendingDeepLinkTicketId = qs.get('ticket');
     })();
 
     load();

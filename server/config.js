@@ -38,12 +38,13 @@ export const config = {
     buyerAnalysisSheetId: env.BUYER_ANALYSIS_SHEET_ID || '1jaRNT-YCJsBx7cD05Q7bk3-p8vjhWVVxWxdpCMT7YnU',
   },
   email: {
-    // Gmail (Google Workspace) account that sends the login-code emails, via
-    // SMTP with an app password. When unset, the mailer logs codes to the
-    // console instead (dev fallback) — see server/lib/mailer.js.
+    // Gmail (Google Workspace) account that sends the login-code and ticket
+    // update emails, via SMTP with an app password. When unset, the mailer logs
+    // emails to the console instead (dev fallback) — see server/lib/mailer.js.
     gmailUser: env.GMAIL_USER || 'julienne@myadventuregroup.com.au',
     gmailAppPassword: env.GMAIL_APP_PASSWORD || '',
   },
+  dashboardUrl: (env.DASHBOARD_URL || 'https://dashboard-659687081407.australia-southeast1.run.app').replace(/\/+$/, ''),
   ga4Agent: {
     // The "GA4 On-Demand Report" Claude routine's one-time fire endpoint + token.
     // The dashboard POSTs here (server-side only) to trigger a GA4 pull; the
