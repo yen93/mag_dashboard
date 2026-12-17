@@ -1,0 +1,4 @@
+## update ticketing.html
+1. remove feedback and build feedback toggles. also remove them from the request dropdown.
+2. rename "Build" column to "Department" and display for each row should only be "Operations" not "Operations · Buyer Analysis"
+3. submitted by column should remove the email. retain name.

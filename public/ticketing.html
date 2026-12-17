@@ -282,10 +282,6 @@
             <button class="btn-secondary" id="teamCheckinBtn">+ Team Checkin</button>
           </div>
         </div>
-        <p class="header-desc">
-          File a ticket to report an issue, share general feedback or a suggestion, give feedback about a
-          specific build, or request a brand-new build. The team triages from here.
-        </p>
       </div>
 
       <!-- KPI tiles -->
@@ -317,8 +313,6 @@
         <div class="filter-tabs" id="typeFilters">
           <button class="filter-btn active" data-type="all" onclick="setTypeFilter('all', this)">All</button>
           <button class="filter-btn" data-type="issue" onclick="setTypeFilter('issue', this)">Issues</button>
-          <button class="filter-btn" data-type="feedback" onclick="setTypeFilter('feedback', this)">Feedback</button>
-          <button class="filter-btn" data-type="build_feedback" onclick="setTypeFilter('build_feedback', this)">Build feedback</button>
           <button class="filter-btn" data-type="build_request" onclick="setTypeFilter('build_request', this)">Build requests</button>
           <button class="filter-btn" data-type="check_in" onclick="setTypeFilter('check_in', this)">Check-ins</button>
         </div>
@@ -346,7 +340,7 @@
               <tr>
                 <th style="min-width:130px">Type</th>
                 <th style="min-width:300px">Ticket</th>
-                <th style="min-width:150px">Build</th>
+                <th style="min-width:150px">Department</th>
                 <th style="min-width:95px">Priority</th>
                 <th style="min-width:110px">Status</th>
                 <th style="min-width:150px">Submitted by</th>
@@ -375,8 +369,6 @@
             <label for="fType">What's this about? <span class="req">*</span></label>
             <select id="fType" required>
               <option value="issue">🐞 Report an issue / bug</option>
-              <option value="feedback">💬 General feedback or suggestion</option>
-              <option value="build_feedback">🛠️ Feedback about a specific build</option>
               <option value="build_request">✨ Request a new build</option>
               <option value="other">📎 Other</option>
             </select>
@@ -642,6 +634,22 @@
     function onStatusFilter(v) { statusFilter = v; renderTable(); }
     function onSearch(v) { searchQuery = (v || '').toLowerCase().trim(); renderTable(); }
 
+    function departmentFromBuild(val) {
+      var s = String(val || '').trim();
+      if (!s) return '';
+      return s.split('·')[0].trim();
+    }
+
+    function displaySubmitterName(t) {
+      if (t.submittedByName && t.submittedByName.trim()) return t.submittedByName.trim();
+      var em = String(t.submittedByEmail || '').trim();
+      if (!em) return '—';
+      var local = em.split('@')[0] || '';
+      return local.split(/[._-]+/).filter(Boolean).map(function (p) {
+        return p.charAt(0).toUpperCase() + p.slice(1);
+      }).join(' ') || '—';
+    }
+
     function renderTable() {
       var tbody = document.getElementById('tixTbody');
       var rows = ALL.filter(function (t) {
@@ -665,17 +673,17 @@
       }
 
       tbody.innerHTML = rows.map(function (t) {
+        var dept = departmentFromBuild(t.relatedBuild);
         return '<tr class="tix-row" onclick="openDetail(' + Number(t.id) + ')">' +
           '<td>' + typeBadge(t.ticketType) + '</td>' +
           '<td><div class="tix-title"><span>' + esc(t.title) + '</span>' +
             (t.commentCount > 0 ? '<span class="tix-comment-pill" title="' + t.commentCount + ' comment' + (t.commentCount === 1 ? '' : 's') + '">💬 ' + t.commentCount + '</span>' : '') +
             '</div>' +
             (t.description ? '<div class="tix-desc">' + esc(t.description) + '</div>' : '') + '</td>' +
-          '<td><div class="tix-build">' + (t.relatedBuild ? esc(t.relatedBuild) : '<span class="muted">—</span>') + '</div></td>' +
+          '<td><div class="tix-build">' + (dept ? esc(dept) : '<span class="muted">—</span>') + '</div></td>' +
           '<td>' + prioTag(t.priority) + '</td>' +
           '<td>' + statusPill(t.status) + '</td>' +
-          '<td><div class="tix-meta-name">' + esc(t.submittedByName || t.submittedByEmail) + '</div>' +
-            (t.submittedByName ? '<div class="tix-meta-sub">' + esc(t.submittedByEmail) + '</div>' : '') + '</td>' +
+          '<td><div class="tix-meta-name">' + esc(displaySubmitterName(t)) + '</div></td>' +
           '<td><div class="time-cell" title="' + esc(fullDate(t.createdAt)) + '">' + timeAgo(t.createdAt) + '</div></td>' +
         '</tr>';
       }).join('');
