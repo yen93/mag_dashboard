@@ -236,6 +236,14 @@
       pointer-events: none;
     }
 
+    /* All Systems collapse/expand toggle bar (below search bar) */
+    .all-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin: -8px 0 14px;
+    }
+
     /* System Section Cards */
     .systems-stack {
       display: flex;
@@ -816,6 +824,14 @@
         </div>
       </div>
 
+      <!-- Collapse / Expand toggle (shown in All Systems view below search bar) -->
+      <div class="all-controls-bar" id="allSystemsControls">
+        <div class="segmented" role="group" aria-label="Collapse or expand all systems">
+          <button type="button" id="collapseAllBtn" class="active" onclick="setAllSystemsExpanded(false)">Collapse all</button>
+          <button type="button" id="expandAllBtn" onclick="setAllSystemsExpanded(true)">Expand all</button>
+        </div>
+      </div>
+
       <!-- Systems Accordion / Content Stack -->
       <div class="systems-stack" id="systemsContainer">
         <div class="empty-state">Loading all MAG automations across DB, Claude Code, and n8n…</div>
@@ -855,6 +871,8 @@
     var searchQuery = '';
     // Tracks active section selection per parent node id (e.g. activeSectionByParent['dashboard'] = 'dash-sales')
     var activeSectionByParent = {};
+    // Tracks which system cards are expanded in the "All Systems" view (default: all collapsed)
+    var expandedSystems = {};
     var deepLinkApplied = false;   // only honour the #sys-card-<id> deep link once, on first load
 
     function esc(s) {
@@ -1091,6 +1109,55 @@
       renderSystems();
     }
 
+    function toggleSystemCard(sysId) {
+      expandedSystems[sysId] = !expandedSystems[sysId];
+      renderSystems();
+    }
+
+    function setAllSystemsExpanded(expand) {
+      expandedSystems = {};
+      if (expand) {
+        SYSTEMS.forEach(function (sys) { expandedSystems[sys.id] = true; });
+      }
+      renderSystems();
+    }
+
+    function syncAllSystemsControls(shownSysIds) {
+      var bar = document.getElementById('allSystemsControls');
+      if (!bar) return;
+      if (activeSystem !== 'all') {
+        bar.style.display = 'none';
+        return;
+      }
+      bar.style.display = 'flex';
+      var ids = shownSysIds || [];
+      var expandedCount = ids.filter(function (id) { return !!expandedSystems[id]; }).length;
+      var collapseBtn = document.getElementById('collapseAllBtn');
+      var expandBtn = document.getElementById('expandAllBtn');
+      if (collapseBtn) collapseBtn.classList.toggle('active', expandedCount === 0);
+      if (expandBtn) expandBtn.classList.toggle('active', ids.length > 0 && expandedCount === ids.length);
+    }
+
+    function renderAllSystemAutomations(sys, sysItems) {
+      var html = '';
+      if (sysItems.length > 0) {
+        html += renderTableHtml(sysItems, sys.id);
+      }
+      // Include any static plugin callout (e.g., AI Drafting Plugin under General Gmail Automations)
+      (sys.subgroups || []).forEach(function (sg) {
+        if (sg.staticNote) {
+          html += '<div class="info-callout" style="border-top:1px solid var(--border)">' +
+            '<span><strong>' + esc(sg.name) + '</strong> <span class="src-badge src-app" style="margin:0 6px">Gmail Add-on</span> ' + esc(sg.staticNote) + '</span>' +
+            (sg.staticGuideUrl ? '<a class="imag-link" href="' + esc(sg.staticGuideUrl) + '" target="_blank" rel="noopener">Guide ↗</a>' : '') +
+          '</div>';
+        }
+      });
+      if (!html) {
+        html = '<div class="info-callout"><span>No automations match the current filter in this system.</span></div>';
+      }
+      return html;
+    }
+
     function setSection(parentId, sectionId) {
       activeSectionByParent[parentId] = sectionId;
       renderSystems();
@@ -1311,10 +1378,10 @@
 
       var visibleItems = allItems.filter(matchesFilters);
 
-      // "All Systems" view: show ONLY collapsed executive summary cards for the major systems
+      // "All Systems" view: expandable cards showing all automations directly below each system
       if (activeSystem === 'all') {
         var overviewHtml = '';
-        var shown = 0;
+        var shownIds = [];
 
         SYSTEMS.forEach(function (sys) {
           var sysItems = visibleItems.filter(function (it) { return it.sysId === sys.id; });
@@ -1323,7 +1390,8 @@
             return;
           }
 
-          shown++;
+          shownIds.push(sys.id);
+          var isExpanded = !!expandedSystems[sys.id];
           var issueCount = sysItems.filter(function (it) {
             return it.active && (it.status === 'failed' || it.status === 'warning');
           }).length;
@@ -1331,8 +1399,8 @@
             ? '<span class="sys-health-chip has-issues">' + issueCount + ' issue' + (issueCount > 1 ? 's' : '') + '</span>'
             : '<span class="sys-health-chip">All Healthy</span>';
 
-          overviewHtml += '<section class="system-card overview-card" id="sys-card-' + sys.id + '" style="--sys-color: ' + sys.color + '">' +
-            '<div class="system-header" onclick="setSystemFilter(\'' + sys.id + '\')" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();setSystemFilter(\'' + sys.id + '\');}">' +
+          overviewHtml += '<section class="system-card' + (isExpanded ? '' : ' collapsed') + '" id="sys-card-' + sys.id + '" style="--sys-color: ' + sys.color + '">' +
+            '<div class="system-header" onclick="toggleSystemCard(\'' + sys.id + '\')" role="button" tabindex="0" aria-expanded="' + isExpanded + '" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSystemCard(\'' + sys.id + '\');}">' +
               '<div class="system-header-left">' +
                 '<div class="system-title-row">' +
                   '<span class="system-icon" aria-hidden="true">' + sys.icon + '</span>' +
@@ -1343,17 +1411,21 @@
               '<div class="system-header-right">' +
                 healthChip +
                 '<span class="sys-count-chip">' + sysItems.length + ' automation' + (sysItems.length === 1 ? '' : 's') + '</span>' +
-                '<span class="explore-chip">View →</span>' +
+                '<span class="chevron" aria-hidden="true">▼</span>' +
               '</div>' +
             '</div>' +
+            '<div class="system-body">' + (isExpanded ? renderAllSystemAutomations(sys, sysItems) : '') + '</div>' +
           '</section>';
         });
 
-        container.innerHTML = shown > 0
+        syncAllSystemsControls(shownIds);
+        container.innerHTML = shownIds.length > 0
           ? overviewHtml
           : '<div class="empty-state">No systems match your current search or filter.</div>';
         return;
       }
+
+      syncAllSystemsControls([]);
 
       // Single Major System view: header + section toggles + focused table
       var sys = SYSTEMS.find(function (s) { return s.id === activeSystem; });

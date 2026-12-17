@@ -1,0 +1,3 @@
+## update mag_systems.html > "All Systems" toggle
+- add collapse/expand toggle bellow the search bar
+- so when we click on a system, it doesn't route to the corresponding toggle, but rather just expand and show all automations below it.
