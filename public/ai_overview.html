@@ -96,15 +96,59 @@
       background: rgba(255, 255, 255, 0.25); color: #fff;
     }
 
-    /* "See backend processes" button */
-    .backend-btn {
-      display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700;
-      color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 9px;
-      padding: 8px 15px; text-decoration: none; white-space: nowrap; transition: all .15s ease;
-      box-shadow: var(--ov-shadow);
+    /* Backend processes Hide / Show toggle */
+    .backend-toggle-wrap {
+      display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .backend-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
-    .backend-btn .ar { font-weight: 800; }
+    .backend-toggle-lbl {
+      font-size: 12.5px; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+    }
+
+    /* Backend automation sub-rows (visible when Show is active) */
+    table.ov-table tbody tr.backend-subrow td {
+      background: color-mix(in srgb, var(--surface-2) 75%, var(--surface));
+      padding: 8px 20px;
+      font-size: 12.5px;
+      border-bottom: 1px dashed var(--border);
+    }
+    table.ov-table tbody tr.backend-subrow.last-subrow td {
+      border-bottom: 1px solid var(--border);
+    }
+    table.ov-table tbody tr.backend-subrow:last-child td {
+      border-bottom: none;
+    }
+    .sub-indent {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding-left: 18px;
+      border-left: 2px solid color-mix(in srgb, var(--dept-color, var(--accent)) 40%, var(--border));
+      margin-left: 4px;
+    }
+    .sub-auto-name { font-weight: 600; color: var(--text); font-size: 12.5px; }
+    .sub-meta { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Source Platform Badges (matching mag_systems.html) */
+    .src-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .src-db {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 28%, transparent);
+    }
+    .src-claude {
+      color: #7c3aed;
+      background: color-mix(in srgb, #7c3aed 12%, transparent);
+      border-color: color-mix(in srgb, #7c3aed 28%, transparent);
+    }
+    html[data-theme='dark'] .src-claude { color: #a78bfa; }
+    .src-n8n {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 28%, transparent);
+    }
+    html[data-theme='dark'] .src-n8n { color: #fbbf24; }
 
     /* Department table card */
     .dept-card {
@@ -168,8 +212,9 @@
 
     @media (max-width: 720px) {
       .dept-bar { align-items: stretch; }
-      .backend-btn { justify-content: center; }
+      .backend-toggle-wrap { justify-content: space-between; }
       table.ov-table th, table.ov-table td { padding: 11px 14px; }
+      table.ov-table tbody tr.backend-subrow td { padding: 8px 14px; }
     }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
@@ -227,10 +272,16 @@
         </div>
       </div>
 
-      <!-- Department toggles + backend link -->
+      <!-- Department toggles + backend processes toggle -->
       <div class="dept-bar">
         <div class="dept-toggles" id="deptToggles" role="tablist" aria-label="Departments"></div>
-        <a class="backend-btn" href="mag_systems.html">See backend processes <span class="ar">→</span></a>
+        <div class="backend-toggle-wrap">
+          <span class="backend-toggle-lbl">Backend processes</span>
+          <div class="segmented" role="group" aria-label="Show or hide backend processes">
+            <button type="button" id="backendHideBtn" class="active" aria-pressed="true" onclick="setShowBackend(false)">Hide</button>
+            <button type="button" id="backendShowBtn" aria-pressed="false" onclick="setShowBackend(true)">Show</button>
+          </div>
+        </div>
       </div>
 
       <!-- Department table container -->
@@ -428,8 +479,50 @@
     ];
 
     var activeDeptId = DEPARTMENTS[0].id;
+    var showBackend = false;
     var allAutomations = [];
     var dataLoaded = false;
+
+    function setShowBackend(show) {
+      showBackend = Boolean(show);
+      var hideBtn = document.getElementById('backendHideBtn');
+      var showBtn = document.getElementById('backendShowBtn');
+      if (hideBtn) {
+        hideBtn.classList.toggle('active', !showBackend);
+        hideBtn.setAttribute('aria-pressed', String(!showBackend));
+      }
+      if (showBtn) {
+        showBtn.classList.toggle('active', showBackend);
+        showBtn.setAttribute('aria-pressed', String(showBackend));
+      }
+      renderActiveTable();
+    }
+
+    function sourceBadgeHtml(source) {
+      if (source === 'db') return '<span class="src-badge src-db">DB Automation</span>';
+      if (source === 'claude') return '<span class="src-badge src-claude">Claude Routine</span>';
+      if (source === 'n8n') return '<span class="src-badge src-n8n">n8n Workflow</span>';
+      return '';
+    }
+
+    function automationStatusPill(it) {
+      var st = it.status || 'active';
+      var cls = 'pill status-pill';
+      if (st === 'failed') cls += ' neg';
+      else if (st === 'warning' || st === 'pending') cls += ' partial';
+      else if (st === 'inactive') cls += ' muted';
+      else cls += ' pos';
+      var lbl = it.statusLabel || (st === 'succeeded' ? 'Succeeded' : st.charAt(0).toUpperCase() + st.slice(1));
+      return '<span class="' + cls + '"><span class="status-dot"></span>' + esc(lbl) + '</span>';
+    }
+
+    function formatFullDate(iso) {
+      if (!iso) return 'No execution logged yet';
+      return new Date(iso).toLocaleString('en-AU', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
 
     function esc(s) {
       if (s === null || s === undefined) return '';
@@ -554,7 +647,7 @@
           ? '<a class="node-link" href="' + esc(row.imag) + '" target="_blank" rel="noopener">iMAG guide ↗</a>'
           : '<span class="muted">—</span>';
 
-        return '<tr>' +
+        var mainRow = '<tr>' +
           '<td>' +
             '<div class="sys-name">' + esc(row.name) + '</div>' +
             (row.desc ? '<div class="sys-desc">' + esc(row.desc) + '</div>' : '') +
@@ -567,6 +660,47 @@
           '</td>' +
           '<td>' + imagHtml + '</td>' +
         '</tr>';
+
+        if (!showBackend) return mainRow;
+
+        if (!dataLoaded) {
+          return mainRow +
+            '<tr class="backend-subrow last-subrow">' +
+              '<td colspan="4"><div class="sub-indent"><span class="sub-meta">Loading backend automations…</span></div></td>' +
+            '</tr>';
+        }
+
+        var matched = getMatchedAutomations(row);
+        if (!matched.length) {
+          return mainRow +
+            '<tr class="backend-subrow last-subrow">' +
+              '<td colspan="4"><div class="sub-indent"><span class="sub-meta">No tracked backend automations linked yet.</span></div></td>' +
+            '</tr>';
+        }
+
+        var subRows = matched.map(function (it, idx) {
+          var isLast = idx === matched.length - 1;
+          var slug = it.slug || it.id;
+          var autoImag = (typeof IMAG_LINKS !== 'undefined' && IMAG_LINKS[slug]) ? IMAG_LINKS[slug] : null;
+          var autoImagHtml = autoImag
+            ? '<a class="node-link" href="' + esc(autoImag) + '" target="_blank" rel="noopener" style="font-size:11.5px;padding:3px 8px;">Guide ↗</a>'
+            : '<span class="muted">—</span>';
+          var lastRunText = it.lastRunAt ? ('Last run: ' + timeAgo(it.lastRunAt)) : 'No run logged';
+
+          return '<tr class="backend-subrow' + (isLast ? ' last-subrow' : '') + '">' +
+            '<td>' +
+              '<div class="sub-indent">' +
+                sourceBadgeHtml(it._source) +
+                '<span class="sub-auto-name">' + esc(it.name || slug) + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td><span class="sub-meta" title="' + esc(formatFullDate(it.lastRunAt)) + '">' + esc(lastRunText) + '</span></td>' +
+            '<td>' + automationStatusPill(it) + '</td>' +
+            '<td>' + autoImagHtml + '</td>' +
+          '</tr>';
+        }).join('');
+
+        return mainRow + subRows;
       }).join('');
 
       container.innerHTML =
