@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css?v=2" />
+  <style>
+    .content { max-width: 1320px; }
+
+    /* Page header */
+    .header-box { margin-bottom: 18px; }
+    .header-title-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+    .header-title-row h1 {
+      margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .live-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--pos); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos) 25%, transparent);
+      animation: pulse-dot 2s infinite ease-in-out;
+    }
+    @keyframes pulse-dot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.15); opacity: .75; } }
+
+    /* Migration notice (only shown if monitoring_tickets table is not yet created) */
+    .mig-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 11px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;
+      background: color-mix(in srgb, #f0a63b 14%, transparent);
+      border: 1px solid color-mix(in srgb, #f0a63b 38%, transparent);
+      color: #9a6312;
+    }
+    html[data-theme='dark'] .mig-banner { color: #f6c065; }
+    .mig-banner.show { display: flex; }
+    .mig-banner code {
+      background: var(--surface); padding: 2px 6px; border-radius: 5px; font-size: 12px;
+      border: 1px solid var(--border); color: var(--text);
+    }
+
+    /* KPI cards */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+    }
+    .kpi-card .kpi-label {
+      font-size: 11.5px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: .5px;
+    }
+    .kpi-card .kpi-val {
+      font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text);
+    }
+    .kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); }
+    .kpi-card.k-active   { border-top: 3px solid var(--accent); }
+    .kpi-card.k-failed   { border-top: 3px solid var(--neg); }
+    .kpi-card.k-warning  { border-top: 3px solid #f0a63b; }
+    .kpi-card.k-resolved { border-top: 3px solid var(--pos); }
+
+    /* Toggles & search toolbar */
+    .filter-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+    }
+    .status-toggles { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .toggle-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 13.5px; font-weight: 600;
+      cursor: pointer; transition: all .15s ease; font-family: inherit;
+    }
+    .toggle-pill:hover {
+      border-color: var(--pill-color, var(--accent));
+      background: color-mix(in srgb, var(--pill-color, var(--accent)) 8%, var(--surface));
+    }
+    .toggle-pill.active {
+      background: var(--pill-color, var(--accent));
+      border-color: var(--pill-color, var(--accent));
+      color: #fff;
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--pill-color, var(--accent)) 55%, transparent);
+    }
+    .toggle-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--pill-color, var(--accent)); flex-shrink: 0;
+    }
+    .toggle-pill.active .toggle-dot { background: #fff; }
+    .toggle-count {
+      font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+      padding: 1px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--pill-color, var(--accent)) 14%, transparent);
+      color: var(--pill-color, var(--accent));
+    }
+    .toggle-pill.active .toggle-count {
+      background: rgba(255, 255, 255, 0.25); color: #fff;
+    }
+
+    .filter-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search-box { position: relative; min-width: 240px; }
+    .search-input {
+      width: 100%; padding: 7px 12px 7px 32px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px;
+    }
+    .search-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: var(--text-muted); font-size: 13px; pointer-events: none;
+    }
+
+    /* Table card */
+    .table-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    #monTableHost table.data { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    #monTableHost table.data th {
+      background: var(--surface-2); color: var(--text-muted); font-size: 11.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .5px; padding: 11px 16px;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    #monTableHost table.data td {
+      padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top;
+    }
+    #monTableHost table.data tbody tr:last-child td { border-bottom: none; }
+    #monTableHost table.data tr.mon-row { cursor: pointer; }
+    #monTableHost table.data tr.mon-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
+
+    .mon-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .mon-id { font-size: 12px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .mon-name { font-weight: 700; color: var(--text); font-size: 13.5px; }
+    .mon-summary {
+      color: var(--text-muted); font-size: 12px; margin-top: 3px; line-height: 1.45;
+      max-width: 440px; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .time-cell { white-space: nowrap; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+    /* Source Platform Badges */
+    .src-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .src-db {
+      color: #0d9488;
+      background: color-mix(in srgb, #0d9488 12%, transparent);
+      border-color: color-mix(in srgb, #0d9488 28%, transparent);
+    }
+    .src-claude {
+      color: #7c3aed;
+      background: color-mix(in srgb, #7c3aed 12%, transparent);
+      border-color: color-mix(in srgb, #7c3aed 28%, transparent);
+    }
+    html[data-theme='dark'] .src-claude { color: #a78bfa; }
+    .src-n8n {
+      color: #d97706;
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      border-color: color-mix(in srgb, #d97706 28%, transparent);
+    }
+    html[data-theme='dark'] .src-n8n { color: #fbbf24; }
+
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+    /* Detail modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(10, 15, 25, .6);
+      backdrop-filter: blur(3px); z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-window {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 660px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-body {
+      padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; font-size: 13.5px;
+    }
+    .modal-footer {
+      padding: 14px 20px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+    }
+    .dt-row { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dt-row strong { color: var(--text); }
+    .notes-box {
+      padding: 12px 14px; border-radius: 9px; font-size: 12.5px; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-left: 3px solid var(--neg); color: var(--text);
+    }
+    .notes-box.warning { border-left-color: #f0a63b; }
+    .notes-box.resolved { border-left-color: var(--pos); }
+    .dt-admin {
+      border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .dt-admin label { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .dt-admin textarea {
+      width: 100%; min-height: 76px; padding: 9px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font: inherit; font-size: 13px; resize: vertical;
+    }
+    .dt-admin textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .dt-msg { font-size: 12.5px; font-weight: 600; margin-right: auto; }
+    .dt-msg.ok { color: var(--pos); }
+    .dt-msg.err { color: var(--neg); }
+
+    .btn-primary {
+      background: var(--accent); border: 1px solid var(--accent); color: #fff;
+      padding: 8px 15px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: .6; cursor: default; }
+    .btn-resolve {
+      background: var(--pos); border: 1px solid var(--pos); color: #fff;
+      padding: 8px 15px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-resolve:disabled { opacity: .6; cursor: default; }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing_overview.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab active" href="ai_overview.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="ai-automation-layout">
+    <aside class="subnav" id="aiAutomationNav"></aside>
+    <main class="content">
+      <!-- Page Header -->
+      <div class="header-box">
+        <div class="header-title-row">
+          <h1>
+            <span class="live-dot" title="Live monitoring connected"></span>
+            Monitoring
+          </h1>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="muted" id="lastScannedLabel" style="font-size:12.5px;">Scanning systems…</span>
+            <button class="icon-btn" id="refreshBtn" onclick="loadMonitoring(true)">🔄 Scan &amp; Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Migration notice (hidden once table exists) -->
+      <div class="mig-banner" id="migBanner">
+        <span>
+          <strong>Database setup needed:</strong> Run migration <code>supabase/migrations/20261217163000_create_monitoring_tickets.sql</code> in Supabase to persist auto-generated tickets and resolved history. Showing live detected issues in memory for now.
+        </span>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-row">
+        <div class="kpi-card k-active" id="kpiActiveCard">
+          <span class="kpi-label">Active Issues</span>
+          <span class="kpi-val" id="kpiActive">—</span>
+          <span class="kpi-sub" id="kpiActiveSub">Scanning all platforms…</span>
+        </div>
+        <div class="kpi-card k-failed">
+          <span class="kpi-label">Critical (Failed)</span>
+          <span class="kpi-val" id="kpiFailed" style="color:var(--neg)">—</span>
+          <span class="kpi-sub">Failed on last run</span>
+        </div>
+        <div class="kpi-card k-warning">
+          <span class="kpi-label">Warnings</span>
+          <span class="kpi-val" id="kpiWarning" style="color:#d97706">—</span>
+          <span class="kpi-sub">Flagged a warning on last run</span>
+        </div>
+        <div class="kpi-card k-resolved">
+          <span class="kpi-label">Resolved Issues</span>
+          <span class="kpi-val" id="kpiResolved" style="color:var(--pos)">—</span>
+          <span class="kpi-sub" id="kpiResolvedSub">Auto-recovered or resolved</span>
+        </div>
+      </div>
+
+      <!-- Active / Resolved Toggles + Search -->
+      <div class="filter-bar">
+        <div class="status-toggles" role="tablist" aria-label="Monitoring issue status">
+          <button type="button" id="tabActive" class="toggle-pill active" style="--pill-color:#e2483d" role="tab" aria-selected="true" onclick="setStatusTab('active')">
+            <span class="toggle-dot"></span>
+            <span>Active Issues</span>
+            <span class="toggle-count" id="cntActive">0</span>
+          </button>
+          <button type="button" id="tabResolved" class="toggle-pill" style="--pill-color:#17a673" role="tab" aria-selected="false" onclick="setStatusTab('resolved')">
+            <span class="toggle-dot"></span>
+            <span>Resolved Issues</span>
+            <span class="toggle-count" id="cntResolved">0</span>
+          </button>
+        </div>
+
+        <div class="filter-right">
+          <div class="segmented" id="platformSeg" role="group" aria-label="Filter by platform">
+            <button type="button" class="active" data-src="all" onclick="setSourceFilter('all', this)">All</button>
+            <button type="button" data-src="db" onclick="setSourceFilter('db', this)">DB</button>
+            <button type="button" data-src="claude" onclick="setSourceFilter('claude', this)">Claude</button>
+            <button type="button" data-src="n8n" onclick="setSourceFilter('n8n', this)">n8n</button>
+          </div>
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="Search issues, automations…" oninput="onSearch(this.value)" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Tickets Table -->
+      <div class="table-card">
+        <div id="monTableHost">
+          <div style="text-align:center; padding:36px; color:var(--text-muted)">Scanning DB Automations, Claude Code Routines, and n8n Workflows…</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Ticket Detail Modal -->
+  <div class="modal-backdrop" id="detailModal" onclick="closeDetail(event)">
+    <div class="modal-window" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="dtTitle">Monitoring Issue</h3>
+        <button class="icon-btn" onclick="closeDetail()">✕</button>
+      </div>
+      <div class="modal-body" id="dtBody"></div>
+      <div class="modal-footer" id="dtFooter" style="display:none">
+        <span class="dt-msg" id="dtMsg"></span>
+        <button type="button" class="icon-btn" id="dtSaveNotesBtn" onclick="saveNotes()">Save notes</button>
+        <button type="button" class="btn-resolve" id="dtResolveBtn" onclick="resolveTicket()" style="display:none">✓ Mark resolved</button>
+        <button type="button" class="btn-primary" id="dtReopenBtn" onclick="reopenTicket()" style="display:none">Reopen issue</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=46"></script>
+  <script>
+    initPage('ai-automation');
+    renderAiAutomationSidebar('monitoring');
+
+    var ME = currentUser() || {};
+    var IS_ADMIN = ME.role === 'admin';
+
+    var ALL_TICKETS = [];
+    var TABLE_READY = true;
+    var activeStatusTab = 'active';
+    var activeSource = 'all';
+    var searchQuery = '';
+    var detailId = null;
+    var tableState = { key: 'detectedAt', dir: 'desc', filters: {}, q: '', page: 1 };
+
+    function esc(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return '—';
+      var diffMs = Date.now() - new Date(iso).getTime();
+      if (isNaN(diffMs) || diffMs < 0) return 'Just now';
+      var mins = Math.floor(diffMs / 60000);
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return mins + 'm ago';
+      var hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + 'h ago';
+      var days = Math.floor(hrs / 24);
+      if (days === 1) return 'Yesterday';
+      return days + 'd ago';
+    }
+
+    function fullDate(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleString('en-AU', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function sourceLabel(src) {
+      if (src === 'db') return 'DB Automation';
+      if (src === 'claude') return 'Claude Routine';
+      if (src === 'n8n') return 'n8n Workflow';
+      return src || '';
+    }
+
+    function sourceBadgeHtml(src) {
+      if (src === 'db') return '<span class="src-badge src-db">DB Automation</span>';
+      if (src === 'claude') return '<span class="src-badge src-claude">Claude Routine</span>';
+      if (src === 'n8n') return '<span class="src-badge src-n8n">n8n Workflow</span>';
+      return '';
+    }
+
+    function severityPill(sev) {
+      if (sev === 'failed') {
+        return '<span class="pill neg"><span class="status-dot"></span>Failed</span>';
+      }
+      return '<span class="pill partial"><span class="status-dot"></span>Warning</span>';
+    }
+
+    function statusPill(t) {
+      if (t.status === 'resolved') {
+        var tag = t.resolutionType === 'auto' ? 'Auto-resolved' : 'Resolved';
+        return '<span class="pill pos"><span class="status-dot"></span>' + esc(tag) + '</span>';
+      }
+      return '<span class="pill neg"><span class="status-dot"></span>Active</span>';
+    }
+
+    function setStatusTab(tab) {
+      activeStatusTab = tab;
+      var tAct = document.getElementById('tabActive');
+      var tRes = document.getElementById('tabResolved');
+      if (tAct) {
+        tAct.classList.toggle('active', tab === 'active');
+        tAct.setAttribute('aria-selected', String(tab === 'active'));
+      }
+      if (tRes) {
+        tRes.classList.toggle('active', tab === 'resolved');
+        tRes.setAttribute('aria-selected', String(tab === 'resolved'));
+      }
+      tableState.filters = {};
+      tableState.key = tab === 'active' ? 'detectedAt' : 'resolvedAt';
+      tableState.dir = 'desc';
+      renderTable();
+    }
+
+    function setSourceFilter(src, btn) {
+      activeSource = src;
+      document.querySelectorAll('#platformSeg button').forEach(function (b) { b.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      renderTable();
+    }
+
+    function onSearch(v) {
+      searchQuery = (v || '').toLowerCase().trim();
+      renderTable();
+    }
+
+    function renderTable() {
+      var rows = ALL_TICKETS.filter(function (t) {
+        if (t.status !== activeStatusTab) return false;
+        if (activeSource !== 'all' && t.source !== activeSource) return false;
+        if (searchQuery) {
+          var hay = (
+            '#' + t.id + ' ' + t.automationName + ' ' + t.slug + ' ' +
+            t.department + ' ' + t.issueSummary + ' ' + t.lastRunNotes + ' ' +
+            sourceLabel(t.source)
+          ).toLowerCase();
+          if (hay.indexOf(searchQuery) === -1) return false;
+        }
+        return true;
+      });
+
+      var isResolvedView = activeStatusTab === 'resolved';
+      var cols = [
+        {
+          key: 'automationName',
+          label: 'System Issue',
+          text: function (_v, t) { return t.automationName || t.slug || ''; },
+          render: function (_v, t) {
+            var preview = t.lastRunNotes || t.issueSummary;
+            return '<div class="mon-title-row">' +
+              '<span class="mon-id">#' + esc(t.id) + '</span>' +
+              '<span class="mon-name">' + esc(t.automationName) + '</span>' +
+              sourceBadgeHtml(t.source) +
+            '</div>' +
+            (preview ? '<div class="mon-summary">' + esc(preview) + '</div>' : '');
+          }
+        },
+        {
+          key: 'department',
+          label: 'Department',
+          text: function (v) { return v || 'General'; },
+          render: function (v) { return '<span style="font-size:12.5px;color:var(--text-muted)">' + esc(v || 'General') + '</span>'; }
+        },
+        {
+          key: 'severity',
+          label: 'Severity',
+          text: function (v) { return v === 'failed' ? 'Failed' : 'Warning'; },
+          render: function (v) { return severityPill(v); }
+        },
+        {
+          key: 'status',
+          label: 'Status',
+          text: function (_v, t) {
+            if (t.status === 'resolved') return t.resolutionType === 'auto' ? 'Auto-resolved' : 'Resolved';
+            return 'Active';
+          },
+          render: function (_v, t) { return statusPill(t); }
+        },
+        {
+          key: 'detectedAt',
+          label: 'Detected',
+          unit: 'date',
+          text: function (v) { return v ? new Date(v).toLocaleDateString('en-AU', { year: 'numeric', month: 'short', day: 'numeric' }) : ''; },
+          render: function (v) { return '<div class="time-cell" title="' + esc(fullDate(v)) + '">' + esc(timeAgo(v)) + '</div>'; }
+        },
+        isResolvedView
+          ? {
+              key: 'resolvedAt',
+              label: 'Resolved',
+              unit: 'date',
+              text: function (v) { return v ? new Date(v).toLocaleDateString('en-AU', { year: 'numeric', month: 'short', day: 'numeric' }) : ''; },
+              render: function (v, t) {
+                var by = t.resolvedBy ? (' · ' + t.resolvedBy) : '';
+                return '<div class="time-cell" title="' + esc(fullDate(v) + by) + '">' + esc(timeAgo(v)) + '</div>';
+              }
+            }
+          : {
+              key: 'lastRunAt',
+              label: 'Last Run',
+              unit: 'date',
+              text: function (v) { return v ? new Date(v).toLocaleDateString('en-AU', { year: 'numeric', month: 'short', day: 'numeric' }) : ''; },
+              render: function (v) { return '<div class="time-cell" title="' + esc(fullDate(v)) + '">' + esc(timeAgo(v)) + '</div>'; }
+            }
+      ];
+
+      renderSortableTable('monTableHost', rows, cols, {
+        search: false,
+        stateStore: tableState,
+        sortKey: isResolvedView ? 'resolvedAt' : 'detectedAt',
+        sortDir: 'desc',
+        rowClass: function (r) { return 'mon-row mon-id-' + Number(r.id); },
+        emptyText: isResolvedView
+          ? 'No resolved monitoring issues match the current filter.'
+          : 'No active system issues detected — all monitored automations are healthy.'
+      });
+    }
+
+    document.getElementById('monTableHost').addEventListener('click', function (e) {
+      var tr = e.target.closest && e.target.closest('tbody tr.mon-row');
+      if (!tr) return;
+      var m = tr.className.match(/\bmon-id-(\d+)\b/);
+      if (m) openDetail(Number(m[1]));
+    });
+
+    function setDtMsg(text, kind) {
+      var el = document.getElementById('dtMsg');
+      if (!el) return;
+      el.className = 'dt-msg' + (kind ? ' ' + kind : '');
+      el.textContent = text || '';
+    }
+
+    function openDetail(id) {
+      var t = ALL_TICKETS.find(function (x) { return Number(x.id) === Number(id); });
+      if (!t) return;
+      detailId = Number(t.id);
+      document.getElementById('dtTitle').textContent = '#' + t.id + ' · ' + t.automationName;
+      setDtMsg('', '');
+
+      var notesCls = t.status === 'resolved' ? 'resolved' : (t.severity === 'warning' ? 'warning' : '');
+      var html = '' +
+        '<div class="dt-row">' + sourceBadgeHtml(t.source) + severityPill(t.severity) + statusPill(t) + '</div>' +
+        '<div class="dt-row"><strong>Department:</strong> ' + esc(t.department || 'General') +
+          ' &nbsp;·&nbsp; <strong>Slug:</strong> <code>' + esc(t.slug) + '</code></div>' +
+        '<div class="dt-row"><strong>Detected:</strong> ' + esc(fullDate(t.detectedAt)) +
+          ' &nbsp;·&nbsp; <strong>Last Run:</strong> ' + esc(fullDate(t.lastRunAt)) + '</div>';
+
+      if (t.status === 'resolved') {
+        html += '<div class="dt-row"><strong>Resolved:</strong> ' + esc(fullDate(t.resolvedAt)) +
+          (t.resolvedBy ? ' (' + esc(t.resolvedBy) + ')' : '') + '</div>';
+      }
+
+      html += '<div class="dt-row"><strong>Issue Summary:</strong> ' + esc(t.issueSummary) + '</div>';
+      html += '<div class="notes-box ' + notesCls + '">' +
+        esc(t.lastRunNotes || 'No detailed error output logged on the last run.') + '</div>';
+
+      if (IS_ADMIN && TABLE_READY) {
+        html += '<div class="dt-admin">' +
+          '<label for="dtNotes">Triage Notes (Admin)</label>' +
+          '<textarea id="dtNotes" maxlength="4000" placeholder="Add investigation notes or root cause…">' + esc(t.notes || '') + '</textarea>' +
+        '</div>';
+      } else if (t.notes) {
+        html += '<div class="dt-row"><strong>Triage Notes:</strong> ' + esc(t.notes) + '</div>';
+      }
+
+      document.getElementById('dtBody').innerHTML = html;
+
+      var showFooter = IS_ADMIN && TABLE_READY;
+      document.getElementById('dtFooter').style.display = showFooter ? 'flex' : 'none';
+      if (showFooter) {
+        document.getElementById('dtResolveBtn').style.display = t.status === 'active' ? 'inline-flex' : 'none';
+        document.getElementById('dtReopenBtn').style.display = t.status === 'resolved' ? 'inline-flex' : 'none';
+      }
+
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeDetail(e) {
+      if (!e || e.target.id === 'detailModal' || e.target.tagName === 'BUTTON') {
+        document.getElementById('detailModal').classList.remove('open');
+        detailId = null;
+      }
+    }
+
+    function saveNotes() {
+      if (!detailId || !IS_ADMIN) return;
+      var btn = document.getElementById('dtSaveNotesBtn');
+      var notes = (document.getElementById('dtNotes')?.value || '').trim();
+      btn.disabled = true; btn.textContent = 'Saving…';
+      setDtMsg('', '');
+      postJSON('/api/monitoring-tickets/' + detailId + '/notes', { notes: notes }).then(function () {
+        btn.disabled = false; btn.textContent = 'Save notes';
+        setDtMsg('Notes saved', 'ok');
+        loadMonitoring(false);
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Save notes';
+        setDtMsg(err.message || 'Failed to save notes.', 'err');
+      });
+    }
+
+    function resolveTicket() {
+      if (!detailId || !IS_ADMIN) return;
+      var btn = document.getElementById('dtResolveBtn');
+      var notes = (document.getElementById('dtNotes')?.value || '').trim();
+      btn.disabled = true; btn.textContent = 'Resolving…';
+      setDtMsg('', '');
+      postJSON('/api/monitoring-tickets/' + detailId + '/resolve', { notes: notes }).then(function () {
+        btn.disabled = false; btn.textContent = '✓ Mark resolved';
+        document.getElementById('detailModal').classList.remove('open');
+        detailId = null;
+        loadMonitoring(false);
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = '✓ Mark resolved';
+        setDtMsg(err.message || 'Failed to resolve ticket.', 'err');
+      });
+    }
+
+    function reopenTicket() {
+      if (!detailId || !IS_ADMIN) return;
+      var btn = document.getElementById('dtReopenBtn');
+      btn.disabled = true; btn.textContent = 'Reopening…';
+      setDtMsg('', '');
+      postJSON('/api/monitoring-tickets/' + detailId + '/reopen', {}).then(function () {
+        btn.disabled = false; btn.textContent = 'Reopen issue';
+        document.getElementById('detailModal').classList.remove('open');
+        detailId = null;
+        loadMonitoring(false);
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Reopen issue';
+        setDtMsg(err.message || 'Failed to reopen ticket.', 'err');
+      });
+    }
+
+    function loadMonitoring(isFresh) {
+      var label = document.getElementById('lastScannedLabel');
+      var btn = document.getElementById('refreshBtn');
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = 'Scanning all platforms…';
+      var qs = isFresh ? '?fresh=1' : '';
+
+      fetchJSON('/api/monitoring-tickets' + qs).then(function (res) {
+        if (btn) btn.disabled = false;
+        ALL_TICKETS = res.tickets || [];
+        TABLE_READY = res.tableReady !== false;
+
+        var migBanner = document.getElementById('migBanner');
+        if (migBanner) migBanner.classList.toggle('show', !TABLE_READY);
+
+        var sm = res.summary || {};
+        var activeCnt = sm.active || 0;
+        var failedCnt = sm.failed || 0;
+        var warnCnt = sm.warning || 0;
+        var resCnt = sm.resolved || 0;
+        var res7d = sm.resolved_7d || 0;
+
+        var activeEl = document.getElementById('kpiActive');
+        activeEl.textContent = activeCnt;
+        activeEl.style.color = failedCnt > 0 ? 'var(--neg)' : (warnCnt > 0 ? '#d97706' : 'var(--pos)');
+
+        document.getElementById('kpiActiveSub').textContent = activeCnt > 0
+          ? (failedCnt + ' failed · ' + warnCnt + ' warning' + (warnCnt === 1 ? '' : 's'))
+          : ('All ' + (sm.total_monitored || 0) + ' monitored automations healthy');
+
+        document.getElementById('kpiFailed').textContent = failedCnt;
+        document.getElementById('kpiWarning').textContent = warnCnt;
+        document.getElementById('kpiResolved').textContent = resCnt;
+        document.getElementById('kpiResolvedSub').textContent = res7d + ' resolved in last 7 days';
+
+        document.getElementById('cntActive').textContent = activeCnt;
+        document.getElementById('cntResolved').textContent = resCnt;
+
+        if (label) {
+          label.textContent = 'Last scanned ' + new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        renderTable();
+      }).catch(function (err) {
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = 'Scan error';
+        document.getElementById('monTableHost').innerHTML =
+          '<div style="text-align:center;padding:30px;color:var(--neg)">Failed to load monitoring issues: ' + esc(err.message || 'Unknown error') + '</div>';
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeDetail();
+    });
+
+    loadMonitoring(false);
+    setInterval(function () { loadMonitoring(false); }, 120000);
+  </script>
+</body>
+</html>

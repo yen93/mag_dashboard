@@ -58,7 +58,9 @@
       text-transform: uppercase; letter-spacing: .5px;
     }
     .kpi-card .kpi-val { font-size: 26px; font-weight: 700; color: var(--text); }
-    .kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); }
+    .kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-card.clickable { cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+    .kpi-card.clickable:hover { border-color: var(--accent); transform: translateY(-1px); }
 
     /* Filter / search toolbar */
     .filter-bar {
@@ -90,18 +92,18 @@
       background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
       box-shadow: var(--shadow); overflow: hidden;
     }
-    .table-container { width: 100%; overflow-x: auto; }
-    table.tix-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
-    table.tix-table th {
+    #tixTableHost table.data { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    #tixTableHost table.data th {
       background: var(--surface-2); color: var(--text-muted); font-size: 11.5px; font-weight: 700;
       text-transform: uppercase; letter-spacing: .5px; padding: 11px 16px;
       border-bottom: 1px solid var(--border); white-space: nowrap;
     }
-    table.tix-table td {
+    #tixTableHost table.data td {
       padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top;
     }
-    table.tix-table tr.tix-row { cursor: pointer; }
-    table.tix-table tr.tix-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
+    #tixTableHost table.data tbody tr:last-child td { border-bottom: none; }
+    #tixTableHost table.data tr.tix-row { cursor: pointer; }
+    #tixTableHost table.data tr.tix-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
 
     .tix-title { font-weight: 700; color: var(--text); font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .tix-comment-pill {
@@ -301,10 +303,10 @@
           <span class="kpi-val" id="kpiResolved" style="color:var(--pos)">—</span>
           <span class="kpi-sub">Done &amp; closed</span>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Total Tickets</span>
-          <span class="kpi-val" id="kpiTotal">—</span>
-          <span class="kpi-sub">All time</span>
+        <div class="kpi-card" id="kpiOldestCard">
+          <span class="kpi-label">Oldest Ticket</span>
+          <span class="kpi-val" id="kpiOldest">—</span>
+          <span class="kpi-sub" id="kpiOldestSub">No open tickets</span>
         </div>
       </div>
 
@@ -317,14 +319,6 @@
           <button class="filter-btn" data-type="check_in" onclick="setTypeFilter('check_in', this)">Check-ins</button>
         </div>
         <div class="filter-right">
-          <select class="status-select" id="statusFilter" onchange="onStatusFilter(this.value)">
-            <option value="active">Open &amp; in progress</option>
-            <option value="all">All statuses</option>
-            <option value="open">Open</option>
-            <option value="in_progress">In progress</option>
-            <option value="resolved">Resolved</option>
-            <option value="closed">Closed</option>
-          </select>
           <div class="search-box">
             <span class="search-icon">🔍</span>
             <input type="text" id="searchInput" class="search-input" placeholder="Search tickets…" oninput="onSearch(this.value)" />
@@ -334,23 +328,8 @@
 
       <!-- Table -->
       <div class="table-card">
-        <div class="table-container">
-          <table class="tix-table">
-            <thead>
-              <tr>
-                <th style="min-width:130px">Type</th>
-                <th style="min-width:300px">Ticket</th>
-                <th style="min-width:150px">Department</th>
-                <th style="min-width:95px">Priority</th>
-                <th style="min-width:110px">Status</th>
-                <th style="min-width:150px">Submitted by</th>
-                <th style="min-width:110px">Filed</th>
-              </tr>
-            </thead>
-            <tbody id="tixTbody">
-              <tr><td colspan="7" style="text-align:center; padding:36px; color:var(--text-muted)">Loading tickets…</td></tr>
-            </tbody>
-          </table>
+        <div id="tixTableHost">
+          <div style="text-align:center; padding:36px; color:var(--text-muted)">Loading tickets…</div>
         </div>
       </div>
     </main>
@@ -534,7 +513,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=46"></script>
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('ticketing');
@@ -544,10 +523,11 @@
 
     var ALL = [];
     var activeType = 'all';
-    var statusFilter = 'active';
     var searchQuery = '';
     var detailId = null;
     var pendingDeepLinkTicketId = null;
+    var oldestTicketId = null;
+    var tableState = { key: 'createdAt', dir: 'desc', filters: {}, q: '', page: 1 };
 
     var TYPE_LABELS = {
       issue: 'Issue', feedback: 'Feedback', build_feedback: 'Build feedback',
@@ -594,6 +574,52 @@
       return '<span class="' + cls + '"' + style + '>' + esc(STATUS_LABELS[s] || s) + '</span>';
     }
 
+    function formatAge(iso) {
+      if (!iso) return '—';
+      var diffMs = Date.now() - new Date(iso).getTime();
+      if (isNaN(diffMs) || diffMs < 0) return 'Today';
+      var hrs = Math.floor(diffMs / 3600000);
+      if (hrs < 1) return '<1h';
+      if (hrs < 24) return hrs + 'h';
+      var days = Math.floor(hrs / 24);
+      return days + 'd';
+    }
+
+    function updateOldestCard() {
+      var card = document.getElementById('kpiOldestCard');
+      var valEl = document.getElementById('kpiOldest');
+      var subEl = document.getElementById('kpiOldestSub');
+      if (!card || !valEl || !subEl) return;
+
+      var activeTickets = ALL.filter(function (t) { return t.status === 'open' || t.status === 'in_progress'; });
+      var oldest = null;
+      activeTickets.forEach(function (t) {
+        if (!t.createdAt) return;
+        if (!oldest || new Date(t.createdAt) < new Date(oldest.createdAt)) oldest = t;
+      });
+
+      if (!oldest) {
+        oldestTicketId = null;
+        valEl.textContent = '—';
+        valEl.style.color = '';
+        subEl.textContent = 'No open tickets';
+        subEl.removeAttribute('title');
+        card.classList.remove('clickable');
+        card.onclick = null;
+        return;
+      }
+
+      oldestTicketId = oldest.id;
+      var ageDays = Math.floor((Date.now() - new Date(oldest.createdAt).getTime()) / 86400000);
+      valEl.textContent = formatAge(oldest.createdAt);
+      valEl.style.color = ageDays >= 14 ? 'var(--neg)' : (ageDays >= 7 ? '#f0a63b' : '');
+      var summary = '#' + oldest.id + ' · ' + oldest.title;
+      subEl.textContent = summary;
+      subEl.title = summary + ' (filed ' + fullDate(oldest.createdAt) + ')';
+      card.classList.add('clickable');
+      card.onclick = function () { openDetail(oldestTicketId); };
+    }
+
     function load() {
       fetchJSON('/api/tickets').then(function (res) {
         ALL = res.tickets || [];
@@ -601,27 +627,20 @@
         document.getElementById('kpiOpen').textContent = sm.open || 0;
         document.getElementById('kpiProgress').textContent = sm.in_progress || 0;
         document.getElementById('kpiResolved').textContent = (sm.resolved || 0) + (sm.closed ? ' +' + sm.closed : '');
-        document.getElementById('kpiTotal').textContent = sm.total || 0;
         var urg = document.getElementById('kpiUrgent');
         if (sm.urgent_open > 0) { urg.textContent = '⚠ ' + sm.urgent_open + ' urgent'; urg.style.color = 'var(--neg)'; }
         else { urg.textContent = 'Awaiting triage'; urg.style.color = ''; }
+        updateOldestCard();
         renderTable();
         if (pendingDeepLinkTicketId != null) {
           var targetId = pendingDeepLinkTicketId;
           pendingDeepLinkTicketId = null;
           var found = ALL.find(function (x) { return String(x.id) === String(targetId); });
-          if (found) {
-            if (found.status === 'resolved' || found.status === 'closed') {
-              statusFilter = 'all';
-              document.getElementById('statusFilter').value = 'all';
-              renderTable();
-            }
-            openDetail(found.id);
-          }
+          if (found) openDetail(found.id);
         }
       }).catch(function (err) {
-        document.getElementById('tixTbody').innerHTML =
-          '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--neg)">Failed to load tickets: ' + esc(err.message || 'error') + '</td></tr>';
+        document.getElementById('tixTableHost').innerHTML =
+          '<div style="text-align:center;padding:30px;color:var(--neg)">Failed to load tickets: ' + esc(err.message || 'error') + '</div>';
       });
     }
 
@@ -631,7 +650,6 @@
       if (btn) btn.classList.add('active');
       renderTable();
     }
-    function onStatusFilter(v) { statusFilter = v; renderTable(); }
     function onSearch(v) { searchQuery = (v || '').toLowerCase().trim(); renderTable(); }
 
     function departmentFromBuild(val) {
@@ -650,44 +668,93 @@
       }).join(' ') || '—';
     }
 
+    var TIX_COLUMNS = [
+      {
+        key: 'ticketType',
+        label: 'Type',
+        text: function (v) { return TYPE_LABELS[v] || v || ''; },
+        render: function (v) { return typeBadge(v); }
+      },
+      {
+        key: 'title',
+        label: 'Ticket',
+        text: function (v) { return v || ''; },
+        render: function (_v, t) {
+          return '<div class="tix-title"><span>' + esc(t.title) + '</span>' +
+            (t.commentCount > 0 ? '<span class="tix-comment-pill" title="' + t.commentCount + ' comment' + (t.commentCount === 1 ? '' : 's') + '">💬 ' + t.commentCount + '</span>' : '') +
+            '</div>' +
+            (t.description ? '<div class="tix-desc">' + esc(t.description) + '</div>' : '');
+        }
+      },
+      {
+        key: 'department',
+        label: 'Department',
+        text: function (v) { return v || ''; },
+        render: function (v) { return '<div class="tix-build">' + (v ? esc(v) : '<span class="muted">—</span>') + '</div>'; }
+      },
+      {
+        key: 'priority',
+        label: 'Priority',
+        text: function (v) { return PRIO_LABELS[v] || v || ''; },
+        render: function (v) { return prioTag(v); }
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        text: function (v) { return STATUS_LABELS[v] || v || ''; },
+        render: function (v) { return statusPill(v); }
+      },
+      {
+        key: 'submitterName',
+        label: 'Submitted by',
+        text: function (v) { return v || ''; },
+        render: function (v) { return '<div class="tix-meta-name">' + esc(v) + '</div>'; }
+      },
+      {
+        key: 'createdAt',
+        label: 'Filed',
+        unit: 'date',
+        text: function (v) {
+          return v ? new Date(v).toLocaleDateString('en-AU', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+        },
+        render: function (v) {
+          return '<div class="time-cell" title="' + esc(fullDate(v)) + '">' + timeAgo(v) + '</div>';
+        }
+      }
+    ];
+
     function renderTable() {
-      var tbody = document.getElementById('tixTbody');
       var rows = ALL.filter(function (t) {
         if (activeType !== 'all' && t.ticketType !== activeType) return false;
-        if (statusFilter === 'active' && !(t.status === 'open' || t.status === 'in_progress')) return false;
-        if (statusFilter !== 'all' && statusFilter !== 'active' && t.status !== statusFilter) return false;
         if (searchQuery) {
           var hay = (t.title + ' ' + t.description + ' ' + t.relatedBuild + ' ' +
             t.submittedByName + ' ' + t.submittedByEmail + ' ' + (TYPE_LABELS[t.ticketType] || '')).toLowerCase();
           if (hay.indexOf(searchQuery) === -1) return false;
         }
         return true;
+      }).map(function (t) {
+        return Object.assign({}, t, {
+          department: departmentFromBuild(t.relatedBuild),
+          submitterName: displaySubmitterName(t)
+        });
       });
 
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-wrap"><h3>No tickets here</h3>' +
-          '<p class="muted" style="margin:0">' +
-          (ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ Request”.') +
-          '</p></div></td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = rows.map(function (t) {
-        var dept = departmentFromBuild(t.relatedBuild);
-        return '<tr class="tix-row" onclick="openDetail(' + Number(t.id) + ')">' +
-          '<td>' + typeBadge(t.ticketType) + '</td>' +
-          '<td><div class="tix-title"><span>' + esc(t.title) + '</span>' +
-            (t.commentCount > 0 ? '<span class="tix-comment-pill" title="' + t.commentCount + ' comment' + (t.commentCount === 1 ? '' : 's') + '">💬 ' + t.commentCount + '</span>' : '') +
-            '</div>' +
-            (t.description ? '<div class="tix-desc">' + esc(t.description) + '</div>' : '') + '</td>' +
-          '<td><div class="tix-build">' + (dept ? esc(dept) : '<span class="muted">—</span>') + '</div></td>' +
-          '<td>' + prioTag(t.priority) + '</td>' +
-          '<td>' + statusPill(t.status) + '</td>' +
-          '<td><div class="tix-meta-name">' + esc(displaySubmitterName(t)) + '</div></td>' +
-          '<td><div class="time-cell" title="' + esc(fullDate(t.createdAt)) + '">' + timeAgo(t.createdAt) + '</div></td>' +
-        '</tr>';
-      }).join('');
+      renderSortableTable('tixTableHost', rows, TIX_COLUMNS, {
+        search: false,
+        stateStore: tableState,
+        sortKey: 'createdAt',
+        sortDir: 'desc',
+        rowClass: function (r) { return 'tix-row tix-id-' + Number(r.id); },
+        emptyText: ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ Request”.'
+      });
     }
+
+    document.getElementById('tixTableHost').addEventListener('click', function (e) {
+      var tr = e.target.closest && e.target.closest('tbody tr.tix-row');
+      if (!tr) return;
+      var m = tr.className.match(/\btix-id-(\d+)\b/);
+      if (m) openDetail(Number(m[1]));
+    });
 
     /* ---- New ticket ---- */
     function openNew() {

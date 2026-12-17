@@ -1,0 +1,8 @@
+update ticketing.html:
+1. remove status button. add column filters and sorting instead.
+2. add oldest ticket card
+3. remove total tickets card
+
+
+
+

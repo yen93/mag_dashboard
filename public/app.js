@@ -423,13 +423,13 @@ function renderOperationsSidebar(active) {
 function renderAiAutomationSidebar(active) {
   var el = document.getElementById('aiAutomationNav');
   if (!el) return;
-  var monitoringKeys = ['monitoring', 'builds', 'claude-routines', 'n8n-automations'];
-  var normActive = monitoringKeys.indexOf(active) !== -1 ? 'monitoring' : active;
+  var libraryKeys = ['library', 'builds', 'claude-routines', 'n8n-automations'];
+  var normActive = libraryKeys.indexOf(active) !== -1 ? 'library' : active;
   var main = [
     ['ai-overview', 'Overview',   'ai_overview.html'],
     ['ticketing',   'Ticketing',  'ticketing.html'],
-    ['mag-systems', 'Library',    'mag_systems.html'],
-    ['monitoring',  'Monitoring', 'builds_monitoring.html'],
+    ['library',     'Library',    'builds_monitoring.html'],
+    ['monitoring',  'Monitoring', 'monitoring.html'],
   ];
   el.innerHTML = main.map(function (it) {
     return '<a class="subtab' + (it[0] === normActive ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';

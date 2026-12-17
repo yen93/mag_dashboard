@@ -151,6 +151,7 @@
     html[data-theme='dark'] .src-n8n { color: #fbbf24; }
 
     /* Department table card */
+    .ov-stack { display: flex; flex-direction: column; gap: 16px; }
     .dept-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
       box-shadow: var(--ov-shadow); overflow: hidden;
@@ -291,7 +292,7 @@
     </main>
   </div>
 
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=46"></script>
   <script src="mag_systems_data.js?v=1"></script>
   <script>
     initPage('ai-automation');
@@ -478,7 +479,7 @@
       }
     ];
 
-    var activeDeptId = DEPARTMENTS[0].id;
+    var activeDeptId = 'all';
     var showBackend = false;
     var allAutomations = [];
     var dataLoaded = false;
@@ -622,7 +623,17 @@
     function renderDeptToggles() {
       var container = document.getElementById('deptToggles');
       if (!container) return;
-      container.innerHTML = DEPARTMENTS.map(function (dept) {
+      var totalCount = DEPARTMENTS.reduce(function (sum, d) { return sum + d.rows.length; }, 0);
+      var allActive = activeDeptId === 'all';
+      var html = '<button type="button" class="dept-pill' + (allActive ? ' active' : '') + '"' +
+        ' style="--dept-color:var(--accent)"' +
+        ' role="tab" aria-selected="' + allActive + '"' +
+        ' onclick="setActiveDept(\'all\')">' +
+        '<span>All</span>' +
+        '<span class="dept-count">' + totalCount + '</span>' +
+      '</button>';
+
+      html += DEPARTMENTS.map(function (dept) {
         var isActive = dept.id === activeDeptId;
         return '<button type="button" class="dept-pill' + (isActive ? ' active' : '') + '"' +
           ' style="--dept-color:' + dept.color + '"' +
@@ -633,12 +644,11 @@
           '<span class="dept-count">' + dept.rows.length + '</span>' +
         '</button>';
       }).join('');
+
+      container.innerHTML = html;
     }
 
-    function renderActiveTable() {
-      var container = document.getElementById('ovContainer');
-      if (!container) return;
-      var dept = DEPARTMENTS.find(function (d) { return d.id === activeDeptId; }) || DEPARTMENTS[0];
+    function renderDeptCard(dept) {
       var count = dept.rows.length;
 
       var rowsHtml = dept.rows.map(function (row) {
@@ -703,8 +713,7 @@
         return mainRow + subRows;
       }).join('');
 
-      container.innerHTML =
-        '<section class="dept-card" style="--dept-color:' + dept.color + '">' +
+      return '<section class="dept-card" style="--dept-color:' + dept.color + '">' +
           '<div class="dept-header">' +
             '<div class="dept-title-wrap">' +
               '<span class="dept-dot" style="width:10px;height:10px;"></span>' +
@@ -726,6 +735,17 @@
             '</table>' +
           '</div>' +
         '</section>';
+    }
+
+    function renderActiveTable() {
+      var container = document.getElementById('ovContainer');
+      if (!container) return;
+      if (activeDeptId === 'all') {
+        container.innerHTML = '<div class="ov-stack">' + DEPARTMENTS.map(renderDeptCard).join('') + '</div>';
+        return;
+      }
+      var dept = DEPARTMENTS.find(function (d) { return d.id === activeDeptId; }) || DEPARTMENTS[0];
+      container.innerHTML = renderDeptCard(dept);
     }
 
     // =========================================================================

@@ -59,6 +59,12 @@ import { getDbAutomations } from './metrics/db-automations.js';
 import { getClaudeRoutines } from './metrics/claude-routines.js';
 import { getN8nAutomations } from './metrics/n8n-automations.js';
 import { getTickets, createTicket, updateTicket, createCheckin, getTicketComments, addTicketComment } from './metrics/tickets.js';
+import {
+  syncAndGetMonitoringTickets,
+  resolveMonitoringTicket,
+  reopenMonitoringTicket,
+  updateMonitoringTicketNotes,
+} from './metrics/monitoring-tickets.js';
 import { sendTicketUpdateEmail } from './lib/mailer.js';
 import { ga4AgentRouter } from './ga4Agent.js';
 import { roasAssistantRouter } from './roasAssistant.js';
@@ -1230,6 +1236,89 @@ tickets.post('/:id/comments', async (req, res) => {
 });
 
 app.use('/api/tickets', tickets);
+
+// Automated Monitoring issue tickets (AI & Automation > Monitoring, public/monitoring.html).
+// Scans live DB Automations, Claude Code Routines, and n8n Workflows, automatically opening
+// tickets for failed/warning automations and auto-resolving them once healthy. Admins may
+// also manually resolve, reopen, or save triage notes.
+const monitoringTickets = express.Router();
+monitoringTickets.use(requireAuth);
+monitoringTickets.use(requireFullAccess);
+
+monitoringTickets.get('/', async (req, res) => {
+  const fresh = req.query.fresh === '1';
+  try {
+    const [dbRes, claudeRes, n8nRes] = await Promise.all([
+      (fresh ? getDbAutomations() : cached('operations:db-automations', getDbAutomations, 60 * 1000))
+        .catch((err) => { console.error('[monitoring-tickets:db]', err.message); return { automations: [] }; }),
+      (fresh ? getClaudeRoutines() : cached('operations:claude-routines', getClaudeRoutines, 60 * 1000))
+        .catch((err) => { console.error('[monitoring-tickets:claude]', err.message); return { routines: [] }; }),
+      (fresh ? getN8nAutomations() : cached('operations:n8n-automations', getN8nAutomations, 60 * 1000))
+        .catch((err) => { console.error('[monitoring-tickets:n8n]', err.message); return { automations: [] }; }),
+    ]);
+
+    const isActive = (it) => (it.active === undefined ? true : Boolean(it.active));
+    const payload = await syncAndGetMonitoringTickets({
+      db: (dbRes.automations || []).filter(isActive),
+      claude: (claudeRes.routines || []).filter(isActive),
+      n8n: (n8nRes.automations || []).filter(isActive),
+    });
+    res.json(payload);
+  } catch (err) {
+    console.error('[monitoring-tickets:list]', err);
+    res.status(502).json({ error: 'Failed to scan monitoring issues.', detail: err.message });
+  }
+});
+
+monitoringTickets.post('/:id/resolve', async (req, res) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only admins can resolve monitoring tickets.' });
+  }
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
+  try {
+    const ticket = await resolveMonitoringTicket(id, req.user, req.body?.notes);
+    if (!ticket) return res.status(404).json({ error: 'Monitoring ticket not found.' });
+    res.json({ ticket });
+  } catch (err) {
+    console.error('[monitoring-tickets:resolve]', err);
+    res.status(502).json({ error: 'Failed to resolve monitoring ticket.', detail: err.message });
+  }
+});
+
+monitoringTickets.post('/:id/reopen', async (req, res) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only admins can reopen monitoring tickets.' });
+  }
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
+  try {
+    const ticket = await reopenMonitoringTicket(id);
+    if (!ticket) return res.status(404).json({ error: 'Monitoring ticket not found.' });
+    res.json({ ticket });
+  } catch (err) {
+    console.error('[monitoring-tickets:reopen]', err);
+    res.status(502).json({ error: 'Failed to reopen monitoring ticket.', detail: err.message });
+  }
+});
+
+monitoringTickets.post('/:id/notes', async (req, res) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only admins can update monitoring notes.' });
+  }
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid ticket id.' });
+  try {
+    const ticket = await updateMonitoringTicketNotes(id, req.body?.notes);
+    if (!ticket) return res.status(404).json({ error: 'Monitoring ticket not found.' });
+    res.json({ ticket });
+  } catch (err) {
+    console.error('[monitoring-tickets:notes]', err);
+    res.status(502).json({ error: 'Failed to save notes.', detail: err.message });
+  }
+});
+
+app.use('/api/monitoring-tickets', monitoringTickets);
 
 // AI & Automation Team Check-in form (AI & Automation > Team Check-in, public/checkin.html).
 // A signed-in, full-access team member submits the pulse-check form; we file it as a
