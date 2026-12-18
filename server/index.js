@@ -14,6 +14,7 @@ import { getSalesOutbound } from './metrics/sales-outbound.js';
 import { getSalesPostConference } from './metrics/sales-post-conference.js';
 import { getSalesTrojanHorse } from './metrics/sales-trojan-horse.js';
 import { getSalesFunnel } from './metrics/sales-funnel.js';
+import { getSalesOverview } from './metrics/sales-overview.js';
 import { getEducationOutreach } from './metrics/education-outreach.js';
 import { getEducationInsight } from './educationInsight.js';
 import { getMagBuyerSheet } from './metrics/mag-buyer-sheet.js';
@@ -227,6 +228,17 @@ sales.get('/funnel', async (_req, res) => {
   } catch (err) {
     console.error('[sales:funnel]', err);
     res.status(502).json({ error: 'Failed to load sales funnel from data source.', detail: err.message });
+  }
+});
+// Sales › Overview — the three income cards (won deal value by pipeline, current FY) + the eight
+// tab-preview mini-graphs (monthly series), all from the Supabase caches. One payload, 10-min cache.
+sales.get('/overview', async (_req, res) => {
+  try {
+    const payload = await cached('sales:overview', getSalesOverview, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[sales:overview]', err);
+    res.status(502).json({ error: 'Failed to load sales overview from data source.', detail: err.message });
   }
 });
 // Education Sector Outreach — leads, KPI cards, funnel + status breakdown, and the

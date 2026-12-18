@@ -1,0 +1,30 @@
+## main_task: update sales_overview_v2.html
+1. cards need to populate real numbers. see card_sync
+2. update graphs. see tab_graphs
+3. add per fy toggle filter. see marketing tabs fy toggle filters for ref.
+
+**card_sync:**
+1. Total income, FY27 to date: All Won deals total value in AC
+2. Conference and speaking income: All won deals total value from liv_won
+3. Offsites and experiences income: all won deals from offsite_exp_deals
+
+**offsite_exp_deals:**
+MAG_Team_Offsite (JAYCEL) pipeline. see activecampaign_deals table.
+
+**liv_won:**
+SELECT *
+FROM activecampaign_deals
+WHERE "group" = '3'
+  AND status = '1';
+
+
+**tab_graphs:**
+1. Sales & Enquiries: "Conference income by month" from sales_enquiries.html
+2. Conference: "Win rate per month" from sales_conference.html
+3. Inbound: "Inbound enquiries per month" from sales_inbound.html
+4. Outbound: "Outreach funnel per month" from sales_outbound.html
+5. Post Conference: "Won deals & post-conference actions per month" from sales_post_conference.html
+6. Trojan Horse: "Project Trojan Horse — debrief funnel per month" from sales_trojan_horse.html
+7. Executive X: "New Executive X deals by month" from sales_executive_x.html
+8. Offsites and Experiences: mock graph for now
+

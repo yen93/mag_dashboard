@@ -26,10 +26,13 @@
   `conferences`/`overview` (More). `app.js?v=45` across all 45 pages that load it.
 
 - **NEW Sales Overview (`sales_overview_v2.html`, added 2026-12-18)** — a whole-of-sales snapshot
-  built from the approved screenshot mockup. Three pending income KPI cards (Total income FY27 to
-  date · Conference and speaking income · Offsites and experiences income, all `renderKpis`
-  `{status:'pending'}` — no whole-of-sales income source yet), then a bespoke **"Sales funnel
-  against FY2026 targets"** chart (NOT Chart.js — custom `.funnel-row` HTML/CSS horizontal progress
+  built from the approved screenshot mockup. **Three LIVE income KPI cards** — Total income (fyLabel)
+  to date · Conference and speaking income · Offsites and experiences income — from
+  **`GET /api/sales/overview`** (`server/metrics/sales-overview.js`, 10-min cache). Each is the sum
+  of WON deal value (`activecampaign_deals` status=1, value in CENTS ÷100) for the CURRENT FY to date:
+  Total = every pipeline; Conference = LIV (`"group"='3'`); Offsites = **MAG_Team_Offsite (JAYCEL) =
+  `"group"='5'`**. Summed as stored (mixed AUD/USD, not converted; a note lists the currencies). Then
+  a bespoke **"Sales funnel against FY2026 targets"** chart (NOT Chart.js — custom `.funnel-row` HTML/CSS horizontal progress
   bars: teal `.funnel-fill` = achieved/target, a black `.funnel-pace` marker = even pace to date,
   dashed-amber `.pending` rows = "Not recorded of N"). **The funnel is now LIVE** — fetched from
   **`GET /api/sales/funnel`** (`server/metrics/sales-funnel.js`, route in `index.js`, 10-min cache).
@@ -43,9 +46,22 @@
   targets table; edit them there. The even-pace marker is computed server-side: `pace(target) =
   round(target × elapsed-days / total-days-in-FY)` (matches the mockup's 47/28/9/37/23). Below the
   funnel, **`tab_graphs`**: 8 clickable `.tabgraph` cards (2 per row, `.card.col-6` `<a href>`) — one
-  per Sales tab, each titled with that tab's signature chart + a DECORATIVE `.tg-prev` bar preview
-  (fixed heights, NOT live); clicking routes to the tab. Single §6 `head-info` ⓘ on the funnel.
-  Server + frontend change ⇒ needs a **Cloud Run redeploy**.
+  per Sales tab, each showing that tab's **signature chart as a LIVE mini-graph** (from the `graphs`
+  map in the same `/api/sales/overview` payload, current-FY monthly series) and routing to the tab.
+  The seven live graphs: Sales & Enquiries = Conference income by month (won LIV value) · Conference =
+  Win rate per month (won÷total LIV) · Inbound = Inbound enquiries per month · Outbound = Outreach
+  funnel per month (outreach/replied/won) · Post Conference = Won deals & post-conference actions ·
+  Trojan Horse = Project Trojan Horse debrief funnel (deals/organised/delivered) · Executive X = New
+  Executive X deals by month. **Offsites and Experiences = a `type:'mock'` sample** (no source yet,
+  renders a decorative `.tg-prev` bar preview + "sample" note). Frontend renders bar via `barChart`,
+  line via `lineChart` (`type` from the payload), `window.onThemeChange` repaints all minis.
+  **Routing (task 3):** the whole card is one `<a href>`, and `.tg-body/.tg-prev/canvas` are
+  `pointer-events:none` so a click on the live chart area falls through to the anchor and routes to
+  the tab (the trade-off is no Chart.js hover tooltip on the mini — the full chart is on the tab).
+  `sales-overview.js` runs ~5 lean SELECTs in `Promise.all` (cards + grp3-monthly + liv-monthly +
+  trojan-horse-monthly + exec-x-monthly) and falls back to `cards:null`/`graphs:null` + pending on
+  any DB error. Single §6 `head-info` ⓘ on the funnel. Server + frontend change ⇒ needs a
+  **Cloud Run redeploy**.
 
 - **Executive X (`sales_executive_x.html`) is PARTLY LIVE (added 2026-12-18)** — no `#solFrom`
   toolbar. KPI cards via `renderKpis(...)`: **"Deals in pipeline" is LIVE** = count of Exec X Master

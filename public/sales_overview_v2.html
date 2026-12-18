@@ -42,10 +42,18 @@
     .tabgraph .tg-tab { font-size: 12px; font-weight: 700; color: var(--accent); }
     .tabgraph .tg-graph { font-size: 13px; color: var(--text-muted); }
     .tabgraph .tg-go { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent); }
+    /* The whole card is one link: the preview (live chart canvas included) ignores pointer
+       events so every click — chart area too — falls through to the <a> and routes to the tab. */
+    .tabgraph .tg-body, .tabgraph .tg-prev, .tabgraph canvas { pointer-events: none; }
     /* decorative mini preview (bars) — clearly a nav preview, not live data */
     .tg-prev { display: flex; align-items: flex-end; gap: 6px; height: 72px; padding-top: 4px;
       border-bottom: 1px solid var(--border); }
     .tg-prev span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: 0.85; }
+    .tg-body { min-height: 150px; }
+    .tg-mini { position: relative; height: 150px; }
+    .tg-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    .tg-load { height: 150px; display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 12px; }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -104,13 +112,28 @@
       initSales('overview-v2');  // login / top-bar / theme / sub-tab highlight
       if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
 
-      // ---- Top income cards (pending until a source is wired) ----
-      var pend = function (note) { return { value: null, unit: 'currency', meta: { status: 'pending', note: note } }; };
-      renderKpis('ovKpis', [
-        { label: 'Total income, FY27 to date', metric: pend('All sales income booked so far this financial year. No whole-of-sales income source wired yet.') },
-        { label: 'Conference and speaking income', metric: pend('Income from conference and speaking engagements this FY. Source not wired yet.') },
-        { label: 'Offsites and experiences income', metric: pend('Income from off-sites and experiences this FY. No off-sites income source yet.') },
-      ]);
+      // ---- Top income cards + tab-graph previews both come from /api/sales/overview ----
+      var DATA = { months: [], graphs: null, fyLabel: '' };
+      function cardMetric(c, pendNote) {
+        if (!c) return { value: null, unit: 'currency', meta: { status: 'pending', note: pendNote } };
+        return { value: c.value, unit: 'currency', meta: { status: 'live', source: 'Supabase · activecampaign_deals', note: c.note } };
+      }
+      function nDeals(c, label) { return c ? (c.n + ' won ' + label + (c.n === 1 ? '' : 's')) : ''; }
+      function renderCards(cards) {
+        var fy = DATA.fyLabel || 'this FY';
+        renderKpis('ovKpis', [
+          { label: 'Total income, ' + fy + ' to date',
+            metric: cardMetric(cards && cards.totalIncome, 'Total value of all won deals this FY. Source not reachable right now.'),
+            sub: nDeals(cards && cards.totalIncome, 'deal') },
+          { label: 'Conference and speaking income',
+            metric: cardMetric(cards && cards.conferenceIncome, 'Won LIV (conference) deal value this FY.'),
+            sub: nDeals(cards && cards.conferenceIncome, 'LIV deal') },
+          { label: 'Offsites and experiences income',
+            metric: cardMetric(cards && cards.offsiteIncome, 'Won MAG_Team_Offsite deal value this FY.'),
+            sub: nDeals(cards && cards.offsiteIncome, 'offsite deal') },
+        ]);
+      }
+      renderCards(null);  // pending until the fetch resolves
 
       // ---- Sales funnel ----
       // Five rows are LIVE from /api/sales/funnel (current-FY counts); the four depth-of-funnel
@@ -152,30 +175,72 @@
           '<div class="needs-setup"><strong>Couldn’t load the funnel</strong><span>' + esc(err.message) + '</span></div>';
       });
 
-      // ---- tab_graphs: 2 per row, each the signature chart of a Sales tab, routes to that tab ----
-      // bars[] are decorative heights only — a nav preview, not live data.
+      // ---- tab_graphs: each card shows that tab's signature graph (live) and routes to the tab ----
       var TABS = [
-        { href: 'sales_enquiries.html',           tab: 'Sales & Enquiries',        graph: 'Income by stream, month by month',            bars: [40,55,48,70,62,80] },
-        { href: 'sales_conference.html',          tab: 'Conference',               graph: 'Conference deals won per month',              bars: [30,45,38,52,60,48] },
-        { href: 'sales_inbound.html',             tab: 'Inbound',                  graph: 'Inbound won deals per month',                 bars: [50,42,58,46,64,54] },
-        { href: 'sales_outbound.html',            tab: 'Outbound',                 graph: 'Outbound won deals per month',                bars: [20,30,26,34,28,40] },
-        { href: 'sales_post_conference.html',     tab: 'Post Conference',          graph: 'Won deals & post-conference actions / month', bars: [34,40,36,48,44,52] },
-        { href: 'sales_trojan_horse.html',        tab: 'Trojan Horse',             graph: 'Debrief & Executive X conversion',            bars: [44,50,46,58,54,62] },
-        { href: 'sales_executive_x.html',         tab: 'Executive X',              graph: 'New Executive X deals by month',              bars: [28,46,10,10,46,18] },
-        { href: 'sales_offsites_experiences.html',tab: 'Offsites and Experiences', graph: 'Income by month against last year',           bars: [36,42,50,44,58,52] },
+        { key: 'sales-enquiries',      href: 'sales_enquiries.html',            tab: 'Sales & Enquiries' },
+        { key: 'conference',           href: 'sales_conference.html',           tab: 'Conference' },
+        { key: 'inbound',              href: 'sales_inbound.html',              tab: 'Inbound' },
+        { key: 'outbound',             href: 'sales_outbound.html',             tab: 'Outbound' },
+        { key: 'post-conference',      href: 'sales_post_conference.html',      tab: 'Post Conference' },
+        { key: 'trojan-horse',         href: 'sales_trojan_horse.html',         tab: 'Trojan Horse' },
+        { key: 'executive-x',          href: 'sales_executive_x.html',          tab: 'Executive X' },
+        { key: 'offsites-experiences', href: 'sales_offsites_experiences.html', tab: 'Offsites and Experiences' },
       ];
+      function tabTitle(key) { var g = DATA.graphs && DATA.graphs[key]; return (g && g.title) ? g.title : ''; }
       function renderTabGraphs() {
         document.getElementById('tabGraphs').innerHTML = TABS.map(function (t) {
-          var bars = t.bars.map(function (h) { return '<span style="height:' + h + '%"></span>'; }).join('');
           return '<a class="card col-6 tabgraph" href="' + t.href + '">' +
-            '<div class="tg-head"><h3>' + esc(t.tab) + '</h3>' +
-              '<span class="tg-go">Open &rarr;</span></div>' +
-            '<div class="tg-graph">' + esc(t.graph) + '</div>' +
-            '<div class="tg-prev" aria-hidden="true">' + bars + '</div>' +
+            '<div class="tg-head"><h3>' + esc(t.tab) + '</h3><span class="tg-go">Open &rarr;</span></div>' +
+            '<div class="tg-graph">' + esc(tabTitle(t.key)) + '</div>' +
+            '<div class="tg-body" id="tgb-' + t.key + '"><div class="tg-load">' +
+              (DATA.graphs ? 'No data yet' : 'Loading…') + '</div></div>' +
           '</a>';
         }).join('');
+        renderAllMinis();
       }
-      renderTabGraphs();
+      function renderMini(key) {
+        var host = document.getElementById('tgb-' + key);
+        var g = DATA.graphs && DATA.graphs[key];
+        if (!host) return;
+        // mock / pending / no-data → decorative bar preview (clearly not live).
+        var live = g && g.status === 'live' && g.type !== 'mock' &&
+          g.series && g.series.some(function (s) { return (s.data || []).some(function (v) { return v; }); });
+        if (!live) {
+          var vals = (g && g.series && g.series[0]) ? g.series[0].data : [40, 52, 46, 58, 50, 55];
+          host.innerHTML = '<div class="tg-prev" aria-hidden="true">' + vals.map(function (v) {
+            return '<span style="height:' + Math.max(8, Math.min(100, Number(v) || 0)) + '%"></span>';
+          }).join('') + '</div>' + (g && g.type === 'mock' ? '<div class="tg-note">sample — no source yet</div>' : '');
+          return;
+        }
+        var cid = 'mini-' + key;
+        host.innerHTML = '<div class="tg-mini"><canvas id="' + cid + '"></canvas></div>';
+        var months = DATA.months || [];
+        if (g.type === 'bar') {
+          barChart(cid, months.map(monthLabel), g.series[0].data, { colors: g.series[0].color });
+        } else {
+          var rows = months.map(function (ym, i) {
+            var o = { __x: ym }; g.series.forEach(function (s, j) { o['k' + j] = s.data[i]; }); return o;
+          });
+          var defs = g.series.map(function (s, j) { return { label: s.label, key: 'k' + j, color: s.color }; });
+          lineChart(cid, rows, defs, { xKey: '__x', xLabel: monthLabel });
+        }
+      }
+      function renderAllMinis() { TABS.forEach(function (t) { renderMini(t.key); }); }
+      window.onThemeChange = renderAllMinis;  // repaint mini-charts on dark/light toggle
+      renderTabGraphs();  // initial (Loading…)
+
+      // ---- one fetch fills the income cards + the tab-graph previews ----
+      fetchJSON('/api/sales/overview').then(function (data) {
+        DATA.months = data.months || [];
+        DATA.graphs = data.graphs || null;
+        DATA.fyLabel = data.fyLabel || '';
+        renderCards(data.cards);
+        renderTabGraphs();
+      }).catch(function (err) {
+        console.error('[sales overview]', err);
+        renderCards(null);
+        renderTabGraphs();
+      });
     })();
   </script>
 </body>
