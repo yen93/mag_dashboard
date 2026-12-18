@@ -1,6 +1,37 @@
 # AI & AUTOMATION / Monitoring pages (builds_monitoring.html, claude_routines.html, n8n_automations.html)
 # Single source of truth for these three pages. Update here, not CLAUDE.md.
 
+LIBRARY REBUILD (2026-12-18, builds_monitoring.html = the "Library" tab, this page ONLY; no app.js change).
+  builds_monitoring.html is NO LONGER DB-only — it is now a UNIFIED catalog across ALL THREE platforms. It
+  fetches db-automations + claude-routines + n8n-automations in parallel (like ai_overview), tags each item
+  with `_source` (db/claude/n8n), and concatenates them into `currentData` (NOT filtered by active — it's a
+  full library). Now also loads `mag_systems_data.js` (for PLACEMENT_MAP + SYSTEMS + IMAG_LINKS).
+  - CARDS: the 5 old KPI tiles AND the DB/Claude/n8n segmented platform switcher (`.monitoring-toggle-bar`)
+    are GONE. Replaced by 4 clickable `.platform-card`s: All platforms / Database / Claude Code routines /
+    n8n workflows — each shows that platform's item count + a computed sub-line (platformSub(): "N needs
+    attention" | "Unverified · no run history" | "N unverified…" | "All running"). Clicking a card sets
+    `activePlatform` and filters the table; All is the default/selected. (The mock's exact sub-text like
+    "4 late" / "All waiting for a trigger" is NOT reproduced — no "late" signal exists in the summaries;
+    the live sub-line is computed from issues + missing run history.)
+  - TABLE: rebuilt on the shared `renderSortableTable` (host `#automationsTableHost`, stateStore
+    `monTableState`). Columns: Automation | Platform | System | Department | Description | Schedule (PH) |
+    Status | Last Executed | iMAG | (Details btn). Platform column = `_source` badge (.plat-db/claude/n8n).
+    System column = Major MAG System name via resolvePlacement()+SYSTEMS (mag_systems_data.js). Department
+    column REPLACES the old dept toggle row (deptOf -> .dept-badge). The old trigger-type filter row was
+    ALSO removed (now covered by the per-column Status/Platform filters) — restore it if the user wants it.
+  - FILTERS vs SORTING: EVERY column has a per-column ▾ value filter (renderSortableTable default). SORTING
+    is restricted to the "Last Executed" column only — sortKey:'lastRunAt' desc default, and a capture-phase
+    click handler on the host `e.stopPropagation()`s header clicks whose `data-key` !== 'lastRunAt' (the ▾
+    filter buttons are exempted); CSS resets the cursor/hover on the non-sortable headers.
+  - SEARCH: placeholder is now "Search by name." and the search matches name + slug only (was name/slug/
+    desc/category/schedule/notes/tables).
+  - iMAG: now uses the unified IMAG_LINKS from mag_systems_data.js (the page's local IMAG_FN_PAGES /
+    IMAG_DEPT_PAGES and IMAG_* consts were deleted). <title> changed to "Library — MAG Metrics".
+  - claude_routines.html / n8n_automations.html still exist and are UNCHANGED (their own pages); the
+    Library just no longer links to them via a switcher. Needs a manual Cloud Run redeploy.
+  - The sections BELOW this note describe the PRE-rebuild shared UI and still apply to claude_routines.html
+    and n8n_automations.html (and to the per-platform catalog/category data), not to the new Library table.
+
 Data sources (catalog + live telemetry), all under GET /api/operations/*:
 - DB Automations  -> server/metrics/db-automations.js  (AUTOMATIONS_CATALOG; joins cron.job / cron.job_run_details / net._http_response)
 - Claude Routines -> server/metrics/claude-routines.js (ROUTINES_CATALOG; telemetry from cache tables)

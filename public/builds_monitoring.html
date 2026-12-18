@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DB Automations — MAG Metrics</title>
+  <title>Library — MAG Metrics</title>
   <link rel="stylesheet" href="app.css?v=3" />
   <style>
     /* Full-width container for wide monitoring table */
@@ -439,6 +439,39 @@
       overflow-x: auto;
       margin: 0;
     }
+
+    /* Platform KPI cards (click a card to filter the table) */
+    .kpi-card.platform-card {
+      cursor: pointer;
+      transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .kpi-card.platform-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .kpi-card.platform-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent) inset, var(--shadow);
+      background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    }
+    .kpi-card .kpi-title { font-size: 13px; font-weight: 600; color: var(--text); }
+
+    /* Platform + System badges in the table */
+    .plat-badge {
+      display: inline-block; font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap;
+    }
+    .plat-db { color: #0d9488; background: color-mix(in srgb, #0d9488 12%, transparent); border-color: color-mix(in srgb, #0d9488 28%, transparent); }
+    .plat-claude { color: #7c3aed; background: color-mix(in srgb, #7c3aed 12%, transparent); border-color: color-mix(in srgb, #7c3aed 28%, transparent); }
+    .plat-n8n { color: #d97706; background: color-mix(in srgb, #d97706 12%, transparent); border-color: color-mix(in srgb, #d97706 28%, transparent); }
+    html[data-theme='dark'] .plat-claude { color: #a78bfa; }
+    html[data-theme='dark'] .plat-n8n { color: #fbbf24; }
+    .sys-badge { font-size: 11.5px; font-weight: 600; color: var(--text); }
+
+    /* Sorting is enabled ONLY on the Last Executed column; every other header is
+       filter-only (the per-column ▾ value filters still work everywhere). */
+    #automationsTableHost th.sortable:not([data-key="lastRunAt"]),
+    #automationsTableHost th.sortable:not([data-key="lastRunAt"]) .th-label { cursor: default; }
+    #automationsTableHost th.sortable:not([data-key="lastRunAt"]):hover { color: var(--text-muted); }
+    #automationsTableHost th.sortable[data-key="lastRunAt"] { cursor: pointer; }
+    #automationsTableHost .th-filter-btn { cursor: pointer; }
   </style>
   <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -476,92 +509,42 @@
         </div>
       </div>
 
-      <!-- Monitoring Platform Toggle -->
-      <div class="monitoring-toggle-bar">
-        <div class="segmented" role="tablist" aria-label="Monitoring platform">
-          <a href="builds_monitoring.html" class="active" role="tab" aria-selected="true">DB Automations</a>
-          <a href="claude_routines.html" role="tab" aria-selected="false">Claude Code Routines</a>
-          <a href="n8n_automations.html" role="tab" aria-selected="false">n8n Automations</a>
-        </div>
-      </div>
-
-      <!-- KPI Summary Tiles -->
+      <!-- Platform KPI cards (click a card to filter the table by platform) -->
       <div class="kpi-row" id="kpiSummaryRow">
-        <div class="kpi-card">
-          <span class="kpi-label">Total Automations</span>
-          <span class="kpi-val" id="kpiTotal">—</span>
-          <span class="kpi-sub">Active edge functions & routines</span>
+        <div class="kpi-card platform-card active" data-platform="all" onclick="setPlatform('all')" title="Show automations across all platforms">
+          <span class="kpi-val" id="kpiAllVal">—</span>
+          <span class="kpi-title">All platforms</span>
+          <span class="kpi-sub" id="kpiAllSub">—</span>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Scheduled Jobs</span>
-          <span class="kpi-val" id="kpiScheduled">—</span>
-          <span class="kpi-sub">Managed via pg_cron</span>
+        <div class="kpi-card platform-card" data-platform="db" onclick="setPlatform('db')" title="Show only Database automations">
+          <span class="kpi-val" id="kpiDbVal">—</span>
+          <span class="kpi-title">Database</span>
+          <span class="kpi-sub" id="kpiDbSub">—</span>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Webhooks & On-Demand</span>
-          <span class="kpi-val" id="kpiWebhooks">—</span>
-          <span class="kpi-sub">Event-driven triggers</span>
+        <div class="kpi-card platform-card" data-platform="claude" onclick="setPlatform('claude')" title="Show only Claude Code routines">
+          <span class="kpi-val" id="kpiClaudeVal">—</span>
+          <span class="kpi-title">Claude Code routines</span>
+          <span class="kpi-sub" id="kpiClaudeSub">—</span>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Healthy / Succeeded</span>
-          <span class="kpi-val" id="kpiHealthy" style="color:var(--pos)">—</span>
-          <span class="kpi-sub" id="kpiHealthySub">Operating nominally</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Warnings & Errors</span>
-          <span class="kpi-val" id="kpiIssues">—</span>
-          <span class="kpi-sub" id="kpiIssuesSub">Requires attention</span>
+        <div class="kpi-card platform-card" data-platform="n8n" onclick="setPlatform('n8n')" title="Show only n8n workflows">
+          <span class="kpi-val" id="kpiN8nVal">—</span>
+          <span class="kpi-title">n8n workflows</span>
+          <span class="kpi-sub" id="kpiN8nSub">—</span>
         </div>
       </div>
 
-      <!-- Department Toggle Row -->
+      <!-- Search -->
       <div class="filter-bar">
-        <div class="filter-tabs" id="deptFilters">
-          <button class="filter-btn dept-all active" data-dept="all" onclick="setDept('all', this)">All Departments</button>
-          <button class="filter-btn dept-pill dept-sales" data-dept="Sales" onclick="setDept('Sales', this)">Sales <span class="dept-count" id="deptCountSales">0</span></button>
-          <button class="filter-btn dept-pill dept-marketing" data-dept="Marketing" onclick="setDept('Marketing', this)">Marketing <span class="dept-count" id="deptCountMarketing">0</span></button>
-          <button class="filter-btn dept-pill dept-operations" data-dept="Operations" onclick="setDept('Operations', this)">Operations <span class="dept-count" id="deptCountOperations">0</span></button>
-          <button class="filter-btn dept-pill dept-general" data-dept="General" onclick="setDept('General', this)">General <span class="dept-count" id="deptCountGeneral">0</span></button>
-        </div>
         <div class="search-box">
           <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" class="search-input" placeholder="Search functions, systems, tables, notes…" oninput="onSearch(this.value)" />
-        </div>
-      </div>
-
-      <!-- Trigger-Type Filter Row -->
-      <div class="filter-bar">
-        <div class="filter-tabs" id="typeFilters">
-          <button class="filter-btn active" data-filter="all" onclick="setFilter('type', 'all', this)">All Automations</button>
-          <button class="filter-btn" data-filter="Scheduled" onclick="setFilter('type', 'Scheduled', this)">Scheduled Only</button>
-          <button class="filter-btn" data-filter="Webhook" onclick="setFilter('type', 'Webhook', this)">Webhooks & On-Demand</button>
-          <button class="filter-btn" data-filter="Issues" onclick="setFilter('type', 'Issues', this)">Warnings & Errors</button>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search by name." oninput="onSearch(this.value)" />
         </div>
       </div>
 
       <!-- Table Card -->
       <div class="table-card">
-        <div class="table-container">
-          <table class="automations-table" id="automationsTable">
-            <thead>
-              <tr>
-                <th style="min-width:210px">Edge Function / Automation</th>
-                <th style="min-width:280px">Description (What It Is &amp; Does)</th>
-                <th style="min-width:170px">Schedule (PH Time)</th>
-                <th style="min-width:110px">Status</th>
-                <th style="min-width:130px">Last Executed</th>
-                <th style="min-width:120px">iMAG</th>
-                <th style="width:50px; text-align:center">Info</th>
-              </tr>
-            </thead>
-            <tbody id="automationsTbody">
-              <tr>
-                <td colspan="7" style="text-align:center; padding:36px; color:var(--text-muted)">
-                  Loading DB automations…
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div id="automationsTableHost">
+          <div style="text-align:center; padding:36px; color:var(--text-muted)">Loading automations…</div>
         </div>
       </div>
     </main>
@@ -579,13 +562,13 @@
   </div>
 
   <script src="app.js?v=46"></script>
+  <script src="mag_systems_data.js?v=1"></script>
   <script>
     initPage('ai-automation');
     renderAiAutomationSidebar('builds');
 
     var currentData = [];
-    var activeTypeFilter = 'all';
-    var activeDeptFilter = 'all';
+    var activePlatform = 'all';
     var searchQuery = '';
 
     var DEPTS = ['Sales', 'Marketing', 'Operations', 'General'];
@@ -594,6 +577,28 @@
     function deptOf(it) {
       var c = (it && it.category) || '';
       return DEPTS.indexOf(c) !== -1 ? c : 'General';
+    }
+
+    function platformLabel(src) {
+      return src === 'db' ? 'Database' : (src === 'claude' ? 'Claude' : (src === 'n8n' ? 'n8n' : (src || '')));
+    }
+    function platformBadge(src) {
+      return '<span class="plat-badge plat-' + esc(src) + '">' + esc(platformLabel(src)) + '</span>';
+    }
+    function isIssue(it) { return it.status === 'failed' || it.status === 'warning'; }
+
+    // "System" = which Major MAG System (build) the automation belongs to, resolved
+    // from the shared PLACEMENT_MAP + SYSTEMS taxonomy (mag_systems_data.js).
+    function resolvePlacement(it) {
+      if (typeof PLACEMENT_MAP === 'undefined') return null;
+      var k = it._source + ':' + (it.slug || it.id);
+      return PLACEMENT_MAP[k] || PLACEMENT_MAP[it.slug] || PLACEMENT_MAP[it.id] || null;
+    }
+    function systemNameOf(it) {
+      var p = resolvePlacement(it);
+      if (!p || typeof SYSTEMS === 'undefined') return '';
+      var s = SYSTEMS.filter(function (x) { return x.id === p.sys; })[0];
+      return s ? s.name : '';
     }
 
     // Schedule column: PH-time only — strip the "(… UTC)" note, drop the cron line,
@@ -606,76 +611,12 @@
       return s;
     }
 
-    // iMAG guide links. Per-function pages win; otherwise fall back to the
-    // department/system guide. Sourced from the "AI & Automation Published iMAG
-    // Pages" sheet — functions without a published guide are left blank for now.
-    var IMAG_BASE = 'https://sites.google.com/myadventuregroup.com.au/imag/technology/aiautomation/workflows/';
-    var IMAG_EDUC_FOLLOWUPS = IMAG_BASE + 'sales/education-sector-follow-ups-1-to-3';
-    var IMAG_EDUC_WATCHERS = IMAG_BASE + 'sales/education-leads-gmail-label-watchers';
-    var IMAG_CALENDLY = IMAG_BASE + 'marketing/calendly-to-marketingiq-tracking-webhook';
-    var IMAG_INSTA = IMAG_BASE + 'sales/instagram-story-scraper';
-    var IMAG_SOCIAL = IMAG_BASE + 'sales/social-media-scrolling-strategy-automation';
-    var IMAG_GA4_ADS = IMAG_BASE + 'marketing/ga4-ads-leads-tracking-dashboard-tab';
-    var IMAG_ROAS = IMAG_BASE + 'marketing/roas-dashboard-tab';
-    var IMAG_LEAD_SOURCE = IMAG_BASE + 'marketing/lead-source-tracking-dashboard-page';
-    var IMAG_BOUNCED = IMAG_BASE + 'sales/bounced-leads-ac-automation';
-    var IMAG_LEAD_RESPONSE = IMAG_BASE + 'sales/outbound-lead-response-automation';
-    var IMAG_AC_ACCT_JOB = IMAG_BASE + 'sales/activecampaign-account-job-title-sync';
-    var IMAG_FN_PAGES = {
-      // Already linked (kept as-is)
-      'bing-ads-campaign-monthly-sync': IMAG_BASE + 'marketing/bing-ads-monthly-reporting-sync',
-      'calendly-source-sync': IMAG_CALENDLY,
-      'reconcile_calendly_booking_channels': IMAG_CALENDLY,
-      'sync-insta-stories': IMAG_INSTA,
-      'analyze-insta-stories': IMAG_INSTA,
-      'draft-james-reply': IMAG_BASE + 'general/mag-gmail-assistant-gw-add-on',
-      'discover-educ-orgs': IMAG_BASE + 'sales/education-sector-lead-finder',
-      'educ-auto-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
-      'educ-draft-followup-1': IMAG_EDUC_FOLLOWUPS,
-      'educ-draft-followup-2': IMAG_EDUC_FOLLOWUPS,
-      'educ-draft-followup-3': IMAG_EDUC_FOLLOWUPS,
-      'educ-send-followup-2': IMAG_EDUC_FOLLOWUPS,
-      'educ-send-followup-3': IMAG_EDUC_FOLLOWUPS,
-      'educ-bounced-threads-router': IMAG_EDUC_WATCHERS,
-      'unresponsive-educ-threads-router': IMAG_EDUC_WATCHERS,
-      'soc-med-lead-response-router': IMAG_SOCIAL,
-      'soc-med-bounced-threads-router': IMAG_SOCIAL,
-
-      // Newly linked from "AI & Automation Published iMAG Pages"
-      'sales-deals-sync': IMAG_BASE + 'sales/sales-pipeline-dashboard-table',
-      'ac-ad-leads-sync': IMAG_BASE + 'marketing/ac-ad-leads-tagging-dashboard-tab',
-      'new-paid-leads-sync': IMAG_LEAD_SOURCE,
-      'ac-new-contacts-src-sync': IMAG_LEAD_SOURCE,
-      'contact-sources-sync': IMAG_GA4_ADS,
-      'ga4-ads-leads-sync': IMAG_GA4_ADS,
-      'ga4-ac-custom-fields-sync': IMAG_GA4_ADS,
-      'update_ga4_contact_deals': IMAG_GA4_ADS,
-      'google-ads-campaign-monthly-sync': IMAG_ROAS,
-      'ac-google-ads-deals-sync': IMAG_ROAS,
-      'ac-google-ads-yes-deals-sync': IMAG_ROAS,
-      'xero-ad-spend-sync': IMAG_ROAS,
-      'xero-channel-summary-sync': IMAG_BASE + 'marketing/marketing-roi-dashboard-tab',
-      'process-bounced-leads': IMAG_BOUNCED,
-      'bounced-notif-router': IMAG_BOUNCED,
-      'cold-bounced-threads-router': IMAG_BOUNCED,
-      'alternate-lead-finder': IMAG_BASE + 'sales/alternate-lead-finder',
-      'process-unresponsive-lost-leads': IMAG_BASE + 'sales/unresponsive-lost-leads-automation',
-      'ac-poc-position-sync': IMAG_AC_ACCT_JOB,
-      'ac-account-contact-sync': IMAG_AC_ACCT_JOB,
-      'lead-response-router': IMAG_LEAD_RESPONSE,
-      'cold-lead-response-router': IMAG_LEAD_RESPONSE,
-      'linkedin_comments_poc_enrichment': IMAG_BASE + 'sales/linkedin-comments-scraping-poc-enrichment'
-    };
-    var IMAG_DEPT_PAGES = {
-      // No per-department landing guides yet — left blank intentionally.
-    };
-
+    // iMAG guide link — unified map from mag_systems_data.js (covers all platforms).
     function imagLinkFor(it) {
-      var fnUrl = IMAG_FN_PAGES[it.slug];
-      var url = fnUrl || IMAG_DEPT_PAGES[deptOf(it)] || '';
+      var slug = it.slug || it.id;
+      var url = (typeof IMAG_LINKS !== 'undefined' && IMAG_LINKS[slug]) ? IMAG_LINKS[slug] : '';
       if (!url) return '<span class="muted" style="font-size:12px">—</span>';
-      var label = fnUrl ? 'Guide ↗' : (deptOf(it) + ' guide ↗');
-      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
+      return '<a class="imag-link" href="' + esc(url) + '" target="_blank" rel="noopener">Guide ↗</a>';
     }
 
     // Formatter helpers
@@ -733,74 +674,71 @@
       return '<div class="' + boxCls + '">' + esc(notes || 'No recent notes') + '</div>';
     }
 
+    function platformSub(items) {
+      if (!items.length) return 'No automations';
+      var issues = items.filter(isIssue).length;
+      var noRun = items.filter(function (it) { return !it.lastRunAt; }).length;
+      if (issues > 0) return issues + ' need' + (issues === 1 ? 's' : '') + ' attention';
+      if (noRun === items.length) return 'Unverified · no run history';
+      if (noRun > 0) return noRun + ' unverified (no run history)';
+      return 'All running';
+    }
+
+    function fillPlatformCard(prefix, items) {
+      var valEl = document.getElementById(prefix + 'Val');
+      var subEl = document.getElementById(prefix + 'Sub');
+      if (valEl) valEl.textContent = items.length;
+      if (subEl) {
+        subEl.textContent = platformSub(items);
+        subEl.style.color = items.filter(isIssue).length > 0 ? '#f0a63b' : '';
+      }
+    }
+
     function loadAutomations(isFresh) {
       var label = document.getElementById('lastUpdatedLabel');
       var refreshBtn = document.getElementById('refreshBtn');
       if (refreshBtn) refreshBtn.disabled = true;
       if (label) label.textContent = 'Refreshing status…';
+      var qs = isFresh ? '?fresh=1' : '';
 
-      var url = '/api/operations/db-automations' + (isFresh ? '?fresh=1' : '');
-
-      fetchJSON(url).then(function (res) {
+      Promise.all([
+        fetchJSON('/api/operations/db-automations' + qs).catch(function () { return { automations: [] }; }),
+        fetchJSON('/api/operations/claude-routines' + qs).catch(function () { return { routines: [] }; }),
+        fetchJSON('/api/operations/n8n-automations' + qs).catch(function () { return { automations: [] }; })
+      ]).then(function (res) {
         if (refreshBtn) refreshBtn.disabled = false;
-        var summary = res.summary || {};
-        currentData = res.automations || [];
+        var tag = function (src) { return function (it) { return Object.assign({}, it, { _source: src }); }; };
+        var db = (res[0].automations || []).map(tag('db'));
+        var cl = (res[1].routines || []).map(tag('claude'));
+        var n8 = (res[2].automations || []).map(tag('n8n'));
+        currentData = db.concat(cl, n8);
 
-        // Update KPIs
-        document.getElementById('kpiTotal').textContent = summary.total || 0;
-        document.getElementById('kpiScheduled').textContent = summary.scheduled || 0;
-        document.getElementById('kpiWebhooks').textContent = summary.webhook || 0;
-        document.getElementById('kpiHealthy').textContent = (summary.succeeded || 0) + ' (' + (summary.healthyPct || 100) + '%)';
-        
-        var issuesEl = document.getElementById('kpiIssues');
-        if (issuesEl) {
-          issuesEl.textContent = summary.issues || 0;
-          issuesEl.style.color = (summary.issues > 0) ? '#f0a63b' : 'var(--text-muted)';
-        }
+        fillPlatformCard('kpiAll', currentData);
+        fillPlatformCard('kpiDb', db);
+        fillPlatformCard('kpiClaude', cl);
+        fillPlatformCard('kpiN8n', n8);
 
         if (label) {
-          var t = new Date(res.lastPolledAt || Date.now());
+          var t = new Date(res[0].lastPolledAt || Date.now());
           label.textContent = 'Last synced ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
 
-        updateDeptCounts();
         renderTable();
       }).catch(function (err) {
         if (refreshBtn) refreshBtn.disabled = false;
         if (label) label.textContent = 'Sync error';
-        console.error('Failed to load DB automations:', err);
-        var tbody = document.getElementById('automationsTbody');
-        if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--neg)">Failed to load DB automations: ' + esc(err.message || 'Unknown error') + '</td></tr>';
-        }
+        console.error('Failed to load automations:', err);
+        var host = document.getElementById('automationsTableHost');
+        if (host) host.innerHTML = '<div style="text-align:center; padding:30px; color:var(--neg)">Failed to load automations: ' + esc(err.message || 'Unknown error') + '</div>';
       });
     }
 
-    function setFilter(type, value, btn) {
-      if (type === 'type') {
-        activeTypeFilter = value;
-        var btns = document.querySelectorAll('#typeFilters .filter-btn');
-        btns.forEach(function (b) { b.classList.remove('active'); });
-        if (btn) btn.classList.add('active');
-      }
-      renderTable();
-    }
-
-    function setDept(value, btn) {
-      activeDeptFilter = value;
-      var btns = document.querySelectorAll('#deptFilters .filter-btn');
-      btns.forEach(function (b) { b.classList.remove('active'); });
-      if (btn) btn.classList.add('active');
-      renderTable();
-    }
-
-    function updateDeptCounts() {
-      var counts = { Sales: 0, Marketing: 0, Operations: 0, General: 0 };
-      currentData.forEach(function (it) { counts[deptOf(it)]++; });
-      DEPTS.forEach(function (d) {
-        var el = document.getElementById('deptCount' + d);
-        if (el) el.textContent = counts[d];
+    function setPlatform(p) {
+      activePlatform = p;
+      document.querySelectorAll('.platform-card').forEach(function (c) {
+        c.classList.toggle('active', c.getAttribute('data-platform') === p);
       });
+      renderTable();
     }
 
     function onSearch(val) {
@@ -808,95 +746,118 @@
       renderTable();
     }
 
-    function renderTable() {
-      var tbody = document.getElementById('automationsTbody');
-      if (!tbody) return;
-
-      var filtered = currentData.filter(function (it) {
-        // Department filter
-        if (activeDeptFilter !== 'all' && deptOf(it) !== activeDeptFilter) return false;
-
-        // Type filter
-        if (activeTypeFilter === 'Scheduled' && it.triggerType !== 'Scheduled') return false;
-        if (activeTypeFilter === 'Webhook' && it.triggerType === 'Scheduled') return false;
-        if (activeTypeFilter === 'Issues' && it.status !== 'failed' && it.status !== 'warning') return false;
-
-        // Search query
-        if (searchQuery) {
-          var haystack = (
-            (it.name || '') + ' ' +
-            (it.slug || '') + ' ' +
-            (it.description || '') + ' ' +
-            (it.category || '') + ' ' +
-            deptOf(it) + ' ' +
-            (it.scheduleDesc || '') + ' ' +
-            (it.lastRunNotes || '') + ' ' +
-            (it.targetTables || []).join(' ')
-          ).toLowerCase();
-          if (haystack.indexOf(searchQuery) === -1) return false;
-        }
-        return true;
-      });
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:36px; color:var(--text-muted)">No automations match the current filter.</td></tr>';
-        return;
-      }
-
-      var rowsHtml = filtered.map(function (it) {
-        var targets = (it.targetTables || []).map(function (t) {
-          return '<span class="code-tag">' + esc(t) + '</span>';
-        }).join(' ');
-
-        var dateTip = it.lastRunAt ? formatFullDate(it.lastRunAt) : '';
-
-        return '<tr>' +
-          '<td>' +
-            '<div class="fn-name-wrap">' +
-              '<div class="fn-name">' +
-                esc(it.name) +
-              '</div>' +
-              '<span class="fn-slug">' + esc(it.slug) + '</span>' +
-              '<div><span class="dept-badge dept-' + esc(deptOf(it)) + '" title="Department / system">' + esc(deptOf(it)) + '</span></div>' +
-            '</div>' +
-          '</td>' +
-          '<td>' +
-            '<div class="desc-cell">' +
-              esc(it.description) +
-              (targets ? '<div class="desc-meta">' + targets + '</div>' : '') +
-            '</div>' +
-          '</td>' +
-          '<td>' +
-            '<div class="sched-cell">' +
-              '<div class="sched-desc">' + esc(formatSchedulePH(it)) + '</div>' +
-            '</div>' +
-          '</td>' +
-          '<td>' +
-            renderStatusPill(it.status, it.statusLabel) +
-          '</td>' +
-          '<td>' +
-            '<div class="time-cell" title="' + esc(dateTip) + '">' +
-              timeAgo(it.lastRunAt) +
-              (it.lastRunAt ? '<div class="muted" style="font-size:11px">' + esc(dateTip.split(',')[0]) + '</div>' : '') +
-            '</div>' +
-          '</td>' +
-          '<td>' +
-            imagLinkFor(it) +
-          '</td>' +
-          '<td style="text-align:center">' +
-            '<button class="icon-btn" style="padding:4px 8px; font-size:11px" onclick="openModal(\'' + esc(it.id) + '\')">Details</button>' +
-          '</td>' +
-        '</tr>';
-      }).join('');
-
-      tbody.innerHTML = rowsHtml;
+    function fmtDay(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleDateString('en-AU', { year: 'numeric', month: 'short', day: 'numeric' });
     }
 
+    // Column sorting is DISABLED on every column except "Last Executed" (see the
+    // capture-phase handler below). Per-column ▾ value filters work on all columns.
+    var monTableState = { filters: {}, q: '', page: 1 };
+
+    var MON_COLUMNS = [
+      {
+        key: 'name', label: 'Automation',
+        text: function (_v, it) { return (it.name || '') + ' ' + (it.slug || it.id || ''); },
+        render: function (_v, it) {
+          return '<div class="fn-name-wrap"><div class="fn-name">' + esc(it.name) + '</div>' +
+            '<span class="fn-slug">' + esc(it.slug || it.id || '') + '</span></div>';
+        }
+      },
+      {
+        key: 'platform', label: 'Platform',
+        text: function (v) { return v || ''; },
+        render: function (_v, it) { return platformBadge(it._source); }
+      },
+      {
+        key: 'system', label: 'System',
+        text: function (v) { return v || 'Unassigned'; },
+        render: function (v) { return v ? '<span class="sys-badge">' + esc(v) + '</span>' : '<span class="muted">—</span>'; }
+      },
+      {
+        key: 'department', label: 'Department',
+        text: function (v) { return v || ''; },
+        render: function (v) { return '<span class="dept-badge dept-' + esc(v) + '">' + esc(v) + '</span>'; }
+      },
+      {
+        key: 'description', label: 'Description',
+        text: function (v) { return v || ''; },
+        render: function (v, it) {
+          var targets = (it.targetTables || []).map(function (t) { return '<span class="code-tag">' + esc(t) + '</span>'; }).join(' ');
+          return '<div class="desc-cell">' + esc(it.description) + (targets ? '<div class="desc-meta">' + targets + '</div>' : '') + '</div>';
+        }
+      },
+      {
+        key: 'schedule', label: 'Schedule (PH)',
+        text: function (_v, it) { return formatSchedulePH(it); },
+        render: function (_v, it) { return '<div class="sched-cell"><div class="sched-desc">' + esc(formatSchedulePH(it)) + '</div></div>'; }
+      },
+      {
+        key: 'statusLabel', label: 'Status',
+        text: function (_v, it) { return it.statusLabel || it.status || ''; },
+        render: function (_v, it) { return renderStatusPill(it.status, it.statusLabel); }
+      },
+      {
+        key: 'lastRunAt', label: 'Last Executed', unit: 'date',
+        text: function (v) { return fmtDay(v); },
+        render: function (v) {
+          var tip = v ? formatFullDate(v) : '';
+          return '<div class="time-cell" title="' + esc(tip) + '">' + timeAgo(v) + '</div>';
+        }
+      },
+      {
+        key: 'imag', label: 'iMAG',
+        text: function () { return ''; },
+        render: function (_v, it) { return imagLinkFor(it); }
+      },
+      {
+        key: 'details', label: '',
+        text: function () { return ''; },
+        render: function (_v, it) {
+          return '<button class="icon-btn" style="padding:4px 8px; font-size:11px" onclick="openModal(\'' + esc(it.id || it.slug) + '\')">Details</button>';
+        }
+      }
+    ];
+
+    function renderTable() {
+      var rows = currentData.filter(function (it) {
+        if (activePlatform !== 'all' && it._source !== activePlatform) return false;
+        if (searchQuery) {
+          var hay = ((it.name || '') + ' ' + (it.slug || it.id || '')).toLowerCase();
+          if (hay.indexOf(searchQuery) === -1) return false;
+        }
+        return true;
+      }).map(function (it) {
+        return Object.assign({}, it, {
+          platform: platformLabel(it._source),
+          system: systemNameOf(it),
+          department: deptOf(it)
+        });
+      });
+
+      renderSortableTable('automationsTableHost', rows, MON_COLUMNS, {
+        search: false,
+        stateStore: monTableState,
+        sortKey: 'lastRunAt',
+        sortDir: 'desc',
+        rowClass: function () { return 'mon-row'; },
+        emptyText: currentData.length ? 'No automations match the current filter.' : 'No automations found.'
+      });
+    }
+
+    // Column sorting is enabled ONLY on "Last Executed". Swallow header clicks on
+    // every other column in the capture phase (the per-column ▾ filters still work).
+    document.getElementById('automationsTableHost').addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.th-filter-btn')) return;
+      var th = e.target.closest && e.target.closest('th.sortable');
+      if (th && th.getAttribute('data-key') !== 'lastRunAt') e.stopPropagation();
+    }, true);
+
     function openModal(id) {
-      var item = currentData.find(function (it) { return it.id === id; });
+      var item = currentData.find(function (it) { return String(it.id) === String(id) || String(it.slug) === String(id); });
       if (!item) return;
 
-      document.getElementById('modalTitle').textContent = item.name + ' (' + item.slug + ')';
+      document.getElementById('modalTitle').textContent = item.name + ' (' + (item.slug || item.id || '') + ')';
       var body = document.getElementById('modalBody');
 
       var outputJson = '';
@@ -906,12 +867,14 @@
         outputJson = 'No raw JSON telemetry stored for this execution.';
       }
 
+      var sysName = systemNameOf(item);
       body.innerHTML = '' +
         '<div><strong>Description:</strong> ' + esc(item.description) + '</div>' +
-        '<div><strong>Department / System:</strong> <span class="dept-badge dept-' + esc(deptOf(item)) + '">' + esc(deptOf(item)) + '</span> · <strong>Trigger:</strong> ' + esc(item.triggerType) + '</div>' +
-        '<div><strong>Schedule:</strong> ' + esc(item.scheduleDesc) + (item.cronExpression ? ' (<code>' + esc(item.cronExpression) + '</code>)' : '') + '</div>' +
+        '<div><strong>Platform:</strong> ' + platformBadge(item._source) + ' · <strong>System:</strong> ' + (sysName ? esc(sysName) : '—') + ' · <strong>Department:</strong> <span class="dept-badge dept-' + esc(deptOf(item)) + '">' + esc(deptOf(item)) + '</span></div>' +
+        '<div><strong>Trigger:</strong> ' + esc(item.triggerType || '—') + '</div>' +
+        '<div><strong>Schedule:</strong> ' + esc(item.scheduleDesc || '—') + (item.cronExpression ? ' (<code>' + esc(item.cronExpression) + '</code>)' : '') + '</div>' +
         '<div><strong>Target Tables:</strong> ' + esc((item.targetTables || []).join(', ') || 'None') + '</div>' +
-        '<div><strong>Source File:</strong> <code>' + esc(item.sourceFile || '—') + '</code></div>' +
+        '<div><strong>Source File:</strong> <code>' + esc(item.sourceFile || item.sourceDoc || '—') + '</code></div>' +
         '<div><strong>Last Run Timestamp:</strong> ' + esc(item.lastRunAt ? formatFullDate(item.lastRunAt) : 'None recorded') + '</div>' +
         '<div><strong>Last Run Notes:</strong> ' + renderNotesBox(item.status, item.lastRunNotes) + '</div>' +
         '<div><strong>Raw Execution Output / Telemetry:</strong><pre class="modal-pre">' + esc(outputJson) + '</pre></div>';
