@@ -1,0 +1,11 @@
+## update ai_overview.html
+1. above card, add notif_bar
+2. add major builds card
+3. apply all_toggle_updates to "All" toggle page 
+
+**notif_bar:**
+"C:\Users\Cloverly\Downloads\Screenshot 2026-12-18 104734.png"
+
+**all_toggle_updates:**
+1. each dept should be able to collapse/expand like "C:\Users\Cloverly\Downloads\Screenshot 2026-12-18 105225.png"
+2. each dept should show a summary line like "C:\Users\Cloverly\Downloads\Screenshot 2026-12-18 105449.png"

@@ -1,0 +1,165 @@
+================================================================================
+UPDATE DOCUMENTATION: AI & AUTOMATION TABS OVERHAUL AND NEW MONITORING TAB
+Timestamp: 17/12/26 21:34 (UTC+08:00)
+Workspace: dashboard (C:\Users\Cloverly\claude_code\dashboard)
+================================================================================
+
+1. AI & AUTOMATION OVERVIEW PAGE OVERHAUL (public/ai_overview.html)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The previous Overview page displayed a nested collapsible/expandable tree with
+  Dashboard entries in every department, a long descriptive paragraph under the
+  header, and a "See backend processes" link button routing to mag_systems.html.
+  The team needed a cleaner, non-technical department-level table view with live
+  health status and an inline toggle for backend automations.
+
+* Technical Changes:
+  - Removed the long header description (<p class="header-desc">) under the title
+    and aligned the <h1> header to "Overview".
+  - Removed Dashboard and all Dashboard tab rows from Sales, Marketing, and
+    Operations.
+  - Replaced the collapsible tree with per-department pill toggles directly below
+    the KPI cards: All (default), Sales, Marketing, and Operations (with system
+    counts).
+  - Rendered a 4-column table per department:
+    * System (name + short description, e.g., Instagram Lead Scraper)
+    * Where the team opens it (e.g., MAG Outbound Hub, Gmail & Google Slides,
+      Google Form & Google Slides, Calendly & ActiveCampaign, Gmail)
+    * Is it working? (live status pill — Working / Needs attention / Not working
+      / Issues / No run history — computed from live run history across
+      /api/operations/db-automations, /claude-routines, and /n8n-automations via
+      mag_systems_data.js PLACEMENT_MAP groups and slugs, with hover tooltip
+      showing each underlying automation's status and last run time)
+    * iMAG (iMAG guide button linking to the corresponding workflow guide)
+  - Replaced the "See backend processes" link button with a segmented
+    "Backend processes: Hide | Show" toggle (defaulting to Hide). When Show is
+    enabled, indented sub-rows appear directly beneath each system showing every
+    linked DB Automation, Claude Routine, and n8n Workflow with platform badge,
+    last run time, individual status pill, and direct iMAG guide link.
+
+2. HEADER CLEANUP & TITLE STANDARDIZATION ACROSS AI & AUTOMATION TABS
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Long header descriptions cluttered the top of the other AI & Automation tabs,
+  and page <h1> titles did not match their navigation tab labels.
+
+* Technical Changes:
+  - Removed <p class="header-desc"> from:
+    * public/ticketing.html
+    * public/mag_systems.html
+    * public/builds_monitoring.html
+    * public/claude_routines.html
+    * public/n8n_automations.html
+  - Standardized <h1> page headers to match tab names:
+    * public/ai_overview.html -> "Overview"
+    * public/ticketing.html -> "Ticketing"
+    * public/mag_systems.html -> "Library"
+    * public/builds_monitoring.html, public/claude_routines.html,
+      public/n8n_automations.html -> "Library" (after renaming tab)
+
+3. TICKETING PAGE UPDATES & AUDIT (public/ticketing.html)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  - Verified that Julienne's admin ticket triage, comments thread, mark-resolved
+    action, email notifications (server/lib/mailer.js sendTicketUpdateEmail), and
+    comments table migration (20261217120000_create_dashboard_ticket_comments.sql)
+    were already implemented in the codebase.
+  - Streamlined the Ticketing UI per prompts/171226_ai_tikceting_2.txt and
+    follow-up requests.
+
+* Technical Changes:
+  - Removed "Feedback" and "Build feedback" filter toggles from #typeFilters and
+    removed both options from the #fType request modal dropdown (retaining
+    TYPE_LABELS entries so historical tickets still render cleanly under All).
+  - Renamed the "Build" column to "Department" and added departmentFromBuild() so
+    rows display only the department prefix (e.g., "Operations" instead of
+    "Operations · Buyer Analysis").
+  - Updated the "Submitted by" column via displaySubmitterName() to show only the
+    submitter's name and never display email addresses.
+  - Removed the standalone Status dropdown (#statusFilter) and migrated the table
+    to the shared renderSortableTable() helper (public/app.js), enabling click-to-
+    sort and per-column multi-select value filters across all 7 columns with
+    persistent tableState and delegated row-click opening of the detail modal.
+  - Removed the "Total Tickets" KPI card and replaced it with a clickable
+    "Oldest Ticket" KPI card showing the age of the oldest open/in-progress
+    ticket (amber at 7+ days, red at 14+ days) and its #id + title.
+
+4. MAG SYSTEMS "ALL SYSTEMS" IN-PLACE EXPANSION (public/mag_systems.html)
+--------------------------------------------------------------------------------
+* Problem / Context:
+  Clicking a system card in the "All Systems" view previously routed away to that
+  system's individual toggle tab instead of expanding in place.
+
+* Technical Changes:
+  - Added a right-aligned segmented "Collapse all | Expand all" toggle bar
+    (#allSystemsControls) directly below the search bar (shown only in the All
+    Systems view, defaulting to collapsed).
+  - Updated All Systems cards to expand/collapse in place via toggleSystemCard()
+    with a rotating chevron indicator, rendering all automations for that system
+    (plus any Gmail Add-on callout) directly below the card header.
+
+5. NAVIGATION RESTRUCTURE & NEW MONITORING TAB
+--------------------------------------------------------------------------------
+* Problem / Context:
+  The team wanted builds_monitoring.html renamed to "Library" in the nav,
+  mag_systems.html hidden from the nav, and a brand-new "Monitoring" tab that
+  automatically creates and tracks tickets when system issues are detected, with
+  KPI cards and toggles for Active Issues vs Resolved Issues.
+
+* Technical Changes:
+  - Navigation (public/app.js):
+    * Updated renderAiAutomationSidebar() to display 4 tabs:
+      Overview (ai_overview.html), Ticketing (ticketing.html),
+      Library (builds_monitoring.html; also active for claude_routines.html and
+      n8n_automations.html), and Monitoring (monitoring.html).
+    * Hid mag_systems.html from the sub-tab bar (file remains reachable by URL).
+    * Bumped app.js?v=46 across AI & Automation pages to prevent stale nav cache.
+  - Database Migration:
+    * Created supabase/migrations/20261217163000_create_monitoring_tickets.sql
+      defining public.monitoring_tickets with partial unique index
+      monitoring_tickets_active_uid_idx (at most one active ticket per
+      automation_uid while preserving resolved ticket history) and RLS enabled.
+    * Note: Written locally for manual execution in Supabase SQL Editor.
+  - Backend Auto-Detection & API:
+    * Created server/metrics/monitoring-tickets.js:
+      - syncAndGetMonitoringTickets(): scans live DB Automations, Claude Code
+        Routines, and n8n Workflows; upserts an active monitoring ticket for any
+        failed/warning automation; auto-resolves active tickets (resolution_type =
+        'auto', resolved_by = 'Auto-recovered') once the automation returns to
+        healthy (guarded so a source returning 0 items never falsely resolves);
+        gracefully degrades if the migration hasn't been applied yet (42P01).
+      - resolveMonitoringTicket(), reopenMonitoringTicket(), and
+        updateMonitoringTicketNotes() for admin actions.
+    * Mounted /api/monitoring-tickets router in server/index.js:
+      - GET /api/monitoring-tickets (supports ?fresh=1, shares 60s platform cache)
+      - POST /api/monitoring-tickets/:id/resolve (admin only)
+      - POST /api/monitoring-tickets/:id/reopen (admin only)
+      - POST /api/monitoring-tickets/:id/notes (admin only)
+  - Frontend Page:
+    * Created public/monitoring.html:
+      - 4 KPI cards: Active Issues, Critical (Failed), Warnings, Resolved Issues
+        (with 7-day count).
+      - Active Issues / Resolved Issues pill toggles with live counts, platform
+        filter (All | DB | Claude | n8n), and search bar.
+      - Sortable/filterable table via renderSortableTable() and click-to-open
+        detail modal with full run output and admin triage controls (Save notes,
+        Mark resolved, Reopen issue).
+      - Non-blocking migration notice banner shown only if tableReady === false.
+
+6. VERIFICATION & RESULTS
+--------------------------------------------------------------------------------
+* Syntax Validation:
+  - node --check server/metrics/monitoring-tickets.js -> PASS (exit 0)
+  - node --check server/index.js -> PASS (exit 0)
+  - node --check public/app.js -> PASS (exit 0)
+  - Inline <script> Function-constructor validation on:
+    * public/ai_overview.html -> script 0 OK, script 1 OK
+    * public/ticketing.html -> script 0 OK, script 1 OK
+    * public/mag_systems.html -> script 0 OK, script 1 OK
+    * public/monitoring.html -> script 0 OK, script 1 OK
+
+* Pending Manual Actions (per read-only DB / no-deploy safety rules):
+  - Run supabase/migrations/20261217163000_create_monitoring_tickets.sql in
+    Supabase SQL Editor to persist Monitoring tickets and resolved history.
+  - Deploy updated server and public assets to Cloud Run when ready.
+================================================================================

@@ -1,0 +1,4 @@
+## update ticketing.html
+1. remove the asc/desc sorting for the table columns
+2. remove search bar
+3. for cards 1-2, when we click on a card, it should auto filter the displayed tickets. 4th card is all good.

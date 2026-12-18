@@ -1,6 +1,27 @@
 # AI & AUTOMATION / Overview (ai_overview.html) + MAG Systems (mag_systems.html)
 # Single source of truth for the AI & Automation "Overview" tab. Update here, not CLAUDE.md.
 
+NOTIF BAR + MAJOR BUILDS CARD + COLLAPSIBLE "ALL" (2026-12-18, ai_overview.html-only, no app.js) —
+  (NOTE: the "curated TREE accordion" described further down is SUPERSEDED; the page now renders the
+  live `DEPARTMENTS` tables with a backend Hide/Show toggle, per the recent commits.)
+- NOTIF BAR: an <a class="notif-bar" href="monitoring.html"> above the KPI cards. Left = status dot +
+  message driven by live `issues` count (updateNotifBar): 0 issues -> `.ok` (green) "All automations
+  are running."; >0 -> `.attention` (amber) "N automation(s) need(s) attention. Everything else is
+  running." Right = "Last synced h:mm am/pm" (#notifSync, set in loadOverview) + "See Monitoring".
+- MAJOR BUILDS CARD: 4th KPI card (.ov-builds). Value + "X live · Y in progress · Z planned" are
+  DERIVED (fillMajorBuildsCard) from the static `MAJOR_BUILDS` map {dept -> {live,inProgress,planned}}.
+  Curated data, NOT live — edit the map in ai_overview.html as builds ship. Current: sales 2L/1P,
+  marketing 2L/1P, operations 1L/1 inProgress, ai-automation 1L => 9 total, 6 live, 1 in progress, 2
+  planned. These are the SAME numbers used by the per-dept summary lines.
+- "ALL" TOGGLE = COLLAPSIBLE ACCORDION: in the All view each dept is a `.dept-card.dept-accordion`,
+  COLLAPSED by default, with a summary line "N major builds (... ) · M front-end workflows · all
+  running|needs attention" and a Show/Hide button (toggleDeptOpen / openDepts{}). front-end-workflows
+  count = dept.rows.length; status via deptWorkflowStatus (any failed/warning row -> "needs attention").
+  A synthetic AI_DEPT ("AI & automation", 0 rows) is appended so the accordion shows 4 rows incl. its
+  1 major build; its expanded body shows a "backend/automation only" note (.dept-empty-note).
+  Single-dept views (Sales/Marketing/Operations pills) are UNCHANGED (full table, not collapsible).
+- Needs a manual Cloud Run redeploy (frontend-only; Claude never deploys).
+
 SUB-TAB LABEL/ORDER OVERRIDE (2026-12-10) — "MAG Systems" sub-tab is shown as "Library", LAST
   before the More dropdown. In app.js renderAiAutomationSidebar the entry is still
   `['mag-systems','MAG Systems','mag_systems.html']` in its original 2nd position — app.js is shared
