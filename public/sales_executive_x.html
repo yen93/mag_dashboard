@@ -28,7 +28,7 @@
 
   <nav class="tabbar">
     <a class="tab" href="home.html">Home</a>
-    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab active" href="sales_overview_v2.html">Sales</a>
     <a class="tab" href="marketing_overview.html">Marketing</a>
     <a class="tab" href="operations.html">Operations</a>
     <a class="tab" href="ai_overview.html">AI &amp; Automation</a>
@@ -66,8 +66,8 @@
       </div>
       <div class="card col-6">
         <div class="card-head"><h3>New Executive X deals by month</h3>
-          <span class="head-info" data-info="New Executive X deals created each month. Intended source: the exec_x_master_deals cache (AC deal group 14), as used by the Trojan Horse tab."></span></div>
-        <div class="ph-box">Needs setup — wire to exec_x_master_deals (AC group 14)</div>
+          <span class="head-info" data-info="New Executive X deals created each month this financial year. Source: the exec_x_master_deals cache (AC deal group 14), via /api/sales/trojan-horse."></span></div>
+        <div id="exDealsBox"><div class="ph-box">Loading…</div></div>
       </div>
     </div>
   </main>
@@ -81,16 +81,76 @@
       initSales('executive-x');  // login / top-bar / theme / sub-tab highlight
       if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
 
-      // Scaffolding only — every tile is a "needs setup" placeholder until a source
-      // is wired. Labels mirror the approved Executive X layout mockup.
+      // "Deals in pipeline" + "New Executive X deals by month" are LIVE from the
+      // exec_x_master_deals cache (AC deal group 14), reached via /api/sales/trojan-horse
+      // (which returns Trojan Horse + Exec X Master rows, tagged by `pipeline`). The other
+      // tiles/charts stay "needs setup" — no invite/revenue/attendance source yet.
       var pend = function (note) { return { value: null, unit: 'count', meta: { status: 'pending', note: note } }; };
-      renderKpis('exKpis', [
-        { label: 'Deals in pipeline',  metric: pend('Open Executive X deals. Intended source: exec_x_master_deals (AC deal group 14).') },
-        { label: 'Invited / accepted', metric: pend('Participants invited vs accepted for the season. Not recorded in AC yet.') },
-        { label: 'Season revenue',     metric: pend('Total Executive X revenue for the season. No revenue source yet.') },
-        { label: 'Season expense',     metric: pend('Total Executive X expense for the season. No expense source yet.') },
-        { label: 'Return',             metric: pend('Season return (revenue minus expense). Derived once revenue and expense are wired.') },
-      ]);
+      function renderCards(dealsInPipeline, fyLabel, meta) {
+        renderKpis('exKpis', [
+          { label: 'Deals in pipeline',
+            metric: { value: dealsInPipeline, unit: 'count', meta: meta },
+            sub: (dealsInPipeline != null ? ('Exec X deals created in ' + fyLabel) : '') },
+          { label: 'Invited / accepted', metric: pend('Participants invited vs accepted for the season. The AC fields exist (invited_to_executive_x / executive_x_participant) but are not tagged yet.') },
+          { label: 'Season revenue',     metric: pend('Total Executive X revenue for the season. No revenue source yet.') },
+          { label: 'Season expense',     metric: pend('Total Executive X expense for the season. No expense source yet.') },
+          { label: 'Return',             metric: pend('Season return (revenue minus expense). Derived once revenue and expense are wired.') },
+        ]);
+      }
+
+      // start in a pending state (so the page is sensible before the fetch resolves)
+      renderCards(null, '', { status: 'pending' });
+
+      var CHART = { labels: [], values: [] };
+      function paintChart() {
+        var box = document.getElementById('exDealsBox');
+        if (!box) return;
+        if (!CHART.labels.length || !CHART.values.some(function (v) { return v > 0; })) {
+          box.innerHTML = '<div class="ph-box">No Executive X deals recorded this financial year yet</div>';
+          return;
+        }
+        box.innerHTML = '<div class="chart-box short"><canvas id="exDealsCanvas"></canvas></div>';
+        barChart('exDealsCanvas', CHART.labels, CHART.values);
+      }
+      window.onThemeChange = paintChart;
+
+      fetchJSON('/api/sales/trojan-horse').then(function (data) {
+        var all = (data.deals && data.deals.data) || [];
+        var meta = (data.deals && data.deals.meta) || {};
+        var rows = all.filter(function (r) { return r.pipeline === 'Exec X Master'; });
+
+        if (meta.status === 'pending') {
+          renderCards(null, '', meta);
+          document.getElementById('exDealsBox').innerHTML = '<div class="ph-box">Needs setup — ' + esc(meta.note || 'Exec X cache not populated yet') + '</div>';
+          return;
+        }
+
+        // Current financial year = the newest fyEnd present among Exec X rows (fallback to today's AU FY).
+        var fyEnd = null;
+        rows.forEach(function (r) { if (r.fyEnd && (fyEnd === null || r.fyEnd > fyEnd)) fyEnd = r.fyEnd; });
+        if (fyEnd === null) { var n = new Date(); fyEnd = (n.getMonth() + 1 >= 7) ? n.getFullYear() + 1 : n.getFullYear(); }
+        var fyLabel = 'FY' + String(fyEnd).slice(-2);
+        var fyRows = rows.filter(function (r) { return r.fyEnd === fyEnd; });
+
+        // Monthly buckets Jul(fyEnd-1) → Jun(fyEnd), trimmed to months up to today.
+        var ym = [], y = fyEnd - 1, mo = 7;
+        for (var i = 0; i < 12; i++) { ym.push(y + '-' + (mo < 10 ? '0' : '') + mo); mo++; if (mo > 12) { mo = 1; y++; } }
+        var today = new Date();
+        var nowYm = today.getFullYear() + '-' + ((today.getMonth() + 1 < 10 ? '0' : '') + (today.getMonth() + 1));
+        ym = ym.filter(function (m) { return m <= nowYm; });
+        var byMonth = {}; ym.forEach(function (m) { byMonth[m] = 0; });
+        fyRows.forEach(function (r) { if (r.month && byMonth[r.month] != null) byMonth[r.month]++; });
+
+        CHART.labels = ym.map(function (m) { return monthLabel(m); });
+        CHART.values = ym.map(function (m) { return byMonth[m]; });
+        renderCards(fyRows.length, fyLabel, meta);
+        paintChart();
+      }).catch(function (err) {
+        console.error('[sales executive-x]', err);
+        renderCards(null, '', { status: 'pending', note: err.message });
+        var box = document.getElementById('exDealsBox');
+        if (box) box.innerHTML = '<div class="needs-setup"><strong>Couldn’t load Executive X deals</strong><span>' + esc(err.message) + '</span></div>';
+      });
     })();
   </script>
 </body>

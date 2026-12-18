@@ -449,6 +449,7 @@ function renderSalesSidebar(active) {
   // The lead-review queues (Education Outreach / Education Leads / Alternate Leads /
   // Insta Leads) were removed from the tab bar 2026-12-04; the pages stay reachable by URL.
   var main = [
+    ['overview-v2',          'Overview',                'sales_overview_v2.html'],
     ['sales-enquiries',      'Sales & Enquiries',       'sales_enquiries.html'],
     ['conference',           'Conference',              'sales_conference.html'],
     ['inbound',              'Inbound',                 'sales_inbound.html'],

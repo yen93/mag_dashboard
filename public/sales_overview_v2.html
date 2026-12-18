@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Overview — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+
+    /* ---- Sales funnel (bespoke horizontal progress bars with an even-pace marker) ---- */
+    .funnel-sec { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted);
+      text-transform: uppercase; margin: 14px 0 6px; }
+    .funnel-sec:first-child { margin-top: 2px; }
+    .funnel-row { display: grid; grid-template-columns: 190px 1fr 92px 64px; align-items: center;
+      gap: 14px; padding: 6px 0; }
+    .funnel-name { font-size: 14px; color: var(--text); }
+    .funnel-track { position: relative; height: 16px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 8px; overflow: visible; }
+    .funnel-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent);
+      border-radius: 8px 0 0 8px; min-width: 2px; }
+    .funnel-fill.full { border-radius: 8px; }
+    .funnel-pace { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+    .funnel-track.pending { background: transparent; border: 1px dashed #b08900; }
+    .funnel-val { font-size: 14px; color: var(--text); text-align: right; white-space: nowrap; }
+    .funnel-val strong { font-weight: 700; }
+    .funnel-val.pending { color: var(--text-muted); }
+    .funnel-pacenum { font-size: 13px; color: var(--text-muted); text-align: right; }
+    .funnel-cap { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+    @media (max-width: 720px) {
+      .funnel-row { grid-template-columns: 130px 1fr 78px; }
+      .funnel-pacenum { display: none; }
+    }
+
+    /* ---- tab_graphs: clickable preview cards that route to each Sales tab ---- */
+    .tabgraph { display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit; }
+    .tabgraph:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+    .tabgraph:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+    .tabgraph .tg-head { display: flex; align-items: baseline; gap: 8px; }
+    .tabgraph .tg-head h3 { margin: 0; font-size: 15px; }
+    .tabgraph .tg-tab { font-size: 12px; font-weight: 700; color: var(--accent); }
+    .tabgraph .tg-graph { font-size: 13px; color: var(--text-muted); }
+    .tabgraph .tg-go { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent); }
+    /* decorative mini preview (bars) — clearly a nav preview, not live data */
+    .tg-prev { display: flex; align-items: flex-end; gap: 6px; height: 72px; padding-top: 4px;
+      border-bottom: 1px solid var(--border); }
+    .tg-prev span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: 0.85; }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview_v2.html">Sales</a>
+    <a class="tab" href="marketing_overview.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="ai_overview.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Sales overview</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">Whole-of-sales snapshot · funnel against FY targets + a shortcut to every tab</span>
+    </div>
+
+    <!-- Top income cards -->
+    <div class="kpi-grid" id="ovKpis"></div>
+
+    <!-- Big graph: sales funnel against FY targets -->
+    <div class="grid">
+      <div class="card col-12">
+        <div class="card-head"><h3>Sales funnel against FY2026 targets</h3>
+          <span class="head-info" data-info="Progress toward each FY2026 sales target. Teal bar = achieved to date; the black line marks even pace (the pro-rata target for today). Dashed rows have no source wired yet."></span></div>
+        <div id="funnel"></div>
+      </div>
+    </div>
+
+    <!-- tab_graphs: the signature chart of each Sales tab, click to open that tab -->
+    <div class="toolbar" style="margin-top:8px">
+      <strong style="font-size:15px">Explore each tab</strong>
+      <span class="muted" style="font-size:12px">Click a card to open that tab</span>
+    </div>
+    <div class="grid" id="tabGraphs"></div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=45"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('overview-v2');  // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+
+      // ---- Top income cards (pending until a source is wired) ----
+      var pend = function (note) { return { value: null, unit: 'currency', meta: { status: 'pending', note: note } }; };
+      renderKpis('ovKpis', [
+        { label: 'Total income, FY27 to date', metric: pend('All sales income booked so far this financial year. No whole-of-sales income source wired yet.') },
+        { label: 'Conference and speaking income', metric: pend('Income from conference and speaking engagements this FY. Source not wired yet.') },
+        { label: 'Offsites and experiences income', metric: pend('Income from off-sites and experiences this FY. No off-sites income source yet.') },
+      ]);
+
+      // ---- Sales funnel ----
+      // Five rows are LIVE from /api/sales/funnel (current-FY counts); the four depth-of-funnel
+      // programmes come back status:'needs-setup' (dashed "Not recorded of N"). Per row:
+      // teal fill = value/target, black line = even pace to today (pace/target).
+      function funnelRow(r) {
+        if (r.status !== 'live' || r.value === null || r.value === undefined) {
+          return '<div class="funnel-row">' +
+            '<div class="funnel-name">' + esc(r.name) + '</div>' +
+            '<div class="funnel-track pending"></div>' +
+            '<div class="funnel-val pending">Not recorded <span class="muted">of ' + r.target + '</span></div>' +
+            '<div class="funnel-pacenum"></div></div>';
+        }
+        var fillPct = Math.max(0, Math.min(100, r.target ? (r.value / r.target) * 100 : 0));
+        var pacePct = Math.max(0, Math.min(100, r.target ? (r.pace / r.target) * 100 : 0));
+        var full = fillPct >= 99.5;
+        var fill = r.value > 0
+          ? '<div class="funnel-fill' + (full ? ' full' : '') + '" style="width:' + fillPct.toFixed(1) + '%"></div>'
+          : '';
+        return '<div class="funnel-row">' +
+          '<div class="funnel-name">' + esc(r.name) + '</div>' +
+          '<div class="funnel-track">' + fill +
+            '<div class="funnel-pace" style="left:' + pacePct.toFixed(1) + '%"></div></div>' +
+          '<div class="funnel-val"><strong>' + r.value + '</strong> <span class="muted">of ' + r.target + '</span></div>' +
+          '<div class="funnel-pacenum">pace ' + r.pace + '</div></div>';
+      }
+      function renderFunnel(data) {
+        var html = (data.sections || []).map(function (sec) {
+          return '<div class="funnel-sec">' + esc(sec.title) + '</div>' +
+            (sec.rows || []).map(funnelRow).join('');
+        }).join('');
+        var dl = (data.pace && data.pace.dateLabel) ? data.pace.dateLabel : 'today';
+        html += '<div class="funnel-cap">Black line: even pace to ' + esc(dl) + '.</div>';
+        document.getElementById('funnel').innerHTML = html;
+      }
+      document.getElementById('funnel').innerHTML = '<div class="muted" style="padding:14px">Loading funnel…</div>';
+      fetchJSON('/api/sales/funnel').then(renderFunnel).catch(function (err) {
+        document.getElementById('funnel').innerHTML =
+          '<div class="needs-setup"><strong>Couldn’t load the funnel</strong><span>' + esc(err.message) + '</span></div>';
+      });
+
+      // ---- tab_graphs: 2 per row, each the signature chart of a Sales tab, routes to that tab ----
+      // bars[] are decorative heights only — a nav preview, not live data.
+      var TABS = [
+        { href: 'sales_enquiries.html',           tab: 'Sales & Enquiries',        graph: 'Income by stream, month by month',            bars: [40,55,48,70,62,80] },
+        { href: 'sales_conference.html',          tab: 'Conference',               graph: 'Conference deals won per month',              bars: [30,45,38,52,60,48] },
+        { href: 'sales_inbound.html',             tab: 'Inbound',                  graph: 'Inbound won deals per month',                 bars: [50,42,58,46,64,54] },
+        { href: 'sales_outbound.html',            tab: 'Outbound',                 graph: 'Outbound won deals per month',                bars: [20,30,26,34,28,40] },
+        { href: 'sales_post_conference.html',     tab: 'Post Conference',          graph: 'Won deals & post-conference actions / month', bars: [34,40,36,48,44,52] },
+        { href: 'sales_trojan_horse.html',        tab: 'Trojan Horse',             graph: 'Debrief & Executive X conversion',            bars: [44,50,46,58,54,62] },
+        { href: 'sales_executive_x.html',         tab: 'Executive X',              graph: 'New Executive X deals by month',              bars: [28,46,10,10,46,18] },
+        { href: 'sales_offsites_experiences.html',tab: 'Offsites and Experiences', graph: 'Income by month against last year',           bars: [36,42,50,44,58,52] },
+      ];
+      function renderTabGraphs() {
+        document.getElementById('tabGraphs').innerHTML = TABS.map(function (t) {
+          var bars = t.bars.map(function (h) { return '<span style="height:' + h + '%"></span>'; }).join('');
+          return '<a class="card col-6 tabgraph" href="' + t.href + '">' +
+            '<div class="tg-head"><h3>' + esc(t.tab) + '</h3>' +
+              '<span class="tg-go">Open &rarr;</span></div>' +
+            '<div class="tg-graph">' + esc(t.graph) + '</div>' +
+            '<div class="tg-prev" aria-hidden="true">' + bars + '</div>' +
+          '</a>';
+        }).join('');
+      }
+      renderTabGraphs();
+    })();
+  </script>
+</body>
+</html>

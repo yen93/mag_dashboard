@@ -13,6 +13,7 @@ import { getSalesInbound } from './metrics/sales-inbound.js';
 import { getSalesOutbound } from './metrics/sales-outbound.js';
 import { getSalesPostConference } from './metrics/sales-post-conference.js';
 import { getSalesTrojanHorse } from './metrics/sales-trojan-horse.js';
+import { getSalesFunnel } from './metrics/sales-funnel.js';
 import { getEducationOutreach } from './metrics/education-outreach.js';
 import { getEducationInsight } from './educationInsight.js';
 import { getMagBuyerSheet } from './metrics/mag-buyer-sheet.js';
@@ -214,6 +215,18 @@ sales.get('/trojan-horse', async (_req, res) => {
   } catch (err) {
     console.error('[sales:trojan-horse]', err);
     res.status(502).json({ error: 'Failed to load Trojan Horse metrics from data source.', detail: err.message });
+  }
+});
+// Sales › Overview — "Sales funnel against FY targets": five LIVE counts (Demo calls,
+// Inbound/Outbound/Conferences won, Debrief calls) for the current FY from the Supabase
+// caches, plus four not-yet-wired depth-of-funnel rows (returned needs-setup). One SELECT.
+sales.get('/funnel', async (_req, res) => {
+  try {
+    const payload = await cached('sales:funnel', getSalesFunnel, 10 * 60 * 1000);
+    res.json(payload);
+  } catch (err) {
+    console.error('[sales:funnel]', err);
+    res.status(502).json({ error: 'Failed to load sales funnel from data source.', detail: err.message });
   }
 });
 // Education Sector Outreach — leads, KPI cards, funnel + status breakdown, and the

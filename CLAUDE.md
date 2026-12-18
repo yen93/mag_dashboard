@@ -69,7 +69,7 @@ per-page `.txt` the single source of truth for that page.
 ### Sales (horizontal sub-tab bar + a "More" dropdown as of 2026-12-18. `sales_overview.html` top-line split into 4 tabs 2026-12-04; Inbound tab added 2026-12-04; Outbound + Post Conference tabs added 2026-12-05; Trojan Horse tab added 2026-12-07; Breakdowns tab DELETED 2026-12-07; Executive X + Offsites and Experiences scaffold tabs added 2026-12-18; old Overview + Conferences moved into the "More" dropdown 2026-12-18; Education/Alternate/Insta pages removed from the bar but still live)
 | Page / tab | Context file |
 |---|---|
-| Overview / Sales & Enquiries / Conference (`sales_overview.html`, `sales_enquiries.html`, `sales_conference.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |
+| Overview (NEW primary `sales_overview_v2.html`: income cards + FY-target funnel + clickable tab previews) · Overview (old) (`sales_overview.html`, now in More) / Sales & Enquiries (`sales_enquiries.html`) / Conference (`sales_conference.html`) + shared `sales_common.js` + Conferences (`sales.html`) | `context/sales/overview.txt` |
 | Inbound (`sales_inbound.html`) | `context/sales/inbound.txt` |
 | Outbound (`sales_outbound.html`) | `context/sales/outbound.txt` |
 | Post Conference (`sales_post_conference.html`) | `context/sales/post-conference.txt` |

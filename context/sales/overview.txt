@@ -7,7 +7,8 @@
   `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore).
   **As of 2026-12-18 it has a "More" dropdown** (same `.more-wrap`/`.more-menu`/`.more-item`
   machinery + click-away/Escape close as `renderMarketingSidebar`; CSS selectors in `app.css`
-  gained `#salesNav` alongside `#marketingNav`/`#aiAutomationNav`). **8 inline tabs:**
+  gained `#salesNav` alongside `#marketingNav`/`#aiAutomationNav`). **9 inline tabs:**
+  **Overview (`sales_overview_v2.html`, the NEW primary Overview — added 2026-12-18)**,
   Sales & Enquiries (`sales_enquiries.html`), Conference (`sales_conference.html`),
   Inbound (`sales_inbound.html`), Outbound (`sales_outbound.html`),
   Post Conference (`sales_post_conference.html`),
@@ -16,21 +17,49 @@
   (`sales_offsites_experiences.html`), both added 2026-12-18** (after Trojan Horse, mirroring the
   approved design-canvas mockup — artifact `1PeqwivNbJVMajAkpnS2xk`). **"More" dropdown:**
   Conferences (`sales.html`) + **Overview (old)** (`sales_overview.html`) — the old top-line
-  Overview was moved into More 2026-12-18 to free the primary slot for a NEW Overview (TBC);
-  its label reads "Overview (old)" but its key is still `overview`.
-  Keys: `sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`/
-  `executive-x`/`offsites-experiences` (inline) · `conferences`/`overview` (More).
-  `app.js?v=45` across all 44 pages that load it.
+  Overview was moved into More 2026-12-18 when the new `sales_overview_v2.html` took the primary
+  slot; its label reads "Overview (old)" but its key is still `overview` (the NEW one's key is
+  `overview-v2`). **The top-bar `<nav class="tabbar">` "Sales" link was repointed from
+  `sales_overview.html` → `sales_overview_v2.html` across all 50 pages** (so Sales now LANDS on
+  the new overview). Keys: `overview-v2`/`sales-enquiries`/`conference`/`inbound`/`outbound`/
+  `post-conference`/`trojan-horse`/`executive-x`/`offsites-experiences` (inline) ·
+  `conferences`/`overview` (More). `app.js?v=45` across all 45 pages that load it.
 
-- **Executive X + Offsites and Experiences are SCAFFOLDING (added 2026-12-18)** — static pages,
-  no API, no `#solFrom` toolbar. Each has a `.kpi-grid` rendered via `renderKpis(...)` with
-  `{status:'pending'}` metas (every KPI shows "—" + a pending chip) and four chart `.card`s whose
-  bodies are `.ph-box` "Needs setup" placeholders; each card heading carries one §6 `head-info` ⓘ
-  (`fillHeadInfo()` at init). Labels mirror the mockup exactly. **Executive X** KPIs: Deals in
-  pipeline · Invited/accepted · Season revenue · Season expense · Return; charts: Revenue against
-  expense by season · Attendance by season · Where participants come from, against goal · New
-  Executive X deals by month. Intended future source for the deal tiles/chart = `exec_x_master_deals`
-  (AC deal group 14, same cache the Trojan Horse tab reads). **Offsites and Experiences** KPIs:
+- **NEW Sales Overview (`sales_overview_v2.html`, added 2026-12-18)** — a whole-of-sales snapshot
+  built from the approved screenshot mockup. Three pending income KPI cards (Total income FY27 to
+  date · Conference and speaking income · Offsites and experiences income, all `renderKpis`
+  `{status:'pending'}` — no whole-of-sales income source yet), then a bespoke **"Sales funnel
+  against FY2026 targets"** chart (NOT Chart.js — custom `.funnel-row` HTML/CSS horizontal progress
+  bars: teal `.funnel-fill` = achieved/target, a black `.funnel-pace` marker = even pace to date,
+  dashed-amber `.pending` rows = "Not recorded of N"). **The funnel is now LIVE** — fetched from
+  **`GET /api/sales/funnel`** (`server/metrics/sales-funnel.js`, route in `index.js`, 10-min cache).
+  FIVE rows are counted for the CURRENT AU FY from the Supabase caches (one SELECT): Demo calls
+  (`sales_liv_deals` demo_date set OR demo_organised='yes') · Inbound won (`status='won'` AND
+  lead_type ILIKE 'inbound%') · Outbound won (`won` AND cold/social-media/prior) · Conferences won
+  (every `won` LIV deal) · Debrief calls (`trojan_horse_deals` debrief_call_organised='yes'). The
+  four DEPTH-of-funnel programmes (Executive X leaders · Leader X participants · Offsite programs ·
+  Leadership programs) have NO source wired → returned `status:'needs-setup'` (dashed rows). **Targets
+  + `FY_LABEL` are the agreed FY2026 set, HARDCODED in `sales-funnel.js` (`TARGETS`)** — there is no
+  targets table; edit them there. The even-pace marker is computed server-side: `pace(target) =
+  round(target × elapsed-days / total-days-in-FY)` (matches the mockup's 47/28/9/37/23). Below the
+  funnel, **`tab_graphs`**: 8 clickable `.tabgraph` cards (2 per row, `.card.col-6` `<a href>`) — one
+  per Sales tab, each titled with that tab's signature chart + a DECORATIVE `.tg-prev` bar preview
+  (fixed heights, NOT live); clicking routes to the tab. Single §6 `head-info` ⓘ on the funnel.
+  Server + frontend change ⇒ needs a **Cloud Run redeploy**.
+
+- **Executive X (`sales_executive_x.html`) is PARTLY LIVE (added 2026-12-18)** — no `#solFrom`
+  toolbar. KPI cards via `renderKpis(...)`: **"Deals in pipeline" is LIVE** = count of Exec X Master
+  deals created in the current FY, and **"New Executive X deals by month" is a LIVE `barChart`** of
+  monthly Exec X deal counts (Jul→current month). Both read `exec_x_master_deals` via
+  **`GET /api/sales/trojan-horse`**, filtering `deals.data` to `pipeline === 'Exec X Master'` and
+  bucketing by the newest `fyEnd` present (`window.onThemeChange` repaints the bar). The other four
+  KPIs (Invited/accepted · Season revenue · Season expense · Return) and three charts (Revenue vs
+  expense by season · Attendance by season · Where participants come from, against goal) stay
+  `{status:'pending'}` / `.ph-box` "Needs setup" — no invite/revenue/attendance source yet (the
+  Invited/accepted AC fields `invited_to_executive_x`/`executive_x_participant` exist but aren't
+  tagged). Each chart heading carries one §6 `head-info` ⓘ (`fillHeadInfo()` at init).
+  **Offsites and Experiences (`sales_offsites_experiences.html`) is still SCAFFOLDING** — static,
+  no API, all `renderKpis` `{status:'pending'}` + `.ph-box` placeholders. **Offsites and Experiences** KPIs:
   Off-sites and experiences income · Enquiries · Bookings · Average booking · Booked for coming
   months; charts: Income by month against last year · Off-sites and experiences · Enquiry to booking
   · Forward bookings. No data source exists for off-sites/experiences yet — all placeholders.

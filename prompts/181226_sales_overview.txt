@@ -1,6 +1,7 @@
 ## create new Sales Overview tab
 1. add these cards and the graph below them: "C:\Users\Cloverly\Downloads\Screenshot 2026-12-18 131542.png"
 2. below the big graph, add tab_graphs. 2 for each horizontal space. pick the most significant graph from each sales tab.
+3. when we click on the tab_graphs, we should be routed to the corresponding tab.
 
 **tab_graphs:**
 Sales & Enquiries
