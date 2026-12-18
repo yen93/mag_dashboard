@@ -35,6 +35,13 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
 // Current Australian financial year (Jul–Jun): FY-ending-year = month>=7 ? year+1 : year.
 function auFyEnd(d) { return (d.getMonth() + 1) >= 7 ? d.getFullYear() + 1 : d.getFullYear(); }
 
+// Distinct financial years present in the deal mirror (newest first) → the FY toggle options.
+const FYS_SQL = `
+  SELECT DISTINCT (CASE WHEN EXTRACT(MONTH FROM cdate) >= 7
+                        THEN EXTRACT(YEAR FROM cdate) + 1
+                        ELSE EXTRACT(YEAR FROM cdate) END)::int AS fy_end
+  FROM public.activecampaign_deals WHERE cdate IS NOT NULL ORDER BY 1 DESC`;
+
 // All five live counts in one round-trip, for the given fyEnd.
 const SQL = `
   WITH liv AS (
@@ -65,30 +72,38 @@ const SQL = `
     (SELECT count(*) FROM liv WHERE fy_end = $1 AND won)::int AS conferences_won,
     (SELECT count(*) FROM th  WHERE fy_end = $1 AND debrief_yes)::int AS debrief_calls`;
 
-export async function getSalesFunnel() {
+export async function getSalesFunnel(fyArg) {
   const now = new Date();
-  const fyEnd = auFyEnd(now);
+  const currentFyEnd = auFyEnd(now);
+  const fyEnd = Number.isInteger(fyArg) ? fyArg : currentFyEnd;
+  const isCurrent = fyEnd === currentFyEnd;
+  const fyLabel = 'FY' + String(fyEnd).slice(-2);
 
-  // Even-pace fraction = elapsed days / total days in the current FY.
+  // Even-pace fraction: for the CURRENT FY = elapsed days / total days (pace marker tracks today);
+  // a COMPLETED past FY is fully elapsed (frac 1); a future FY is 0.
   const fyStartMs = Date.UTC(fyEnd - 1, 6, 1);     // 1 Jul (FY start)
   const fyNextMs = Date.UTC(fyEnd, 6, 1);          // 1 Jul next year (FY end)
   const totalDays = Math.round((fyNextMs - fyStartMs) / 86400000);
-  const elapsedDays = Math.max(0, Math.min(totalDays, Math.floor((Date.now() - fyStartMs) / 86400000)));
-  const frac = totalDays ? elapsedDays / totalDays : 0;
+  const frac = isCurrent
+    ? (totalDays ? Math.max(0, Math.min(totalDays, Math.floor((Date.now() - fyStartMs) / 86400000))) / totalDays : 0)
+    : (fyEnd < currentFyEnd ? 1 : 0);
   const pace = (target) => Math.round(target * frac);
-  const dateLabel = now.getDate() + ' ' + MONTHS[now.getMonth()];
+  const dateLabel = isCurrent ? (now.getDate() + ' ' + MONTHS[now.getMonth()]) : ('end of ' + fyLabel);
 
   // Pull the five live counts; on any failure fall back to pending so the page still renders.
   let counts = null;
+  let fys = [];
   let status = 'live';
-  let note = `Live counts for ${FY_LABEL} (deals created 1 Jul–today) · Supabase caches, refreshed daily. Black line = even pace to ${dateLabel}.`;
+  let note = `Counts for ${fyLabel}${isCurrent ? ' (to date)' : ''} · Supabase caches, refreshed daily. Black line = even pace to ${dateLabel}.`;
   if (!supabaseConfigured()) {
     status = 'pending';
     note = 'Supabase not configured (set SUPABASE_DB_URL).';
   } else {
     try {
-      const [r] = await q(SQL, [fyEnd]);
+      const [[r], fysRows] = await Promise.all([q(SQL, [fyEnd]), q(FYS_SQL)]);
       counts = r || {};
+      fys = (fysRows || []).map((x) => ({ fyEnd: x.fy_end, fy: 'FY' + String(x.fy_end).slice(-2) }));
+      if (!fys.some((f) => f.fyEnd === currentFyEnd)) fys.unshift({ fyEnd: currentFyEnd, fy: 'FY' + String(currentFyEnd).slice(-2) });
     } catch (err) {
       status = 'pending';
       note = 'Could not read the sales caches: ' + err.message;
@@ -130,7 +145,10 @@ export async function getSalesFunnel() {
   return {
     asOf: new Date().toISOString(),
     fyEnd,
-    fyLabel: FY_LABEL,
+    fyLabel,
+    isCurrent,
+    fys,
+    targetsLabel: FY_LABEL,
     pace: { fraction: frac, dateLabel },
     sections,
     meta: { source: SRC, status, note },

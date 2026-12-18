@@ -1,5 +1,6 @@
 // Sales › Overview (sales_overview_v2.html) — the three income cards + the eight tab-preview
-// mini-graphs, all for the CURRENT Australian financial year (Jul–Jun), to date.
+// mini-graphs, for a chosen Australian financial year (Jul–Jun). The page's FY toggle re-fetches
+// with ?fy=<fyEnd>; with no fy the current FY (to date) is used.
 //
 // Everything reads the pre-computed Supabase caches (no ActiveCampaign calls at request time):
 //   • activecampaign_deals  — won deal value by pipeline ("group"); status=1 = won, value in CENTS,
@@ -9,22 +10,13 @@
 //   • trojan_horse_deals    — debrief_call_organised / debrief_call_fathom_link.
 //   • exec_x_master_deals   — Executive X deals.
 //
-// CARDS (sum of won deal value ÷100, current FY to date):
-//   • Total income, FY27 to date     — ALL won deals (every pipeline)
+// CARDS (sum of won deal value ÷100, selected FY):
+//   • Total income     — ALL won deals (every pipeline)
 //   • Conference and speaking income — won LIV deals (group 3)
 //   • Offsites and experiences income— won MAG_Team_Offsite deals (group 5)
 // Values are summed as stored (AC values are mixed AUD/USD; not currency-converted).
 //
-// TAB GRAPHS (monthly series over the current FY, Jul→this month) — the signature chart of each
-// Sales tab, rendered small on the overview and linking to the tab:
-//   sales-enquiries  Conference income by month           (won LIV value)
-//   conference       Win rate per month                   (won ÷ total LIV deals created)
-//   inbound          Inbound enquiries per month
-//   outbound         Outreach funnel per month            (outreach / replied / won)
-//   post-conference  Won deals & post-conference actions  (won / gifts / video packages)
-//   trojan-horse     Project Trojan Horse — debrief funnel (deals / organised / delivered)
-//   executive-x      New Executive X deals by month
-//   offsites-experiences  — mock (no source yet)
+// TAB GRAPHS (monthly series over the selected FY) — the signature chart of each Sales tab.
 
 import { q, supabaseConfigured } from '../providers/supabase.js';
 
@@ -32,6 +24,14 @@ const SRC = 'Supabase caches (activecampaign_deals + sales_liv_deals + trojan_ho
 
 function auFyEnd(d) { return (d.getMonth() + 1) >= 7 ? d.getFullYear() + 1 : d.getFullYear(); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
+function fyLabelOf(fyEnd) { return 'FY' + String(fyEnd).slice(-2); }
+
+// Distinct financial years present in the deal mirror (newest first) → the FY toggle options.
+const FYS_SQL = `
+  SELECT DISTINCT (CASE WHEN EXTRACT(MONTH FROM cdate) >= 7
+                        THEN EXTRACT(YEAR FROM cdate) + 1
+                        ELSE EXTRACT(YEAR FROM cdate) END)::int AS fy_end
+  FROM public.activecampaign_deals WHERE cdate IS NOT NULL ORDER BY 1 DESC`;
 
 // $1 = FY start (1 Jul), $2 = FY next (1 Jul next year).
 const CARDS_SQL = `
@@ -90,44 +90,51 @@ const EXECX_SQL = `
 // Colours (match the dashboard chart palette used on the tabs).
 const C = { blue: '#3b6ef0', green: '#17a673', orange: '#f0a63b', purple: '#7c5cff' };
 
-export async function getSalesOverview() {
+export async function getSalesOverview(fyArg) {
   const now = new Date();
-  const fyEnd = auFyEnd(now);
-  const fyLabel = 'FY' + String(fyEnd).slice(-2);
+  const currentFyEnd = auFyEnd(now);
+  const fyEnd = Number.isInteger(fyArg) ? fyArg : currentFyEnd;
+  const isCurrent = fyEnd === currentFyEnd;
+  const fyLabel = fyLabelOf(fyEnd);
   const fyStart = (fyEnd - 1) + '-07-01';
   const fyNext = fyEnd + '-07-01';
 
-  // Month keys Jul(fyEnd-1) → current month (inclusive).
+  // Month keys Jul(fyEnd-1) → Jun(fyEnd); the CURRENT FY stops at this month.
   const months = [];
   let y = fyEnd - 1, m = 7;
   const nowYm = now.getFullYear() + '-' + pad(now.getMonth() + 1);
   for (let i = 0; i < 12; i++) {
     const ym = y + '-' + pad(m);
     months.push(ym);
-    if (ym === nowYm) break;
+    if (isCurrent && ym === nowYm) break;
     m++; if (m > 12) { m = 1; y++; }
   }
 
-  const base = { asOf: new Date().toISOString(), fyEnd, fyLabel, months };
+  const base = { asOf: new Date().toISOString(), fyEnd, fyLabel, isCurrent, fys: [], months };
 
   if (!supabaseConfigured()) {
     return { ...base, cards: null, graphs: null,
       meta: { source: SRC, status: 'pending', note: 'Supabase not configured (set SUPABASE_DB_URL).' } };
   }
 
-  let cardsRow, grp3, liv, th, execx;
+  let cardsRow, grp3, liv, th, execx, fysRows;
   try {
-    [[cardsRow], grp3, liv, th, execx] = await Promise.all([
+    [[cardsRow], grp3, liv, th, execx, fysRows] = await Promise.all([
       q(CARDS_SQL, [fyStart, fyNext]),
       q(GRP3_SQL, [fyStart, fyNext]),
       q(LIV_SQL, [fyStart, fyNext]),
       q(TH_SQL, [fyStart, fyNext]),
       q(EXECX_SQL, [fyStart, fyNext]),
+      q(FYS_SQL),
     ]);
   } catch (err) {
     return { ...base, cards: null, graphs: null,
       meta: { source: SRC, status: 'pending', note: 'Could not read the sales caches: ' + err.message } };
   }
+
+  const fys = (fysRows || []).map((r) => ({ fyEnd: r.fy_end, fy: fyLabelOf(r.fy_end) }));
+  // Make sure the current FY is always offered even before it has any deals.
+  if (!fys.some((f) => f.fyEnd === currentFyEnd)) fys.unshift({ fyEnd: currentFyEnd, fy: fyLabelOf(currentFyEnd) });
 
   // index each monthly result by ym for alignment to `months`
   const idx = (rows) => { const o = {}; for (const r of rows) o[r.ym] = r; return o; };
@@ -138,20 +145,21 @@ export async function getSalesOverview() {
     return r && r.total > 0 ? Math.round((r.won / r.total) * 100) : null;
   });
 
+  const toDate = isCurrent ? ' to date' : '';
   const curTxt = cardsRow && cardsRow.currencies ? ` Values summed as stored in ${cardsRow.currencies} (not currency-converted).` : '';
   const money = (v) => (v === null || v === undefined) ? 0 : Number(v);
   const cards = {
     totalIncome: {
       value: money(cardsRow && cardsRow.all_won), n: (cardsRow && cardsRow.all_won_n) || 0,
-      note: `Total value of all WON deals created this financial year (${fyLabel} to date), every pipeline.${curTxt}`,
+      note: `Total value of all WON deals created in ${fyLabel}${toDate}, every pipeline.${curTxt}`,
     },
     conferenceIncome: {
       value: money(cardsRow && cardsRow.liv_won), n: (cardsRow && cardsRow.liv_won_n) || 0,
-      note: `Total value of WON LIV deals (Keynotes // Workshops // Immersive, AC pipeline 3) created in ${fyLabel} to date.${curTxt}`,
+      note: `Total value of WON LIV deals (Keynotes // Workshops // Immersive, AC pipeline 3) created in ${fyLabel}${toDate}.${curTxt}`,
     },
     offsiteIncome: {
       value: money(cardsRow && cardsRow.offsite_won), n: (cardsRow && cardsRow.offsite_won_n) || 0,
-      note: `Total value of WON MAG_Team_Offsite deals (JAYCEL, AC pipeline 5) created in ${fyLabel} to date.${curTxt}`,
+      note: `Total value of WON MAG_Team_Offsite deals (JAYCEL, AC pipeline 5) created in ${fyLabel}${toDate}.${curTxt}`,
     },
   };
 
@@ -187,9 +195,9 @@ export async function getSalesOverview() {
   };
 
   return {
-    ...base,
+    ...base, fys,
     cards,
     graphs,
-    meta: { source: SRC, status: 'live', note: `Current financial year (${fyLabel}) to date · Supabase caches, refreshed daily.` },
+    meta: { source: SRC, status: 'live', note: `${fyLabel}${toDate} · Supabase caches, refreshed daily.` },
   };
 }

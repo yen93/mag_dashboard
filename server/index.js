@@ -218,23 +218,32 @@ sales.get('/trojan-horse', async (_req, res) => {
     res.status(502).json({ error: 'Failed to load Trojan Horse metrics from data source.', detail: err.message });
   }
 });
+// Parse a ?fy=<fyEnd> query param (the AU financial-year ending year, e.g. 2027). Returns a
+// sane integer or null (→ the metric defaults to the current FY).
+function parseFyEnd(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 2015 && n <= 2100 ? n : null;
+}
 // Sales › Overview — "Sales funnel against FY targets": five LIVE counts (Demo calls,
-// Inbound/Outbound/Conferences won, Debrief calls) for the current FY from the Supabase
+// Inbound/Outbound/Conferences won, Debrief calls) for the selected FY from the Supabase
 // caches, plus four not-yet-wired depth-of-funnel rows (returned needs-setup). One SELECT.
-sales.get('/funnel', async (_req, res) => {
+sales.get('/funnel', async (req, res) => {
   try {
-    const payload = await cached('sales:funnel', getSalesFunnel, 10 * 60 * 1000);
+    const fy = parseFyEnd(req.query.fy);
+    const payload = await cached('sales:funnel:' + (fy || 'cur'), () => getSalesFunnel(fy), 10 * 60 * 1000);
     res.json(payload);
   } catch (err) {
     console.error('[sales:funnel]', err);
     res.status(502).json({ error: 'Failed to load sales funnel from data source.', detail: err.message });
   }
 });
-// Sales › Overview — the three income cards (won deal value by pipeline, current FY) + the eight
-// tab-preview mini-graphs (monthly series), all from the Supabase caches. One payload, 10-min cache.
-sales.get('/overview', async (_req, res) => {
+// Sales › Overview — the three income cards (won deal value by pipeline) + the eight tab-preview
+// mini-graphs (monthly series), for ?fy=<fyEnd> (default current FY), from the Supabase caches.
+// One payload, 10-min cache keyed per FY.
+sales.get('/overview', async (req, res) => {
   try {
-    const payload = await cached('sales:overview', getSalesOverview, 10 * 60 * 1000);
+    const fy = parseFyEnd(req.query.fy);
+    const payload = await cached('sales:overview:' + (fy || 'cur'), () => getSalesOverview(fy), 10 * 60 * 1000);
     res.json(payload);
   } catch (err) {
     console.error('[sales:overview]', err);

@@ -9,6 +9,23 @@
     /* Wide layout — use the full screen width (same as the other Sales tabs). */
     .content { max-width: none; overflow-anchor: none; }
 
+    /* Sticky FY-toggle toolbar (mirrors the Conference / Post Conference tabs + the Marketing FY control). */
+    .acs-toolbar {
+      position: sticky; top: var(--topbar-h, 58px); z-index: 9;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin: 0 -24px 16px -24px; padding: 10px 24px 14px;
+      background: var(--bg); border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .segmented { display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 4px; gap: 2px; }
+    .segmented button { border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+      font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+      transition: color .16s ease, background .16s ease, box-shadow .16s ease; }
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+    .acs-info { cursor: help; color: var(--text-muted); font-size: 15px; }
+    .acs-info:hover, .acs-info:focus { color: var(--accent); outline: none; }
+
     /* ---- Sales funnel (bespoke horizontal progress bars with an even-pace marker) ---- */
     .funnel-sec { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted);
       text-transform: uppercase; margin: 14px 0 6px; }
@@ -83,6 +100,13 @@
       <span class="muted" style="font-size:13px">Whole-of-sales snapshot · funnel against FY targets + a shortcut to every tab</span>
     </div>
 
+    <!-- Per-FY toggle: THE period control for this page (built from the data). -->
+    <div class="acs-toolbar">
+      <span class="muted" style="font-size:13px;font-weight:600">Financial year</span>
+      <div class="segmented" id="ovFy" aria-label="Financial year"></div>
+      <span class="acs-info" tabindex="0" title="Australian financial year (Jul–Jun). Every card, the funnel and the tab graphs filter to the selected FY (by the deal's created date).">ⓘ</span>
+    </div>
+
     <!-- Top income cards -->
     <div class="kpi-grid" id="ovKpis"></div>
 
@@ -90,7 +114,7 @@
     <div class="grid">
       <div class="card col-12">
         <div class="card-head"><h3>Sales funnel against FY2026 targets</h3>
-          <span class="head-info" data-info="Progress toward each FY2026 sales target. Teal bar = achieved to date; the black line marks even pace (the pro-rata target for today). Dashed rows have no source wired yet."></span></div>
+          <span class="head-info" data-info="Progress toward each FY2026 sales target, for the financial year selected above. Teal bar = achieved; the black line marks even pace (the pro-rata target for the selected FY to date). Dashed rows have no source wired yet."></span></div>
         <div id="funnel"></div>
       </div>
     </div>
@@ -113,7 +137,7 @@
       if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
 
       // ---- Top income cards + tab-graph previews both come from /api/sales/overview ----
-      var DATA = { months: [], graphs: null, fyLabel: '' };
+      var DATA = { months: [], graphs: null, fyLabel: '', isCurrent: true };
       function cardMetric(c, pendNote) {
         if (!c) return { value: null, unit: 'currency', meta: { status: 'pending', note: pendNote } };
         return { value: c.value, unit: 'currency', meta: { status: 'live', source: 'Supabase · activecampaign_deals', note: c.note } };
@@ -122,7 +146,7 @@
       function renderCards(cards) {
         var fy = DATA.fyLabel || 'this FY';
         renderKpis('ovKpis', [
-          { label: 'Total income, ' + fy + ' to date',
+          { label: 'Total income, ' + fy + (DATA.isCurrent ? ' to date' : ''),
             metric: cardMetric(cards && cards.totalIncome, 'Total value of all won deals this FY. Source not reachable right now.'),
             sub: nDeals(cards && cards.totalIncome, 'deal') },
           { label: 'Conference and speaking income',
@@ -169,12 +193,6 @@
         html += '<div class="funnel-cap">Black line: even pace to ' + esc(dl) + '.</div>';
         document.getElementById('funnel').innerHTML = html;
       }
-      document.getElementById('funnel').innerHTML = '<div class="muted" style="padding:14px">Loading funnel…</div>';
-      fetchJSON('/api/sales/funnel').then(renderFunnel).catch(function (err) {
-        document.getElementById('funnel').innerHTML =
-          '<div class="needs-setup"><strong>Couldn’t load the funnel</strong><span>' + esc(err.message) + '</span></div>';
-      });
-
       // ---- tab_graphs: each card shows that tab's signature graph (live) and routes to the tab ----
       var TABS = [
         { key: 'sales-enquiries',      href: 'sales_enquiries.html',            tab: 'Sales & Enquiries' },
@@ -229,18 +247,56 @@
       window.onThemeChange = renderAllMinis;  // repaint mini-charts on dark/light toggle
       renderTabGraphs();  // initial (Loading…)
 
-      // ---- one fetch fills the income cards + the tab-graph previews ----
-      fetchJSON('/api/sales/overview').then(function (data) {
-        DATA.months = data.months || [];
-        DATA.graphs = data.graphs || null;
-        DATA.fyLabel = data.fyLabel || '';
-        renderCards(data.cards);
-        renderTabGraphs();
-      }).catch(function (err) {
-        console.error('[sales overview]', err);
-        renderCards(null);
-        renderTabGraphs();
-      });
+      // ---- Per-FY toggle + unified load (cards + funnel + tab graphs all filter by the selected FY) ----
+      var SEL = { fy: null };          // selected fyEnd; null = let the server pick the current FY
+      var FY_BUILT = false;
+      function qp() { return SEL.fy ? ('?fy=' + encodeURIComponent(SEL.fy)) : ''; }
+      function syncFyActive(fyEnd) {
+        document.querySelectorAll('#ovFy button').forEach(function (b) {
+          b.classList.toggle('active', Number(b.getAttribute('data-fy')) === fyEnd);
+        });
+      }
+      function buildFyToggle(fys, selectedFyEnd) {
+        var seg = document.getElementById('ovFy');
+        if (!seg) return;
+        seg.innerHTML = (fys || []).map(function (f) {
+          return '<button type="button" data-fy="' + f.fyEnd + '">' + esc(f.fy) + '</button>';
+        }).join('');
+        seg.querySelectorAll('button').forEach(function (b) {
+          b.addEventListener('click', function () { setFy(Number(b.getAttribute('data-fy'))); });
+        });
+        syncFyActive(selectedFyEnd);
+        FY_BUILT = true;
+      }
+      function setFy(fy) { SEL.fy = fy; syncFyActive(fy); loadAll(); }
+
+      function loadOverview() {
+        return fetchJSON('/api/sales/overview' + qp()).then(function (data) {
+          DATA.months = data.months || [];
+          DATA.graphs = data.graphs || null;
+          DATA.fyLabel = data.fyLabel || '';
+          DATA.isCurrent = !!data.isCurrent;
+          if (SEL.fy == null) SEL.fy = data.fyEnd;              // lock to the resolved current FY
+          if (!FY_BUILT && data.fys && data.fys.length) buildFyToggle(data.fys, data.fyEnd);
+          else syncFyActive(data.fyEnd);
+          renderCards(data.cards);
+          renderTabGraphs();
+        }).catch(function (err) {
+          console.error('[sales overview]', err);
+          renderCards(null);
+          renderTabGraphs();
+        });
+      }
+      function loadFunnel() {
+        document.getElementById('funnel').innerHTML = '<div class="muted" style="padding:14px">Loading funnel…</div>';
+        return fetchJSON('/api/sales/funnel' + qp()).then(renderFunnel).catch(function (err) {
+          document.getElementById('funnel').innerHTML =
+            '<div class="needs-setup"><strong>Couldn’t load the funnel</strong><span>' + esc(err.message) + '</span></div>';
+        });
+      }
+      function loadAll() { loadOverview(); loadFunnel(); }
+
+      loadAll();  // initial load — server defaults to the current FY
     })();
   </script>
 </body>

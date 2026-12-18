@@ -26,17 +26,24 @@
   `conferences`/`overview` (More). `app.js?v=45` across all 45 pages that load it.
 
 - **NEW Sales Overview (`sales_overview_v2.html`, added 2026-12-18)** — a whole-of-sales snapshot
-  built from the approved screenshot mockup. **Three LIVE income KPI cards** — Total income (fyLabel)
-  to date · Conference and speaking income · Offsites and experiences income — from
-  **`GET /api/sales/overview`** (`server/metrics/sales-overview.js`, 10-min cache). Each is the sum
-  of WON deal value (`activecampaign_deals` status=1, value in CENTS ÷100) for the CURRENT FY to date:
+  built from the approved screenshot mockup. **A per-FY segmented toggle (`#ovFy`, the ROAS/Marketing
+  `.segmented` pattern) is THE period control** — built from the `fys` list both endpoints return,
+  defaults to the current FY, and on click re-fetches BOTH endpoints with `?fy=<fyEnd>` and re-renders
+  cards + funnel + tab graphs. Routes parse `?fy` via `parseFyEnd()` (default current FY) and cache
+  per-FY (`sales:overview:<fy>` / `sales:funnel:<fy>`). **Three LIVE income KPI cards** — Total income
+  (fyLabel, "to date" only for the current FY) · Conference and speaking income · Offsites and
+  experiences income — from **`GET /api/sales/overview`** (`server/metrics/sales-overview.js`, 10-min
+  cache). Each is the sum of WON deal value (`activecampaign_deals` status=1, value in CENTS ÷100) for
+  the SELECTED FY (current FY = to date; a past FY = the full year):
   Total = every pipeline; Conference = LIV (`"group"='3'`); Offsites = **MAG_Team_Offsite (JAYCEL) =
   `"group"='5'`**. Summed as stored (mixed AUD/USD, not converted; a note lists the currencies). Then
   a bespoke **"Sales funnel against FY2026 targets"** chart (NOT Chart.js — custom `.funnel-row` HTML/CSS horizontal progress
   bars: teal `.funnel-fill` = achieved/target, a black `.funnel-pace` marker = even pace to date,
   dashed-amber `.pending` rows = "Not recorded of N"). **The funnel is now LIVE** — fetched from
-  **`GET /api/sales/funnel`** (`server/metrics/sales-funnel.js`, route in `index.js`, 10-min cache).
-  FIVE rows are counted for the CURRENT AU FY from the Supabase caches (one SELECT): Demo calls
+  **`GET /api/sales/funnel`** (`server/metrics/sales-funnel.js`, route in `index.js`, 10-min cache,
+  FY-aware via `?fy=`; even-pace `frac` = elapsed/total for the current FY, 1 for a completed past FY,
+  0 for a future one).
+  FIVE rows are counted for the SELECTED AU FY from the Supabase caches (one SELECT): Demo calls
   (`sales_liv_deals` demo_date set OR demo_organised='yes') · Inbound won (`status='won'` AND
   lead_type ILIKE 'inbound%') · Outbound won (`won` AND cold/social-media/prior) · Conferences won
   (every `won` LIV deal) · Debrief calls (`trojan_horse_deals` debrief_call_organised='yes'). The
@@ -47,7 +54,7 @@
   round(target × elapsed-days / total-days-in-FY)` (matches the mockup's 47/28/9/37/23). Below the
   funnel, **`tab_graphs`**: 8 clickable `.tabgraph` cards (2 per row, `.card.col-6` `<a href>`) — one
   per Sales tab, each showing that tab's **signature chart as a LIVE mini-graph** (from the `graphs`
-  map in the same `/api/sales/overview` payload, current-FY monthly series) and routing to the tab.
+  map in the same `/api/sales/overview` payload, SELECTED-FY monthly series) and routing to the tab.
   The seven live graphs: Sales & Enquiries = Conference income by month (won LIV value) · Conference =
   Win rate per month (won÷total LIV) · Inbound = Inbound enquiries per month · Outbound = Outreach
   funnel per month (outreach/replied/won) · Post Conference = Won deals & post-conference actions ·
