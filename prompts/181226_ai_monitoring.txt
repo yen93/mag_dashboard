@@ -1,0 +1,7 @@
+## update monitoring.html
+1. when we click on a card, it should auto filter the table
+2. Rename "Resolved Issues" card to "Health Check"
+3. update search bar to say "Search by name"
+4. add Platform column.
+5. remove the asc/desc sorting in the columns except for the "last run" col.
+6. the "last run" col dont need the dot filter feature.

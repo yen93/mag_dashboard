@@ -1,0 +1,9 @@
+## update builds_monitoring.html/library tab
+1. replace cards with "C:\Users\Cloverly\Downloads\Screenshot 2026-12-18 111003.png"
+2. remove the toggles above cards. instead, when we click on the new cards, table should auto filter by selected card.
+3. update search bar to say "Search by name."
+4. remove dept toggle above table, instead add a dept column to the table. 
+5. also add filter option to each column. just the filter by value, no need for sorting.
+6. add "System" column to identify which major build the automation belongs to.
+7. add "Platform" column (DB, claude, n8n)
+8. add asc/desc sorting to the "Last Executed" column

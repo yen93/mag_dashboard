@@ -61,8 +61,10 @@
     .kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-card.clickable { cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
     .kpi-card.clickable:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .kpi-card.clickable.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, var(--shadow); }
+    .kpi-card.clickable.sel .kpi-label { color: var(--accent); }
 
-    /* Filter / search toolbar */
+    /* Filter toolbar */
     .filter-bar {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
@@ -75,17 +77,6 @@
     }
     .filter-btn:hover { border-color: var(--accent); color: var(--text); }
     .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .filter-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .status-select, .search-input {
-      padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
-      background: var(--surface); color: var(--text); font-size: 13px;
-    }
-    .search-box { position: relative; min-width: 230px; }
-    .search-box .search-input { width: 100%; padding-left: 32px; }
-    .search-icon {
-      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
-      color: var(--text-muted); font-size: 13px; pointer-events: none;
-    }
 
     /* Table */
     .table-card {
@@ -104,6 +95,13 @@
     #tixTableHost table.data tbody tr:last-child td { border-bottom: none; }
     #tixTableHost table.data tr.tix-row { cursor: pointer; }
     #tixTableHost table.data tr.tix-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
+
+    /* Sorting disabled on this page: headers are not sortable (filter via the
+       KPI cards, the type tabs, and the per-column ▾ filters only). */
+    #tixTableHost table.data th.sortable,
+    #tixTableHost table.data th.sortable .th-label { cursor: default; }
+    #tixTableHost table.data th.sortable:hover { color: var(--text-muted); }
+    #tixTableHost table.data .th-filter-btn { cursor: pointer; }
 
     .tix-title { font-weight: 700; color: var(--text); font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .tix-comment-pill {
@@ -288,12 +286,12 @@
 
       <!-- KPI tiles -->
       <div class="kpi-row" id="kpiRow">
-        <div class="kpi-card">
+        <div class="kpi-card clickable" id="kpiOpenCard" onclick="setStatusFilter('open')" title="Click to show only Open tickets">
           <span class="kpi-label">Open</span>
           <span class="kpi-val" id="kpiOpen">—</span>
           <span class="kpi-sub" id="kpiUrgent">Awaiting triage</span>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card clickable" id="kpiProgressCard" onclick="setStatusFilter('in_progress')" title="Click to show only In Progress tickets">
           <span class="kpi-label">In Progress</span>
           <span class="kpi-val" id="kpiProgress">—</span>
           <span class="kpi-sub">Being worked on</span>
@@ -317,12 +315,6 @@
           <button class="filter-btn" data-type="issue" onclick="setTypeFilter('issue', this)">Issues</button>
           <button class="filter-btn" data-type="build_request" onclick="setTypeFilter('build_request', this)">Build requests</button>
           <button class="filter-btn" data-type="check_in" onclick="setTypeFilter('check_in', this)">Check-ins</button>
-        </div>
-        <div class="filter-right">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input type="text" id="searchInput" class="search-input" placeholder="Search tickets…" oninput="onSearch(this.value)" />
-          </div>
         </div>
       </div>
 
@@ -523,11 +515,12 @@
 
     var ALL = [];
     var activeType = 'all';
-    var searchQuery = '';
+    var activeStatus = 'all';
     var detailId = null;
     var pendingDeepLinkTicketId = null;
     var oldestTicketId = null;
-    var tableState = { key: 'createdAt', dir: 'desc', filters: {}, q: '', page: 1 };
+    // No `key`/`dir`: column sorting is disabled on this page (rows are always newest-first).
+    var tableState = { filters: {}, q: '', page: 1 };
 
     var TYPE_LABELS = {
       issue: 'Issue', feedback: 'Feedback', build_feedback: 'Build feedback',
@@ -650,7 +643,17 @@
       if (btn) btn.classList.add('active');
       renderTable();
     }
-    function onSearch(v) { searchQuery = (v || '').toLowerCase().trim(); renderTable(); }
+    // KPI-card status filter (Open / In Progress). Click a card to filter the
+    // table to that status; click the same card again to clear.
+    function setStatusFilter(status) {
+      activeStatus = (activeStatus === status) ? 'all' : status;
+      var cardByStatus = { open: 'kpiOpenCard', in_progress: 'kpiProgressCard' };
+      Object.keys(cardByStatus).forEach(function (st) {
+        var card = document.getElementById(cardByStatus[st]);
+        if (card) card.classList.toggle('sel', activeStatus === st);
+      });
+      renderTable();
+    }
 
     function departmentFromBuild(val) {
       var s = String(val || '').trim();
@@ -726,11 +729,7 @@
     function renderTable() {
       var rows = ALL.filter(function (t) {
         if (activeType !== 'all' && t.ticketType !== activeType) return false;
-        if (searchQuery) {
-          var hay = (t.title + ' ' + t.description + ' ' + t.relatedBuild + ' ' +
-            t.submittedByName + ' ' + t.submittedByEmail + ' ' + (TYPE_LABELS[t.ticketType] || '')).toLowerCase();
-          if (hay.indexOf(searchQuery) === -1) return false;
-        }
+        if (activeStatus !== 'all' && t.status !== activeStatus) return false;
         return true;
       }).map(function (t) {
         return Object.assign({}, t, {
@@ -739,11 +738,12 @@
         });
       });
 
+      // Column sorting is disabled — always present newest-first.
+      rows.sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
+
       renderSortableTable('tixTableHost', rows, TIX_COLUMNS, {
         search: false,
         stateStore: tableState,
-        sortKey: 'createdAt',
-        sortDir: 'desc',
         rowClass: function (r) { return 'tix-row tix-id-' + Number(r.id); },
         emptyText: ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ Request”.'
       });
@@ -755,6 +755,14 @@
       var m = tr.className.match(/\btix-id-(\d+)\b/);
       if (m) openDetail(Number(m[1]));
     });
+
+    // Column sorting is intentionally disabled on this page. Swallow header
+    // clicks in the capture phase so they never reach renderSortableTable's
+    // sort handler, while still letting the per-column (▾) filter buttons work.
+    document.getElementById('tixTableHost').addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.th-filter-btn')) return;
+      if (e.target.closest && e.target.closest('th.sortable')) e.stopPropagation();
+    }, true);
 
     /* ---- New ticket ---- */
     function openNew() {
