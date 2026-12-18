@@ -1,6 +1,27 @@
 # AI & AUTOMATION / Monitoring pages (builds_monitoring.html, claude_routines.html, n8n_automations.html)
 # Single source of truth for these three pages. Update here, not CLAUDE.md.
 
+MONITORING TAB (monitoring.html) — the newer "Monitoring" sidebar tab (key `monitoring`), separate from the
+  three catalog pages above. Live auto-detected system-issue tickets from GET /api/monitoring-tickets
+  (server/metrics/monitoring-tickets.js + `monitoring_tickets` table; admins can resolve/reopen/note).
+  Active/Resolved toggle pills + a platform segmented filter + a renderSortableTable table (host
+  `#monTableHost`, stateStore `tableState`). 4 KPI cards: Active Issues / Critical (Failed) / Warnings /
+  Health Check.
+- 2026-12-18 updates (monitoring.html-only, no app.js change):
+  * KPI cards are now CLICKABLE filters (filterByCard → setStatusTab(tab, severity); highlightCards adds
+    `.sel`): Active → active/all · Critical → active+severity 'failed' · Warnings → active+'warning' ·
+    Health Check → resolved. `cardSeverity` is the extra active-view filter dimension.
+  * The "Resolved Issues" KPI card was RENAMED to "Health Check" (label only; the Resolved toggle pill
+    still reads "Resolved Issues").
+  * Added a dedicated "Platform" column (source badge); the source badge was removed from the System
+    Issue cell to avoid duplication. The platform segmented quick-filter is kept.
+  * Search placeholder → "Search by name"; search now matches automationName + slug only.
+  * SORTING restricted to the recency column only — 'lastRunAt' (active) / 'resolvedAt' (resolved);
+    default sort is that column desc. A capture-phase handler on the host blocks sort clicks whose
+    data-key is not in MON_SORTABLE={lastRunAt,resolvedAt} (▾ filter buttons exempt); CSS resets cursor.
+  * The recency column (lastRunAt/resolvedAt) has its ▾ value filter HIDDEN via CSS ("no dot filter").
+    All other columns keep their ▾ value filters. Needs a manual Cloud Run redeploy.
+
 LIBRARY REBUILD (2026-12-18, builds_monitoring.html = the "Library" tab, this page ONLY; no app.js change).
   builds_monitoring.html is NO LONGER DB-only — it is now a UNIFIED catalog across ALL THREE platforms. It
   fetches db-automations + claude-routines + n8n-automations in parallel (like ai_overview), tags each item

@@ -62,6 +62,14 @@
     .kpi-card.k-warning  { border-top: 3px solid #f0a63b; }
     .kpi-card.k-resolved { border-top: 3px solid var(--pos); }
 
+    /* Clickable KPI cards (click a card to filter the table) */
+    .kpi-card.clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+    .kpi-card.clickable:hover { transform: translateY(-1px); }
+    .kpi-card.k-active.sel   { box-shadow: 0 0 0 2px var(--accent) inset, var(--shadow); }
+    .kpi-card.k-failed.sel   { box-shadow: 0 0 0 2px var(--neg) inset, var(--shadow); }
+    .kpi-card.k-warning.sel  { box-shadow: 0 0 0 2px #f0a63b inset, var(--shadow); }
+    .kpi-card.k-resolved.sel { box-shadow: 0 0 0 2px var(--pos) inset, var(--shadow); }
+
     /* Toggles & search toolbar */
     .filter-bar {
       display: flex; align-items: center; justify-content: space-between;
@@ -129,6 +137,15 @@
     #monTableHost table.data tbody tr:last-child td { border-bottom: none; }
     #monTableHost table.data tr.mon-row { cursor: pointer; }
     #monTableHost table.data tr.mon-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
+
+    /* Sorting only on the recency ("Last Run" / "Resolved") column — every other
+       header is filter-only. The recency column also drops its ▾ value filter. */
+    #monTableHost th.sortable:not([data-key="lastRunAt"]):not([data-key="resolvedAt"]),
+    #monTableHost th.sortable:not([data-key="lastRunAt"]):not([data-key="resolvedAt"]) .th-label { cursor: default; }
+    #monTableHost th.sortable:not([data-key="lastRunAt"]):not([data-key="resolvedAt"]):hover { color: var(--text-muted); }
+    #monTableHost th.sortable[data-key="lastRunAt"], #monTableHost th.sortable[data-key="resolvedAt"] { cursor: pointer; }
+    #monTableHost th[data-key="lastRunAt"] .th-filter-btn,
+    #monTableHost th[data-key="resolvedAt"] .th-filter-btn { display: none; }
 
     .mon-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .mon-id { font-size: 12px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -269,23 +286,23 @@
 
       <!-- KPI Cards -->
       <div class="kpi-row">
-        <div class="kpi-card k-active" id="kpiActiveCard">
+        <div class="kpi-card k-active clickable sel" id="kpiActiveCard" onclick="filterByCard('active')" title="Show all active issues">
           <span class="kpi-label">Active Issues</span>
           <span class="kpi-val" id="kpiActive">—</span>
           <span class="kpi-sub" id="kpiActiveSub">Scanning all platforms…</span>
         </div>
-        <div class="kpi-card k-failed">
+        <div class="kpi-card k-failed clickable" id="kpiFailedCard" onclick="filterByCard('failed')" title="Show only failed (critical) issues">
           <span class="kpi-label">Critical (Failed)</span>
           <span class="kpi-val" id="kpiFailed" style="color:var(--neg)">—</span>
           <span class="kpi-sub">Failed on last run</span>
         </div>
-        <div class="kpi-card k-warning">
+        <div class="kpi-card k-warning clickable" id="kpiWarningCard" onclick="filterByCard('warning')" title="Show only warnings">
           <span class="kpi-label">Warnings</span>
           <span class="kpi-val" id="kpiWarning" style="color:#d97706">—</span>
           <span class="kpi-sub">Flagged a warning on last run</span>
         </div>
-        <div class="kpi-card k-resolved">
-          <span class="kpi-label">Resolved Issues</span>
+        <div class="kpi-card k-resolved clickable" id="kpiResolvedCard" onclick="filterByCard('resolved')" title="Show resolved issues">
+          <span class="kpi-label">Health Check</span>
           <span class="kpi-val" id="kpiResolved" style="color:var(--pos)">—</span>
           <span class="kpi-sub" id="kpiResolvedSub">Auto-recovered or resolved</span>
         </div>
@@ -315,7 +332,7 @@
           </div>
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input type="text" id="searchInput" class="search-input" placeholder="Search issues, automations…" oninput="onSearch(this.value)" />
+            <input type="text" id="searchInput" class="search-input" placeholder="Search by name" oninput="onSearch(this.value)" />
           </div>
         </div>
       </div>
@@ -357,10 +374,12 @@
     var ALL_TICKETS = [];
     var TABLE_READY = true;
     var activeStatusTab = 'active';
+    var cardSeverity = 'all';   // 'all' | 'failed' | 'warning' — set by clicking a KPI card
     var activeSource = 'all';
     var searchQuery = '';
     var detailId = null;
-    var tableState = { key: 'detectedAt', dir: 'desc', filters: {}, q: '', page: 1 };
+    // Sorting is restricted to the recency column; it defaults to Last Run (active) / Resolved.
+    var tableState = { key: 'lastRunAt', dir: 'desc', filters: {}, q: '', page: 1 };
 
     function esc(s) {
       if (s === null || s === undefined) return '';
@@ -419,8 +438,9 @@
       return '<span class="pill neg"><span class="status-dot"></span>Active</span>';
     }
 
-    function setStatusTab(tab) {
+    function setStatusTab(tab, severity) {
       activeStatusTab = tab;
+      cardSeverity = severity || 'all';
       var tAct = document.getElementById('tabActive');
       var tRes = document.getElementById('tabResolved');
       if (tAct) {
@@ -432,9 +452,31 @@
         tRes.setAttribute('aria-selected', String(tab === 'resolved'));
       }
       tableState.filters = {};
-      tableState.key = tab === 'active' ? 'detectedAt' : 'resolvedAt';
+      tableState.key = tab === 'active' ? 'lastRunAt' : 'resolvedAt';
       tableState.dir = 'desc';
+      highlightCards();
       renderTable();
+    }
+
+    // Clicking a KPI card filters the table: Active → all active, Critical → active+failed,
+    // Warnings → active+warning, Health Check → resolved.
+    function filterByCard(kind) {
+      if (kind === 'resolved') setStatusTab('resolved');
+      else if (kind === 'failed' || kind === 'warning') setStatusTab('active', kind);
+      else setStatusTab('active');
+    }
+
+    function highlightCards() {
+      var map = {
+        kpiActiveCard: activeStatusTab === 'active' && cardSeverity === 'all',
+        kpiFailedCard: activeStatusTab === 'active' && cardSeverity === 'failed',
+        kpiWarningCard: activeStatusTab === 'active' && cardSeverity === 'warning',
+        kpiResolvedCard: activeStatusTab === 'resolved'
+      };
+      Object.keys(map).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.toggle('sel', map[id]);
+      });
     }
 
     function setSourceFilter(src, btn) {
@@ -452,13 +494,10 @@
     function renderTable() {
       var rows = ALL_TICKETS.filter(function (t) {
         if (t.status !== activeStatusTab) return false;
+        if (activeStatusTab === 'active' && cardSeverity !== 'all' && t.severity !== cardSeverity) return false;
         if (activeSource !== 'all' && t.source !== activeSource) return false;
         if (searchQuery) {
-          var hay = (
-            '#' + t.id + ' ' + t.automationName + ' ' + t.slug + ' ' +
-            t.department + ' ' + t.issueSummary + ' ' + t.lastRunNotes + ' ' +
-            sourceLabel(t.source)
-          ).toLowerCase();
+          var hay = ((t.automationName || '') + ' ' + (t.slug || '')).toLowerCase();
           if (hay.indexOf(searchQuery) === -1) return false;
         }
         return true;
@@ -475,10 +514,15 @@
             return '<div class="mon-title-row">' +
               '<span class="mon-id">#' + esc(t.id) + '</span>' +
               '<span class="mon-name">' + esc(t.automationName) + '</span>' +
-              sourceBadgeHtml(t.source) +
             '</div>' +
             (preview ? '<div class="mon-summary">' + esc(preview) + '</div>' : '');
           }
+        },
+        {
+          key: 'source',
+          label: 'Platform',
+          text: function (v) { return sourceLabel(v); },
+          render: function (v) { return sourceBadgeHtml(v); }
         },
         {
           key: 'department',
@@ -531,7 +575,7 @@
       renderSortableTable('monTableHost', rows, cols, {
         search: false,
         stateStore: tableState,
-        sortKey: isResolvedView ? 'resolvedAt' : 'detectedAt',
+        sortKey: isResolvedView ? 'resolvedAt' : 'lastRunAt',
         sortDir: 'desc',
         rowClass: function (r) { return 'mon-row mon-id-' + Number(r.id); },
         emptyText: isResolvedView
@@ -546,6 +590,16 @@
       var m = tr.className.match(/\bmon-id-(\d+)\b/);
       if (m) openDetail(Number(m[1]));
     });
+
+    // Sorting is enabled ONLY on the recency column (Last Run / Resolved). Swallow
+    // header clicks on every other column in the capture phase; the per-column ▾
+    // filters still work (and the recency column has no filter button at all).
+    var MON_SORTABLE = { lastRunAt: 1, resolvedAt: 1 };
+    document.getElementById('monTableHost').addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.th-filter-btn')) return;
+      var th = e.target.closest && e.target.closest('th.sortable');
+      if (th && !MON_SORTABLE[th.getAttribute('data-key')]) e.stopPropagation();
+    }, true);
 
     function setDtMsg(text, kind) {
       var el = document.getElementById('dtMsg');
@@ -710,6 +764,7 @@
       if (e.key === 'Escape') closeDetail();
     });
 
+    highlightCards();
     loadMonitoring(false);
     setInterval(function () { loadMonitoring(false); }, 120000);
   </script>
