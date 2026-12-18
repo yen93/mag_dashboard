@@ -437,29 +437,62 @@ function renderAiAutomationSidebar(active) {
 }
 
 /* Sales sub-tab bar (horizontal, mirrors Marketing / AI & Automation). Fills the
-   #salesNav <nav> on the Sales page and its sub-pages. The former sales_overview
-   monolith is now 4 inline tabs (Overview / Sales & Enquiries / Conference /
-   Breakdowns); the remaining Sales tools (Conferences data table + the lead-review
-   queues) follow inline. `active` is the current page's key. Single source of
-   truth for the sub-nav list — don't hand-duplicate. */
+   #salesNav <nav> on the Sales page and its sub-pages. Primary tabs render inline;
+   the older/secondary Sales tools (Conferences data table + the old Overview) live
+   under a "More" dropdown — same machinery as renderMarketingSidebar. `active` is
+   the current page's key (it may be a "More" item, which marks the More button
+   active). Single source of truth for the sub-nav list — don't hand-duplicate. */
 function renderSalesSidebar(active) {
   var el = document.getElementById('salesNav');
   if (!el) return;
+  // Primary sub-tabs (shown inline).
   // The lead-review queues (Education Outreach / Education Leads / Alternate Leads /
   // Insta Leads) were removed from the tab bar 2026-12-04; the pages stay reachable by URL.
-  var items = [
-    ['overview',         'Overview',           'sales_overview.html'],
+  var main = [
     ['sales-enquiries',  'Sales & Enquiries',  'sales_enquiries.html'],
     ['conference',       'Conference',         'sales_conference.html'],
     ['inbound',          'Inbound',            'sales_inbound.html'],
     ['outbound',         'Outbound',           'sales_outbound.html'],
     ['post-conference',  'Post Conference',    'sales_post_conference.html'],
     ['trojan-horse',     'Trojan Horse',       'sales_trojan_horse.html'],
-    ['conferences',      'Conferences',        'sales.html'],
   ];
-  el.innerHTML = items.map(function (it) {
+  // "More" dropdown — Conferences (legacy data table) + the old Overview (a new
+  // Overview will take the inline primary slot). Kept reachable here, not deleted.
+  var more = [
+    ['conferences',      'Conferences',        'sales.html'],
+    ['overview',         'Overview (old)',     'sales_overview.html'],
+  ];
+  var moreActive = more.some(function (it) { return it[0] === active; });
+  var mainHtml = main.map(function (it) {
     return '<a class="subtab' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
   }).join('');
+  var moreHtml = more.map(function (it) {
+    return '<a class="more-item' + (it[0] === active ? ' active' : '') + '" href="' + it[2] + '">' + esc(it[1]) + '</a>';
+  }).join('');
+  el.innerHTML = mainHtml +
+    '<div class="more-wrap">' +
+      '<button type="button" class="subtab more-btn' + (moreActive ? ' active' : '') +
+        '" aria-haspopup="true" aria-expanded="false">More</button>' +
+      '<div class="more-menu" hidden>' + moreHtml + '</div>' +
+    '</div>';
+
+  // Dropdown open/close (click to toggle, click-away or Escape to close).
+  var wrap = el.querySelector('.more-wrap');
+  var btn = wrap.querySelector('.more-btn');
+  var menu = wrap.querySelector('.more-menu');
+  function onDoc(e) { if (!wrap.contains(e.target)) close(); }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  function close() {
+    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', onDoc, true);
+    document.removeEventListener('keydown', onKey, true);
+  }
+  function open() {
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', onDoc, true);
+    document.addEventListener('keydown', onKey, true);
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) open(); else close(); });
 }
 
 /* ---------- Shared Custom Date Range control ---------- */

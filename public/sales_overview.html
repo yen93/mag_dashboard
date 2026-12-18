@@ -85,7 +85,7 @@
         <button type="button" data-days="0" class="active">All</button>
       </div>
       <button type="button" class="acs-reset" id="solReset">Reset</button>
-      <button type="button" class="acs-reset" id="acDealsToggle" aria-expanded="false">See ACS Deals Table</button>
+      <button type="button" class="acs-reset" id="acDealsToggle" aria-expanded="true">Hide ACS Deals Table</button>
       <span class="acs-info" tabindex="0" title="Top-line cards follow the selected dates (by deal created date) · trend charts filter by month">ⓘ</span>
     </div>
 
@@ -98,7 +98,7 @@
     <div class="kpi-grid" id="kpis"></div>
 
     <!-- ============ AC DEALS TABLE (hidden by default; toggled from the toolbar) ============ -->
-    <div class="grid" id="acDealsSection" style="margin-bottom:20px; display:none;">
+    <div class="grid" id="acDealsSection" style="margin-bottom:20px;">
       <div class="card col-12">
         <div class="card-head">
           <h3>AC Deals</h3>
@@ -133,7 +133,7 @@
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
   <script src="sales_common.js?v=1"></script>
   <script>
     initSales('overview');

@@ -4,12 +4,19 @@
 - **Sales nav is now a HORIZONTAL sub-tab bar (as of 2026-12-04; supersedes the old Sales
   LEFT sidebar).** Built by ONE helper `renderSalesSidebar(active)` in `app.js` — same pattern
   as Marketing/AI & Automation (**don't hand-duplicate**). It renders `.subtab` links into
-  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore). **8 tabs, all
-  inline (no "More" dropdown):** Overview (`sales_overview.html`), Sales & Enquiries
-  (`sales_enquiries.html`), Conference (`sales_conference.html`), Inbound (`sales_inbound.html`),
-  Outbound (`sales_outbound.html`), Post Conference (`sales_post_conference.html`),
-  Trojan Horse (`sales_trojan_horse.html`, added 2026-12-07, after Post Conference), Conferences (`sales.html`).
-  Keys: `overview`/`sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`/`conferences`.
+  `<nav class="subtabs" id="salesNav">` (NOT an `<aside class="subnav">` anymore).
+  **As of 2026-12-18 it has a "More" dropdown** (same `.more-wrap`/`.more-menu`/`.more-item`
+  machinery + click-away/Escape close as `renderMarketingSidebar`; CSS selectors in `app.css`
+  gained `#salesNav` alongside `#marketingNav`/`#aiAutomationNav`). **6 inline tabs:**
+  Sales & Enquiries (`sales_enquiries.html`), Conference (`sales_conference.html`),
+  Inbound (`sales_inbound.html`), Outbound (`sales_outbound.html`),
+  Post Conference (`sales_post_conference.html`),
+  Trojan Horse (`sales_trojan_horse.html`, added 2026-12-07). **"More" dropdown:**
+  Conferences (`sales.html`) + **Overview (old)** (`sales_overview.html`) — the old top-line
+  Overview was moved into More 2026-12-18 to free the primary slot for a NEW Overview (TBC);
+  its label reads "Overview (old)" but its key is still `overview`.
+  Keys: `sales-enquiries`/`conference`/`inbound`/`outbound`/`post-conference`/`trojan-horse`
+  (inline) · `conferences`/`overview` (More). `app.js?v=45` across all 42 pages that load it.
   **The Breakdowns tab (`sales_breakdowns.html`) was DELETED 2026-12-07** — it was empty "needs setup"
   scaffolding (no API); the page file and its `renderSalesSidebar` item were removed.
   **The 4 lead-review queues

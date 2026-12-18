@@ -155,20 +155,20 @@ body {
 }
 #salesNav .subtab:hover, #marketingNav .subtab:hover, #aiAutomationNav .subtab:hover { color: var(--text); }
 #salesNav .subtab.active, #marketingNav .subtab.active, #aiAutomationNav .subtab.active { color: var(--text); border-bottom-color: var(--accent); }
-#marketingNav .more-wrap, #aiAutomationNav .more-wrap { position: relative; }
-#marketingNav .more-btn::after, #aiAutomationNav .more-btn::after { content: ' \25BE'; font-size: 11px; }
-#marketingNav .more-menu, #aiAutomationNav .more-menu {
+#marketingNav .more-wrap, #aiAutomationNav .more-wrap, #salesNav .more-wrap { position: relative; }
+#marketingNav .more-btn::after, #aiAutomationNav .more-btn::after, #salesNav .more-btn::after { content: ' \25BE'; font-size: 11px; }
+#marketingNav .more-menu, #aiAutomationNav .more-menu, #salesNav .more-menu {
   position: absolute; top: 100%; left: 0; margin-top: 2px; min-width: 210px; z-index: 50;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px;
 }
-#marketingNav .more-menu[hidden], #aiAutomationNav .more-menu[hidden] { display: none; }
-#marketingNav .more-item, #aiAutomationNav .more-item {
+#marketingNav .more-menu[hidden], #aiAutomationNav .more-menu[hidden], #salesNav .more-menu[hidden] { display: none; }
+#marketingNav .more-item, #aiAutomationNav .more-item, #salesNav .more-item {
   padding: 9px 12px; border-radius: 7px; text-decoration: none; color: var(--text);
   font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-#marketingNav .more-item:hover, #aiAutomationNav .more-item:hover { background: var(--surface-2); }
-#marketingNav .more-item.active, #aiAutomationNav .more-item.active { background: var(--accent-soft); color: var(--accent); }
+#marketingNav .more-item:hover, #aiAutomationNav .more-item:hover, #salesNav .more-item:hover { background: var(--surface-2); }
+#marketingNav .more-item.active, #aiAutomationNav .more-item.active, #salesNav .more-item.active { background: var(--accent-soft); color: var(--accent); }
 
 /* Marketing head section (title + framing question + "layout only" badge).
    Shown above the sub-tab bar on the Marketing Overview and its sub-tab pages;

@@ -1,0 +1,70 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-18
+Session: Follow-up to the four AI & Automation page updates (see
+1812261142_chat_history.txt): removed the "AI & automation" row from the
+ai_overview.html "All" accordion, then ticketing.html tweaks (Filed-column
+sorting re-enabled, Resolved KPI card made click-to-filter). Frontend-only (no
+app.js change); needs a manual Cloud Run redeploy. No git commands run besides
+read-only status for /cm.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Context-continuation summary of the earlier session, plus the pending request:
+remove "AI & automation" in ai_overview.html > "All" toggle.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Edited public/ai_overview.html: renderActiveTable()'s "All" branch now maps over
+DEPARTMENTS only (Sales/Marketing/Operations) instead of
+DEPARTMENTS.concat([AI_DEPT]), and removed the now-unused AI_DEPT declaration.
+MAJOR_BUILDS['ai-automation'] was kept so the Major builds card still totals 9
+(offered to drop it to 8 if wanted). IDE diagnostics clean. Updated
+context/ai-automation/overview.txt to record the removal.
+
+--------------------------------------------------------------------------------
+USER:
+add asc/desc sorting to "file" col only in ticketing.html
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Interpreted "file" as the "Filed" (createdAt) column. In public/ticketing.html:
+CSS now keeps the pointer cursor only on th[data-key="createdAt"]; the capture-
+phase click interceptor on #tixTableHost now lets createdAt header clicks
+through (still blocks other th.sortable, still lets .th-filter-btn filters
+work); removed the manual newest-first pre-sort and passed sortKey:'createdAt',
+sortDir:'desc' to renderSortableTable.
+
+--------------------------------------------------------------------------------
+USER (mid-turn):
+we should also be able to click on the "Resolved" card in ticketing.html
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Made the Resolved KPI card clickable (id kpiResolvedCard, onclick
+setStatusFilter('resolved')); extended setStatusFilter's card map and the
+filter so 'resolved' matches both resolved and closed tickets (the card counts
+both). Same toggle/.sel highlight as Open and In Progress. Diagnostics clean.
+Updated context/ai-automation/ticketing.txt. Noted a manual redeploy is needed.
+
+--------------------------------------------------------------------------------
+USER:
+/cm
+--------------------------------------------------------------------------------
+ASSISTANT:
+Ran read-only git status; returned a one-line conventional commit message for
+the overview/ticketing/docs changes.
+
+--------------------------------------------------------------------------------
+USER:
+/dcp
+--------------------------------------------------------------------------------
+ASSISTANT:
+Wrote this chat-history file; refreshed as_built.txt; left CLAUDE.md and
+.gitignore alone (nothing in this session changed always-apply rules, and no new
+sensitive files appeared). Context files already updated during the session.
+No git commands were run.
+
+================================================================================
+END OF EXPORT
+================================================================================
