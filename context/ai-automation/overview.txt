@@ -17,9 +17,11 @@ NOTIF BAR + MAJOR BUILDS CARD + COLLAPSIBLE "ALL" (2026-12-18, ai_overview.html-
   COLLAPSED by default, with a summary line "N major builds (... ) · M front-end workflows · all
   running|needs attention" and a Show/Hide button (toggleDeptOpen / openDepts{}). front-end-workflows
   count = dept.rows.length; status via deptWorkflowStatus (any failed/warning row -> "needs attention").
-  A synthetic AI_DEPT ("AI & automation", 0 rows) is appended so the accordion shows 4 rows incl. its
-  1 major build; its expanded body shows a "backend/automation only" note (.dept-empty-note).
-  Single-dept views (Sales/Marketing/Operations pills) are UNCHANGED (full table, not collapsible).
+  The accordion shows ONLY the 3 real DEPARTMENTS (Sales/Marketing/Operations) — the synthetic
+  "AI & automation" row was REMOVED from the All view (2026-12-18). MAJOR_BUILDS still keeps its
+  'ai-automation' entry, so the Major builds KPI card total (9) still counts it; only the accordion
+  row is gone. Single-dept views (Sales/Marketing/Operations pills) are UNCHANGED (full table, not
+  collapsible). The .dept-empty-note CSS and the renderDeptCard empty-rows branch stay (harmless).
 - Needs a manual Cloud Run redeploy (frontend-only; Claude never deploys).
 
 SUB-TAB LABEL/ORDER OVERRIDE (2026-12-10) — "MAG Systems" sub-tab is shown as "Library", LAST

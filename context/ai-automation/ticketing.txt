@@ -2,17 +2,17 @@
 # (Extracted from CLAUDE.md — the dashboard dev reference. Read this when working on the page/area above.)
 
 - **Table controls (2026-12-18, ticketing.html-only, no app.js change).** The table is rendered
-  by the shared `renderSortableTable`, but on THIS page: (1) column asc/desc SORTING is disabled — the
-  stateStore has no `key`/`dir`, `sortKey`/`sortDir` are not passed (so no caret, no active sort), rows
-  are pre-sorted newest-first in `renderTable`, and a CAPTURE-phase click listener on `#tixTableHost`
-  swallows `th.sortable` clicks before app.js's sort handler runs (it lets `.th-filter-btn` ▾ column
-  filters through). CSS overrides reset the header cursor/hover. The per-column ▾ filters STILL work.
+  by the shared `renderSortableTable`, but on THIS page: (1) column asc/desc SORTING is enabled ONLY on
+  the **"Filed" (createdAt)** column (`sortKey:'createdAt'`, `sortDir:'desc'` default) — a CAPTURE-phase
+  click listener on `#tixTableHost` swallows `th.sortable` clicks whose `data-key` !== 'createdAt'
+  before app.js's sort handler runs (it lets `.th-filter-btn` ▾ column filters through); CSS resets the
+  cursor/hover on the non-sortable headers. The per-column ▾ filters STILL work on every column.
   (2) The free-text SEARCH box was removed (HTML + `onSearch`/`searchQuery` + its CSS all gone).
-  (3) KPI cards are now filters: the **Open** (`kpiOpenCard`) and **In Progress** (`kpiProgressCard`)
-  cards are `.clickable` and call `setStatusFilter('open'|'in_progress')` — click to filter the table
-  to that status, click again to clear; the active card gets `.sel`. `activeStatus` is a 2nd filter
-  dimension alongside the type tabs. The **Resolved** card is NOT clickable (not requested); the
+  (3) KPI cards are now filters: the **Open** (`kpiOpenCard`), **In Progress** (`kpiProgressCard`) and
+  **Resolved** (`kpiResolvedCard`) cards are `.clickable` and call
+  `setStatusFilter('open'|'in_progress'|'resolved')` — click to filter the table to that status, click
+  again to clear; the active card gets `.sel`. `activeStatus` is a 2nd filter dimension alongside the
+  type tabs. 'resolved' matches BOTH `resolved` and `closed` tickets (the card counts both). The
   **Oldest Ticket** card keeps its existing behaviour (click opens that ticket's detail). Frontend-only;
-  needs a manual redeploy. If sorting is ever wanted back, the clean fix is a `sortable` option on
-  `renderSortableTable` in app.js (forces an `app.js?v=` bump across all pages).
+  needs a manual redeploy.
 - **Ticketing tab (2026-11-17).** `ticketing.html` (AI & Automation sidebar key `ticketing`, now `app.js?v=21`) is a LIVE internal ticket board — the ONE table the server WRITES directly: `public.dashboard_tickets` (migration `20261117120000`, RLS on/no policies, no sync/edge fn/cron). `server/metrics/tickets.js` + a `tickets` router in `server/index.js` at `/api/tickets` (`requireAuth`+`requireFullAccess`, so restricted partners are blocked): `GET /` uncached, `POST /` any team member files (submitter from the JWT, never the body), `POST /:id/update` **admin-only** (`role==='admin'`) triage of status/priority/assignee/admin_notes. Types: issue/feedback/build_feedback/build_request/other. The page shows triage controls only for admins (`currentUser().role`). Needs a manual redeploy.

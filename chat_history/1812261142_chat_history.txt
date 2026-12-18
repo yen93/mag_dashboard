@@ -1,0 +1,99 @@
+================================================================================
+CHAT HISTORY EXPORT — 2026-12-18
+Session: Four AI & Automation page updates driven by prompt files in prompts/
+(181226_ai_overview, 181226_ai_ticketing, 181226_ai_library, 181226_ai_monitoring):
+ai_overview.html, ticketing.html, builds_monitoring.html (Library tab) and
+monitoring.html. All frontend-only (no app.js change, no cache-bust); no git
+commands run by Claude besides read-only status for /cm; needs a manual Cloud Run
+redeploy to go live.
+================================================================================
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/181226_ai_overview.txt: (1) add a notif_bar above the cards,
+(2) add a Major builds card, (3) apply "all toggle" updates (each dept
+collapsible, each dept shows a summary line), with three screenshots as mockups.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the prompt, the 3 screenshots and public/ai_overview.html (now a live
+DEPARTMENTS table view with a backend Hide/Show toggle). Edited ai_overview.html:
+- Notification bar (<a href=monitoring.html>) driven by live issues count:
+  green "All automations are running." or amber "N automation(s) need(s)
+  attention. Everything else is running."; right side shows last-synced time +
+  "See Monitoring".
+- 4th KPI card "Major builds" derived from a static MAJOR_BUILDS map
+  (sales 2L/1P, marketing 2L/1P, operations 1L/1 in progress, ai-automation 1L
+  => 9 total, 6 live, 1 in progress, 2 planned), hard-coded from the mockups.
+- "All" view is now a collapsible accordion (collapsed by default) with
+  Show/Hide button and a summary line per dept ("N major builds (...) · M
+  front-end workflows · all running|needs attention"); a synthetic "AI &
+  automation" dept was appended. Single-dept views unchanged.
+Updated context/ai-automation/overview.txt. Flagged that major-builds numbers
+are curated and front-end workflow counts reflect real DEPARTMENTS rows.
+/cm produced a commit line.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/181226_ai_ticketing.txt: remove asc/desc sorting, remove the
+search bar, make cards 1-2 click-to-filter (card 4 fine).
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read ticketing.html and app.js renderSortableTable (no sort off-switch; editing
+app.js would force a cache-bust across all pages). In ticketing.html only:
+removed tableState sort key/dir and sortKey/sortDir opts, pre-sorted rows
+newest-first, added a capture-phase click handler that swallows th.sortable
+clicks (per-column filter buttons still work) plus CSS resets; removed the
+search box, onSearch/searchQuery and CSS; made Open and In Progress cards
+clickable via setStatusFilter() (toggle, .sel highlight, activeStatus filter).
+Resolved card left non-clickable; flagged it. Updated
+context/ai-automation/ticketing.txt. /cm produced a commit line.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/181226_ai_library.txt: rebuild builds_monitoring.html
+(Library tab) — replace cards per a screenshot, cards filter the table, search
+placeholder "Search by name.", dept column instead of toggle, per-column value
+filters (no sorting), System column (major build), Platform column, sorting on
+"Last Executed" only.
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Read the screenshot, builds_monitoring.html, mag_systems_data.js and the three
+metrics modules (db-automations, claude-routines, n8n-automations) plus
+renderSortableTable internals. Rewrote builds_monitoring.html to a unified
+all-platform catalog: fetches the three endpoints in parallel, tags _source,
+4 clickable platform cards (All / Database / Claude Code routines / n8n
+workflows) with computed sub-lines, search "Search by name." (name+slug),
+table on renderSortableTable with columns Automation | Platform | System |
+Department | Description | Schedule | Status | Last Executed | iMAG | Details;
+System resolved via PLACEMENT_MAP+SYSTEMS from mag_systems_data.js; sorting
+allowed only on lastRunAt via capture-phase handler; iMAG now uses IMAG_LINKS.
+Removed the DB/Claude/n8n switcher, dept toggle row and trigger-type filter row
+(flagged). Noted the mock's "4 late" sub-text can't be reproduced. Updated
+context/ai-automation/monitoring-pages.txt. /cm produced a commit line.
+
+--------------------------------------------------------------------------------
+USER:
+Pointed at prompts/181226_ai_monitoring.txt: monitoring.html — cards
+click-to-filter, rename "Resolved Issues" card to "Health Check", search
+"Search by name", add Platform column, sorting only on "last run", and no dot
+filter on the last-run column. (A first reply failed to produce a valid tool
+call; it was retried.)
+
+--------------------------------------------------------------------------------
+ASSISTANT:
+Edited monitoring.html: KPI cards now filter (Active=all active, Critical=
+active+failed, Warnings=active+warning, Health Check=resolved) via
+filterByCard/setStatusTab(tab, severity)/highlightCards with .sel rings; card
+renamed "Health Check"; search placeholder "Search by name" (name+slug match);
+new Platform column (badge removed from the System Issue cell); sorting
+restricted to lastRunAt/resolvedAt through a capture-phase handler and default
+sort lastRunAt desc; value-filter button hidden on those two columns via CSS.
+Documented the Monitoring tab in context/ai-automation/monitoring-pages.txt.
+/cm produced a commit line. Then the user invoked /dcp to document this session.
+
+================================================================================
+END OF EXPORT
+================================================================================

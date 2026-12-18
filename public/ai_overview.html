@@ -558,10 +558,6 @@
       'ai-automation': { live: 1, inProgress: 0, planned: 0 }
     };
 
-    // Synthetic department shown only in the "All" accordion (backend-only area,
-    // no front-end workflows of its own; it still has a major build).
-    var AI_DEPT = { id: 'ai-automation', name: 'AI & automation', color: '#6366f1', rows: [] };
-
     // Which dept cards are expanded in the "All" accordion (all collapsed by default).
     var openDepts = {};
 
@@ -909,8 +905,7 @@
       var container = document.getElementById('ovContainer');
       if (!container) return;
       if (activeDeptId === 'all') {
-        var list = DEPARTMENTS.concat([AI_DEPT]);
-        container.innerHTML = '<div class="ov-stack">' + list.map(function (d) {
+        container.innerHTML = '<div class="ov-stack">' + DEPARTMENTS.map(function (d) {
           return renderDeptCard(d, { collapsible: true, open: !!openDepts[d.id] });
         }).join('') + '</div>';
         return;

@@ -96,11 +96,12 @@
     #tixTableHost table.data tr.tix-row { cursor: pointer; }
     #tixTableHost table.data tr.tix-row:hover td { background: color-mix(in srgb, var(--accent) 3.5%, transparent); }
 
-    /* Sorting disabled on this page: headers are not sortable (filter via the
-       KPI cards, the type tabs, and the per-column ▾ filters only). */
-    #tixTableHost table.data th.sortable,
-    #tixTableHost table.data th.sortable .th-label { cursor: default; }
-    #tixTableHost table.data th.sortable:hover { color: var(--text-muted); }
+    /* Sorting is enabled ONLY on the "Filed" (createdAt) column; every other
+       header is filter-only (filter via the KPI cards, type tabs, ▾ filters). */
+    #tixTableHost table.data th.sortable:not([data-key="createdAt"]),
+    #tixTableHost table.data th.sortable:not([data-key="createdAt"]) .th-label { cursor: default; }
+    #tixTableHost table.data th.sortable:not([data-key="createdAt"]):hover { color: var(--text-muted); }
+    #tixTableHost table.data th.sortable[data-key="createdAt"] { cursor: pointer; }
     #tixTableHost table.data .th-filter-btn { cursor: pointer; }
 
     .tix-title { font-weight: 700; color: var(--text); font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -296,7 +297,7 @@
           <span class="kpi-val" id="kpiProgress">—</span>
           <span class="kpi-sub">Being worked on</span>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card clickable" id="kpiResolvedCard" onclick="setStatusFilter('resolved')" title="Click to show only Resolved &amp; closed tickets">
           <span class="kpi-label">Resolved</span>
           <span class="kpi-val" id="kpiResolved" style="color:var(--pos)">—</span>
           <span class="kpi-sub">Done &amp; closed</span>
@@ -519,7 +520,7 @@
     var detailId = null;
     var pendingDeepLinkTicketId = null;
     var oldestTicketId = null;
-    // No `key`/`dir`: column sorting is disabled on this page (rows are always newest-first).
+    // Sorting is enabled only on the "Filed" column (createdAt), defaulting to newest-first.
     var tableState = { filters: {}, q: '', page: 1 };
 
     var TYPE_LABELS = {
@@ -643,11 +644,12 @@
       if (btn) btn.classList.add('active');
       renderTable();
     }
-    // KPI-card status filter (Open / In Progress). Click a card to filter the
-    // table to that status; click the same card again to clear.
+    // KPI-card status filter (Open / In Progress / Resolved). Click a card to
+    // filter the table to that status; click the same card again to clear.
+    // 'resolved' matches both resolved AND closed tickets (the card counts both).
     function setStatusFilter(status) {
       activeStatus = (activeStatus === status) ? 'all' : status;
-      var cardByStatus = { open: 'kpiOpenCard', in_progress: 'kpiProgressCard' };
+      var cardByStatus = { open: 'kpiOpenCard', in_progress: 'kpiProgressCard', resolved: 'kpiResolvedCard' };
       Object.keys(cardByStatus).forEach(function (st) {
         var card = document.getElementById(cardByStatus[st]);
         if (card) card.classList.toggle('sel', activeStatus === st);
@@ -729,7 +731,9 @@
     function renderTable() {
       var rows = ALL.filter(function (t) {
         if (activeType !== 'all' && t.ticketType !== activeType) return false;
-        if (activeStatus !== 'all' && t.status !== activeStatus) return false;
+        if (activeStatus === 'resolved') {
+          if (t.status !== 'resolved' && t.status !== 'closed') return false;
+        } else if (activeStatus !== 'all' && t.status !== activeStatus) return false;
         return true;
       }).map(function (t) {
         return Object.assign({}, t, {
@@ -738,12 +742,11 @@
         });
       });
 
-      // Column sorting is disabled — always present newest-first.
-      rows.sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
-
       renderSortableTable('tixTableHost', rows, TIX_COLUMNS, {
         search: false,
         stateStore: tableState,
+        sortKey: 'createdAt',
+        sortDir: 'desc',
         rowClass: function (r) { return 'tix-row tix-id-' + Number(r.id); },
         emptyText: ALL.length ? 'Nothing matches the current filter.' : 'Be the first to file one with “+ Request”.'
       });
@@ -756,12 +759,13 @@
       if (m) openDetail(Number(m[1]));
     });
 
-    // Column sorting is intentionally disabled on this page. Swallow header
-    // clicks in the capture phase so they never reach renderSortableTable's
-    // sort handler, while still letting the per-column (▾) filter buttons work.
+    // Column sorting is enabled ONLY on the "Filed" (createdAt) column. Swallow
+    // header clicks on every other column in the capture phase so they never
+    // reach the sort handler, while still letting the ▾ filter buttons work.
     document.getElementById('tixTableHost').addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('.th-filter-btn')) return;
-      if (e.target.closest && e.target.closest('th.sortable')) e.stopPropagation();
+      var th = e.target.closest && e.target.closest('th.sortable');
+      if (th && th.getAttribute('data-key') !== 'createdAt') e.stopPropagation();
     }, true);
 
     /* ---- New ticket ---- */
