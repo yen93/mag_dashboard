@@ -1,0 +1,8 @@
+## create new tabs in sales dept
+1. create new_tabs
+2. replicate the same tabs from https://claude.ai/artifact/1PeqwivNbJVMajAkpnS2xk?sk=TsxAeqST-DLU_3_2xXxlPQ#play-15dd8cd198dd
+
+
+**new_tabs:**
+Executive X
+Offsites and Experiences

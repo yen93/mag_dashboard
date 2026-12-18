@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Executive X — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+    /* Centred "needs setup" placeholder inside a chart card body. */
+    .ph-box {
+      height: 150px; border: 1px dashed var(--border); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 13px; text-align: center; padding: 12px;
+    }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing_overview.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="ai_overview.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Executive X</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">Executive X season performance · pipeline, attendance &amp; return</span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="exKpis"></div>
+
+    <!-- Charts (scaffolding — not wired to data yet) -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Revenue against expense by season</h3>
+          <span class="head-info" data-info="Executive X revenue vs expense, season by season — shows whether each season ran at a surplus. Needs a source for season revenue and expense."></span></div>
+        <div class="ph-box">Needs setup — no season revenue/expense source yet</div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Attendance by season</h3>
+          <span class="head-info" data-info="Number of Executive X participants per season, against the attendance goal. Needs an attendance source."></span></div>
+        <div class="ph-box">Needs setup — no attendance source yet</div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Where participants come from, against goal</h3>
+          <span class="head-info" data-info="Breakdown of where Executive X participants are sourced from, compared with the per-channel goal. Needs a participant-source dataset."></span></div>
+        <div class="ph-box">Needs setup — no participant-source dataset yet</div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>New Executive X deals by month</h3>
+          <span class="head-info" data-info="New Executive X deals created each month. Intended source: the exec_x_master_deals cache (AC deal group 14), as used by the Trojan Horse tab."></span></div>
+        <div class="ph-box">Needs setup — wire to exec_x_master_deals (AC group 14)</div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=45"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('executive-x');  // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+
+      // Scaffolding only — every tile is a "needs setup" placeholder until a source
+      // is wired. Labels mirror the approved Executive X layout mockup.
+      var pend = function (note) { return { value: null, unit: 'count', meta: { status: 'pending', note: note } }; };
+      renderKpis('exKpis', [
+        { label: 'Deals in pipeline',  metric: pend('Open Executive X deals. Intended source: exec_x_master_deals (AC deal group 14).') },
+        { label: 'Invited / accepted', metric: pend('Participants invited vs accepted for the season. Not recorded in AC yet.') },
+        { label: 'Season revenue',     metric: pend('Total Executive X revenue for the season. No revenue source yet.') },
+        { label: 'Season expense',     metric: pend('Total Executive X expense for the season. No expense source yet.') },
+        { label: 'Return',             metric: pend('Season return (revenue minus expense). Derived once revenue and expense are wired.') },
+      ]);
+    })();
+  </script>
+</body>
+</html>

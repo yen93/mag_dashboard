@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offsites and Experiences — MAG Metrics</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    /* Wide layout — use the full screen width (same as the other Sales tabs). */
+    .content { max-width: none; overflow-anchor: none; }
+    /* Centred "needs setup" placeholder inside a chart card body. */
+    .ph-box {
+      height: 150px; border: 1px dashed var(--border); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 13px; text-align: center; padding: 12px;
+    }
+  </style>
+  <script>try { var t = localStorage.getItem('mag_theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> MAG Metrics</div>
+    <div class="spacer"></div>
+    <span class="user-chip" id="userName"></span>
+    <button class="icon-btn" id="themeBtn">☾ Dark</button>
+    <button class="icon-btn" id="logoutBtn">Sign out</button>
+  </header>
+
+  <nav class="tabbar">
+    <a class="tab" href="home.html">Home</a>
+    <a class="tab active" href="sales_overview.html">Sales</a>
+    <a class="tab" href="marketing_overview.html">Marketing</a>
+    <a class="tab" href="operations.html">Operations</a>
+    <a class="tab" href="ai_overview.html">AI &amp; Automation</a>
+  </nav>
+
+  <div class="sales-layout">
+    <nav class="subtabs" id="salesNav"></nav>
+  <main class="content">
+    <div class="toolbar">
+      <strong>Offsites and Experiences</strong>
+      <div class="spacer"></div>
+      <span class="muted" style="font-size:13px">Off-sites &amp; experiences · income, enquiries &amp; bookings</span>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" id="oeKpis"></div>
+
+    <!-- Charts (scaffolding — not wired to data yet) -->
+    <div class="grid">
+      <div class="card col-6">
+        <div class="card-head"><h3>Income by month against last year</h3>
+          <span class="head-info" data-info="Off-sites and experiences income per month, this year vs last year. Needs an off-sites/experiences income source."></span></div>
+        <div class="ph-box">Needs setup — no off-sites income source yet</div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Off-sites and experiences</h3>
+          <span class="head-info" data-info="Breakdown of off-sites and experiences run in the period. Needs a source dataset."></span></div>
+        <div class="ph-box">Needs setup — no off-sites dataset yet</div>
+      </div>
+
+      <div class="card col-6">
+        <div class="card-head"><h3>Enquiry to booking</h3>
+          <span class="head-info" data-info="Conversion from off-sites/experiences enquiries through to confirmed bookings. Needs enquiry and booking sources."></span></div>
+        <div class="ph-box">Needs setup — no enquiry/booking source yet</div>
+      </div>
+      <div class="card col-6">
+        <div class="card-head"><h3>Forward bookings</h3>
+          <span class="head-info" data-info="Off-sites and experiences already booked for the coming months. Needs a forward-bookings source."></span></div>
+        <div class="ph-box">Needs setup — no forward-bookings source yet</div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js?v=45"></script>
+  <script src="sales_common.js?v=1"></script>
+  <script>
+    (function () {
+      initSales('offsites-experiences');  // login / top-bar / theme / sub-tab highlight
+      if (typeof fillHeadInfo === 'function') fillHeadInfo();  // wire the ⓘ widget tooltips
+
+      // Scaffolding only — every tile is a "needs setup" placeholder until a source
+      // is wired. Labels mirror the approved Offsites and Experiences layout mockup.
+      var pend = function (note) { return { value: null, unit: 'count', meta: { status: 'pending', note: note } }; };
+      renderKpis('oeKpis', [
+        { label: 'Off-sites and experiences income', metric: pend('Total off-sites and experiences income for the period. No income source yet.') },
+        { label: 'Enquiries',             metric: pend('Off-sites/experiences enquiries received. Needs an enquiry source.') },
+        { label: 'Bookings',              metric: pend('Confirmed off-sites/experiences bookings. Needs a booking source.') },
+        { label: 'Average booking',       metric: pend('Average value per off-sites/experiences booking. Derived once income and bookings are wired.') },
+        { label: 'Booked for coming months', metric: pend('Bookings already locked in for future months. Needs a forward-bookings source.') },
+      ]);
+    })();
+  </script>
+</body>
+</html>

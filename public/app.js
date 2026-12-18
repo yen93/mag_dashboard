@@ -449,12 +449,14 @@ function renderSalesSidebar(active) {
   // The lead-review queues (Education Outreach / Education Leads / Alternate Leads /
   // Insta Leads) were removed from the tab bar 2026-12-04; the pages stay reachable by URL.
   var main = [
-    ['sales-enquiries',  'Sales & Enquiries',  'sales_enquiries.html'],
-    ['conference',       'Conference',         'sales_conference.html'],
-    ['inbound',          'Inbound',            'sales_inbound.html'],
-    ['outbound',         'Outbound',           'sales_outbound.html'],
-    ['post-conference',  'Post Conference',    'sales_post_conference.html'],
-    ['trojan-horse',     'Trojan Horse',       'sales_trojan_horse.html'],
+    ['sales-enquiries',      'Sales & Enquiries',       'sales_enquiries.html'],
+    ['conference',           'Conference',              'sales_conference.html'],
+    ['inbound',              'Inbound',                 'sales_inbound.html'],
+    ['outbound',             'Outbound',                'sales_outbound.html'],
+    ['post-conference',      'Post Conference',         'sales_post_conference.html'],
+    ['trojan-horse',         'Trojan Horse',            'sales_trojan_horse.html'],
+    ['executive-x',          'Executive X',             'sales_executive_x.html'],
+    ['offsites-experiences', 'Offsites and Experiences','sales_offsites_experiences.html'],
   ];
   // "More" dropdown — Conferences (legacy data table) + the old Overview (a new
   // Overview will take the inline primary slot). Kept reachable here, not deleted.
